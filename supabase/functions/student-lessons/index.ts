@@ -954,7 +954,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const { data: assignments, error: assignmentsError } = await admin.from("class_lesson_assignments")
-        .select("class_id,lesson_id,teacher_lessons(id,title,unit,activities,updated_at,note_visibility)")
+        .select("class_id,lesson_id,teacher_lessons(id,title,unit,activities,updated_at,note_visibility,cover_url)")
         .in("class_id", classIds);
     if (assignmentsError) {
         console.error("Could not load assigned lessons.", assignmentsError);
@@ -1012,6 +1012,7 @@ Deno.serve(async (request: Request) => {
                 id: lessonIdValue,
                 title: stringValue(lesson.title),
                 unit: stringValue(lesson.unit),
+                coverUrl: stringValue(lesson.cover_url),
                 categoryCover:stringValue(categoryMeta.get(String(lesson.unit))?.cover_url),
                 activityCount: activities.length,
                 completed: Boolean(progress?.completed_at),
@@ -1033,6 +1034,7 @@ Deno.serve(async (request: Request) => {
                 id: String(row.lesson.id),
                 title: stringValue(row.lesson.title),
                 unit: stringValue(row.lesson.unit),
+                coverUrl: stringValue(row.lesson.cover_url),
                 categoryCover:stringValue(categoryMeta.get(String(row.lesson.unit))?.cover_url),
                 activityCount: activities.length,
                 completed: Boolean(progress?.completed_at),
@@ -1059,6 +1061,7 @@ Deno.serve(async (request: Request) => {
             hasNotes:allActivities.some(a=>a.type==='text'&&(a.settings?.note===true||/^\s*\[(info|star)\]/i.test(String(a.content||'')))),
             title: stringValue(assignment.lesson.title),
             unit: stringValue(assignment.lesson.unit),
+            coverUrl: stringValue(assignment.lesson.cover_url),
             classId: assignment.classId,
             activityCount: allActivities.length,
             ...progressSummary(allActivities, progress?.answers),

@@ -7,6 +7,57 @@ window.qaRunLessonImprovements=async function(){
    data=structuredClone(original);data.lessons[0].sections=[{id:'qa-intro',title:'Introduction',activities:[{...activity,id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'},{type:'text',id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',content:'Second activity'}]}];
    data.lessons[0].classIds=['qa-class'];openLessonEditor(data.lessons[0],'qa-intro',0);return pageContent;
  };
+ await run('Lesson cover can be uploaded, replaced and removed independently of the exercises',async()=>{
+   reset();exitLessonWorkspace();
+   const lesson=data.lessons[0], previousActivities=JSON.stringify(lesson.sections);
+   lesson.classIds=[];
+   const originalUser=currentUser,originalAccess=workspaceAccess,originalApi=window.teacherWorkspaceApi,originalClient=window.supabaseClient;
+   const urls=[],images=[];
+   const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;
+   const ctx=canvas.getContext('2d');
+   async function selectFile(color) {
+     ctx.fillStyle=color;ctx.fillRect(0,0,160,90);ctx.fillStyle='white';ctx.fillRect(15,15,32,32);
+     const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+     const files=new DataTransfer();files.items.add(new File([blob],'cover.png',{type:'image/png'}));
+     const form=modalCard.querySelector('#lessonCoverForm');form.elements.cover.files=files.files;form.requestSubmit();
+     const deadline=performance.now()+4000;
+     while(form.isConnected&&!form.querySelector('[data-lesson-cover-status]').textContent&&performance.now()<deadline)await new Promise(requestAnimationFrame);
+     assert(!form.isConnected,'Cover did not save: '+form.querySelector('[data-lesson-cover-status]').textContent);
+   }
+   const open=()=>pageContent.querySelector('[data-action="lesson-cover"]').click();
+   const thumb=()=>pageContent.querySelector('.course-lesson-row .lesson-cover');
+   try {
+     currentUser={id:'qa-teacher'};workspaceAccess={...workspaceAccess,permissions:{...workspaceAccess.permissions,edit_lessons:true,view_assign_lessons:true}};
+     window.supabaseClient={storage:{from:bucket=>({
+       upload:async(path,blob)=>{assert(bucket==='lesson-images'&&blob.size>100,'Expected image upload');urls.push(URL.createObjectURL(blob));return {};},
+       getPublicUrl:()=>({data:{publicUrl:urls.at(-1)}})
+     })}};
+     window.teacherWorkspaceApi={setLessonCover:async(_,id,url,expected)=>{
+       assert(id===lesson.id&&expected===(lesson.coverUrl||''),'Wrong target or previous cover');images.push(url);return url;
+     }};
+     render();
+     assert(!thumb()&&pageContent.querySelector('.course-lesson-row .lesson-symbol svg'),'Default icon missing');
+     open();assert(modalCard.scrollWidth<=modalCard.clientWidth+1,'Cover dialog overflows');await selectFile('#168653');
+     const firstCover=thumb();
+     firstCover.scrollIntoView({block:'nearest',behavior:'instant'});
+     const loadDeadline=performance.now()+4000;
+     while(!firstCover.complete&&performance.now()<loadDeadline)await new Promise(requestAnimationFrame);
+     assert(firstCover.naturalWidth>0&&firstCover.src===images[0]&&firstCover.width===firstCover.height,'First cover does not fit the row');
+     assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Cover action overflows');
+     open();assert(modalCard.querySelector('.lesson-cover').src===images[0],'Previously saved cover missing in dialog');
+     await selectFile('#1465a5');assert(images[1]!==images[0]&&thumb().src===images[1],'Cover was not replaced');
+     openLessonPreview(lesson.id);assert(pageContent.querySelector('.lesson-cover-heading .lesson-cover')?.src===images[1],'Cover missing in the teacher lesson');
+     exitLessonWorkspace();open();modalCard.querySelector('[data-remove-lesson-cover]').click();
+     await new Promise(requestAnimationFrame);
+     assert(images[2]===''&&!thumb()&&pageContent.querySelector('.course-lesson-row .lesson-symbol svg'),'Removing the cover did not restore the icon');
+     assert(JSON.stringify(lesson.sections)===previousActivities,'Cover changed lesson content');
+     workspaceAccess.permissions.edit_lessons=false;render();
+     assert(!pageContent.querySelector('[data-action="lesson-cover"]'),'A teacher without edit access can change the cover');
+   } finally {
+     closeModal();urls.forEach(url=>URL.revokeObjectURL(url));
+     currentUser=originalUser;workspaceAccess=originalAccess;window.teacherWorkspaceApi=originalApi;window.supabaseClient=originalClient;
+   }
+ });
  await run('Lesson sections and homework are directly reachable from the same panel in both modes',()=>{
    reset();
    const lesson=data.lessons[0];

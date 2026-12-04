@@ -26,7 +26,7 @@
             (readAllVisible
                 ? client.from("teacher_classes").select("id,name,course,teacher_id,class_scope,archived_at").order("created_at")
                 : client.from("teacher_classes").select("id,name,course,teacher_id,class_scope,archived_at").eq("teacher_id", userId).order("created_at")),
-            client.from("teacher_lessons").select("id,title,unit,activities,teacher_id,updated_at,note_visibility").order("created_at"),
+            client.from("teacher_lessons").select("id,title,unit,activities,teacher_id,updated_at,note_visibility,cover_url").order("created_at"),
             (readAllVisible
                 ? client.from("class_students").select("id,class_id,teacher_id,display_name,email,linked_user_id")
                 : client.from("class_students").select("id,class_id,teacher_id,display_name,email,linked_user_id").eq("teacher_id", userId)),
@@ -79,6 +79,7 @@
                 : [];
             return {
                 ...lesson,
+                coverUrl: lesson.cover_url || "",
                 teacherId: lesson.teacher_id,
                 classIds: assignmentsByLesson.get(lesson.id) || [],
                 sections,
@@ -125,6 +126,13 @@
             throw failure;
         }
         fail(error, "Не удалось удалить категорию");
+    }
+
+    async function setLessonCover(client, lessonId, coverUrl, previousCoverUrl) {
+        const { data, error } = await client.from("teacher_lessons").update({ cover_url: coverUrl })
+            .eq("id", lessonId).eq("cover_url", previousCoverUrl).select("cover_url").maybeSingle();
+        if (error) throw error;
+        return data?.cover_url ?? null;
     }
 
     async function saveSettings(client, userId, legacyImported) {
@@ -441,6 +449,7 @@
         restoreLessonVersion,
         createLessonCategory,
         deleteLessonCategory,
+        setLessonCover,
         saveWorkspace,
         assignLessonsToClass,
         setClassArchived,

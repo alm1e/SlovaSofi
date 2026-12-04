@@ -2544,15 +2544,93 @@ function lessonActionIcon(action) {
     const paths = {
         preview: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
         edit: '<path d="m15 5 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.5 15Z"/><path d="M13 20h7"/>',
+        cover: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-4 3 2 4-4 5 5"/>',
         assign: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6M19 14v6m-3-3h6"/>',
         delete: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
     };
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[action] || paths.preview}</svg>`;
 }
 
+const lessonCoverLabels = {
+    ua: { title: "Обкладинка уроку", file: "Виберіть зображення", remove: "Прибрати обкладинку", saved: "Обкладинку оновлено", error: "Не вдалося зберегти обкладинку.", conflict: "Обкладинка вже змінилася. Оновіть сторінку." },
+    ru: { title: "Обложка урока", file: "Выберите изображение", remove: "Убрать обложку", saved: "Обложка обновлена", error: "Не удалось сохранить обложку.", conflict: "Обложка уже изменилась. Обновите страницу." },
+    en: { title: "Lesson cover", file: "Choose an image", remove: "Remove cover", saved: "Cover updated", error: "Could not save the cover.", conflict: "The cover has changed. Refresh the page." },
+    sk: { title: "Obálka lekcie", file: "Vyberte obrázok", remove: "Odstrániť obálku", saved: "Obálka bola aktualizovaná", error: "Obálku sa nepodarilo uložiť.", conflict: "Obálka sa už zmenila. Obnovte stránku." },
+    kk: { title: "Сабақ мұқабасы", file: "Кескінді таңдаңыз", remove: "Мұқабаны алып тастау", saved: "Мұқаба жаңартылды", error: "Мұқабаны сақтау мүмкін болмады.", conflict: "Мұқаба өзгертілді. Бетті жаңартыңыз." }
+};
+
+function lessonCoverImage(coverUrl, lazy = false) {
+    return `<img class="lesson-cover" src="${escapeHtml(coverUrl)}" alt="" ${lazy ? 'loading="lazy"' : ""} decoding="async">`;
+}
+
+function openLessonCoverEditor(lessonId) {
+    const lesson = data.lessons.find((item) => item.id === lessonId);
+    if (!lesson || !hasPermission("edit_lessons")) return;
+    const labels = lessonCoverLabels[currentLanguage] || lessonCoverLabels.en;
+    const previousCover = lesson.coverUrl || "";
+    openModal(`${modalHeader(labels.title)}
+        <form id="lessonCoverForm">
+            <p class="lesson-cover-modal-title">${escapeHtml(lesson.title)}</p>
+            ${previousCover ? `<div class="lesson-cover-current">${lessonCoverImage(previousCover)}</div>` : ""}
+            <div class="form-field"><label for="lessonCoverFile">${labels.file}</label>
+                <input id="lessonCoverFile" type="file" name="cover" accept="image/png,image/jpeg,image/webp,image/gif" required>
+            </div>
+            <p data-lesson-cover-status role="alert"></p>
+            <div class="modal-actions lesson-cover-actions">
+                ${previousCover ? `<button type="button" class="button secondary" data-remove-lesson-cover>${labels.remove}</button>` : ""}
+                <button type="submit" class="button">${t("action.save")}</button>
+            </div>
+        </form>`);
+    const form = modalCard.querySelector("#lessonCoverForm");
+    const input = form.elements.cover;
+    const status = form.querySelector("[data-lesson-cover-status]");
+    const controls = modalCard.querySelectorAll("button, input");
+    let uploadedFile;
+    let uploadedUrl = "";
+
+    async function save(remove) {
+        const file = input.files[0];
+        if (input.disabled || (!remove && !file)) return;
+        controls.forEach(control => { control.disabled = true; });
+        status.textContent = "";
+        try {
+            if (!remove && uploadedFile !== file) {
+                uploadedUrl = await uploadLessonImage(file);
+                uploadedFile = file;
+            }
+            const coverUrl = await window.teacherWorkspaceApi.setLessonCover(window.supabaseClient, lessonId, remove ? "" : uploadedUrl, previousCover);
+            if (coverUrl === null) {
+                status.textContent = labels.conflict;
+                return;
+            }
+            const currentLesson = data.lessons.find((item) => item.id === lessonId);
+            if (currentLesson) currentLesson.coverUrl = coverUrl;
+            const formWasOpen = form.isConnected;
+            if (formWasOpen) closeModal();
+            if (!lessonWorkspaceMode && activeView === "lessons") render();
+            if (formWasOpen) {
+                pageContent.querySelector(`[data-action="lesson-cover"][data-id="${CSS.escape(lessonId)}"]`)?.focus({ preventScroll: true });
+            }
+            showToast(labels.saved);
+        } catch (error) {
+            console.error("Could not save the lesson cover.", error);
+            status.textContent = uploadedFile === file || remove ? labels.error : error.message || labels.error;
+        } finally {
+            controls.forEach(control => { control.disabled = false; });
+        }
+    }
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        void save(false);
+    });
+    form.querySelector("[data-remove-lesson-cover]")?.addEventListener("click", () => void save(true));
+}
+
 function renderLessons() {
     const canEditLessons = hasPermission("edit_lessons");
     const canAssignLessons = hasPermission("view_assign_lessons");
+    const coverLabel = escapeHtml((lessonCoverLabels[currentLanguage] || lessonCoverLabels.en).title);
     const selectedClass = data.classes.find(item => item.id === activeClassFilter);
     const filtered = data.lessons.filter((item) => (!activeClassFilter || lessonClassIds(item).includes(activeClassFilter))
         && `${item.title} ${item.unit} ${lessonClassNames(item)}`.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -2569,7 +2647,12 @@ function renderLessons() {
         <div class="toolbar"><select data-class-filter aria-label="${t("lessons.allClasses")}">${classSelect}</select><input type="search" data-search placeholder="${t("lessons.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("lessons.search")}"></div>
         ${selectedLessonUnit ? `<section class="course-hero course-hero-${LESSON_UNITS.includes(selectedLessonUnit) ? selectedLessonUnit.toLowerCase() : "custom"}"><div class="course-hero-art" aria-hidden="true">${data.categoryPresentation?.[selectedLessonUnit]?.cover_url ? `<img src="${escapeHtml(data.categoryPresentation[selectedLessonUnit].cover_url)}" alt="">` : `<span>${escapeHtml(selectedLessonUnit)}</span>`}</div><div class="course-hero-copy"><span class="course-hero-kicker">${lessonText("courseLabel")}</span><h2>${escapeHtml(selectedLessonUnit)}</h2><p>${escapeHtml(lessonText("levelDescription", { level: selectedLessonUnit }))}</p><span class="course-hero-count">${countLabel(selectedLevelLessons.length, "lesson")}</span></div></section>
             <div class="course-lessons-heading"><h2>${lessonText("levelLessons")}</h2><span>${selectedLevelLessons.length}</span></div>
-            <div class="course-lesson-list">${selectedLevelLessons.length ? selectedLevelLessons.map((item) => `<article class="course-lesson-row" data-sort-lesson="${escapeHtml(item.id)}" draggable="${canEditLessons && !searchQuery && !activeClassFilter}">${canEditLessons && !searchQuery && !activeClassFilter ? `<div class="lesson-sort-controls"><span aria-hidden="true" title="Перетащить урок">⠿</span><button type="button" class="mini-action" data-lesson-step="-1" data-id="${escapeHtml(item.id)}" aria-label="Переместить урок выше">↑</button><button type="button" class="mini-action" data-lesson-step="1" data-id="${escapeHtml(item.id)}" aria-label="Переместить урок ниже">↓</button></div>` : ""}${lessonIcon(item)}<div class="lesson-main"><button class="lesson-preview-link" data-action="preview-lesson" data-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button><small>${escapeHtml(lessonClassNames(item)) || lessonText("unassigned")} · ${countLabel(lessonActivities(item).length, "activity")}</small></div><div class="course-lesson-actions"><button class="button secondary small" type="button" data-action="lesson-history" data-id="${escapeHtml(item.id)}">${historyText("versions")}</button><button class="mini-action course-action-preview" data-action="preview-lesson" data-id="${escapeHtml(item.id)}" aria-label="${previewText("open")}" title="${previewText("open")}">${lessonActionIcon("preview")}</button>${canEditLessons ? `<button class="mini-action course-action-edit" data-action="edit-lesson" data-id="${escapeHtml(item.id)}" aria-label="${t("modal.editLesson")}" title="${t("modal.editLesson")}">${lessonActionIcon("edit")}</button>` : ""}${canAssignLessons ? `<button class="mini-action course-action-assign" data-action="assign-lesson" data-id="${escapeHtml(item.id)}" aria-label="${assignmentText("add")}" title="${assignmentText("add")}">${lessonActionIcon("assign")}</button>` : ""}${canEditLessons ? `<button class="mini-action course-action-delete" data-action="delete-lesson" data-id="${escapeHtml(item.id)}" aria-label="${t("action.delete")}" title="${t("action.delete")}">${lessonActionIcon("delete")}</button>` : ""}</div></article>`).join("") : emptyMessage(data.lessons.length ? lessonText("noSearch") : t("lessons.notFound"), data.lessons.length ? "" : t("lessons.notFoundHint"))}</div>`
+            <div class="course-lesson-list">${selectedLevelLessons.length ? selectedLevelLessons.map((item) => `<article class="course-lesson-row" data-sort-lesson="${escapeHtml(item.id)}" draggable="${canEditLessons && !searchQuery && !activeClassFilter}">${canEditLessons && !searchQuery && !activeClassFilter ? `<div class="lesson-sort-controls"><span aria-hidden="true" title="Перетащить урок">⠿</span><button type="button" class="mini-action" data-lesson-step="-1" data-id="${escapeHtml(item.id)}" aria-label="Переместить урок выше">↑</button><button type="button" class="mini-action" data-lesson-step="1" data-id="${escapeHtml(item.id)}" aria-label="Переместить урок ниже">↓</button></div>` : ""}${lessonIcon(item)}<div class="lesson-main"><button class="lesson-preview-link" data-action="preview-lesson" data-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button><small>${escapeHtml(lessonClassNames(item)) || lessonText("unassigned")} · ${countLabel(lessonActivities(item).length, "activity")}</small></div>
+              <div class="course-lesson-actions">
+                <button class="button secondary small" type="button" data-action="lesson-history" data-id="${escapeHtml(item.id)}">${historyText("versions")}</button><button class="mini-action course-action-preview" data-action="preview-lesson" data-id="${escapeHtml(item.id)}" aria-label="${previewText("open")}" title="${previewText("open")}">${lessonActionIcon("preview")}</button>
+                ${canEditLessons ? `<button class="mini-action course-action-edit" data-action="edit-lesson" data-id="${escapeHtml(item.id)}" aria-label="${t("modal.editLesson")}" title="${t("modal.editLesson")}">${lessonActionIcon("edit")}</button>` : ""}
+                ${canAssignLessons ? `<button class="mini-action course-action-assign" data-action="assign-lesson" data-id="${escapeHtml(item.id)}" aria-label="${assignmentText("add")}" title="${assignmentText("add")}">${lessonActionIcon("assign")}</button>` : ""}${canEditLessons ? `<button type="button" class="mini-action course-action-cover" data-action="lesson-cover" data-id="${escapeHtml(item.id)}" aria-label="${coverLabel}" title="${coverLabel}">${lessonActionIcon("cover")}</button>` : ""}
+                ${canEditLessons ? `<button class="mini-action course-action-delete" data-action="delete-lesson" data-id="${escapeHtml(item.id)}" aria-label="${t("action.delete")}" title="${t("action.delete")}">${lessonActionIcon("delete")}</button>` : ""}</div></article>`).join("") : emptyMessage(data.lessons.length ? lessonText("noSearch") : t("lessons.notFound"), data.lessons.length ? "" : t("lessons.notFoundHint"))}</div>`
             : `<div class="unit-sections">${lessonCategories().map((unit) => {
                 const unitLessons = filtered.filter((item) => (item.unit || inferLessonUnit(item)) === unit);
                 return `<button type="button" class="unit-card unit-card-link unit-card-${LESSON_UNITS.includes(unit) ? unit.toLowerCase() : "custom"}" data-unit-open="${escapeHtml(unit)}"><span class="unit-card-mark">${data.categoryPresentation?.[unit]?.cover_url ? `<img src="${escapeHtml(data.categoryPresentation[unit].cover_url)}" alt="" loading="lazy">` : escapeHtml(unit.slice(0,2))}</span><span class="unit-card-copy"><strong>${escapeHtml(unit)}</strong><small>${unitLessons.length ? countLabel(unitLessons.length, "lesson") : lessonText("unitEmpty")}</small></span><span class="unit-card-chevron" aria-hidden="true">→</span></button>`;
@@ -2854,7 +2937,7 @@ const lessonIconPaths = {
 function lessonIcon(lesson) {
     const activityType = lessonActivities(lesson)[0]?.type;
     const icon = lessonIconPaths[activityType] || lessonIconPaths.text;
-    return `<span class="lesson-symbol" aria-hidden="true"><svg viewBox="0 0 24 24">${icon}</svg></span>`;
+    return `<span class="lesson-symbol" aria-hidden="true">${lesson.coverUrl ? lessonCoverImage(lesson.coverUrl, true) : `<svg viewBox="0 0 24 24">${icon}</svg>`}</span>`;
 }
 
 function lessonRow(lesson) {
@@ -3544,6 +3627,7 @@ function handleAction(action, id) {
     }
     if (action === "new-lesson") openLessonEditor();
     if (action === "edit-lesson") openLessonEditor(data.lessons.find((item) => item.id === id));
+    if (action === "lesson-cover") openLessonCoverEditor(id);
     if (action === "preview-lesson") openLessonPreview(id);
     if (action === "class-homework") openClassHomework(id);
     if (action === "audit-log") openSchoolAudit();
@@ -4722,7 +4806,7 @@ function renderLessonWorkspace() {
     pageContent.innerHTML = `<section class="lesson-workspace"><form id="lessonForm" class="lesson-workspace-form">
         <header class="lesson-workspace-hero">
             <div class="lesson-workspace-heading"><button type="button" class="button back-to-lessons" data-workspace-back >← ${lessonSectionText("back")}</button>
-                ${isEditing ? `<div class="lesson-workspace-fields"><div class="form-field"><label for="lessonTitle">${t("field.lessonTitle")}</label><input id="lessonTitle" name="title" required maxlength="100" value="${escapeHtml(title)}" placeholder="${t("field.exampleLesson")}"></div><div class="form-field"><label for="lessonUnit">${categoryText("name")}</label><select id="lessonUnit" name="unit" required><option value="">${lessonText("chooseUnit")}</option>${lessonCategories().map((level) => `<option value="${escapeHtml(level)}" ${unit === level ? "selected" : ""}>${escapeHtml(level)}</option>`).join("")}</select></div></div>` : `<div><span class="course-hero-kicker">${escapeHtml(lessonClassNames(lesson)) || lessonText("unassigned")} · ${escapeHtml(unit)}</span><h1>${escapeHtml(title)}</h1></div>`}
+                ${isEditing ? `<div class="lesson-workspace-fields"><div class="form-field"><label for="lessonTitle">${t("field.lessonTitle")}</label><input id="lessonTitle" name="title" required maxlength="100" value="${escapeHtml(title)}" placeholder="${t("field.exampleLesson")}"></div><div class="form-field"><label for="lessonUnit">${categoryText("name")}</label><select id="lessonUnit" name="unit" required><option value="">${lessonText("chooseUnit")}</option>${lessonCategories().map((level) => `<option value="${escapeHtml(level)}" ${unit === level ? "selected" : ""}>${escapeHtml(level)}</option>`).join("")}</select></div></div>` : `<div ${lesson.coverUrl ? 'class="lesson-cover-heading"' : ""}>${lesson.coverUrl ? lessonCoverImage(lesson.coverUrl) : ""}<div><span class="course-hero-kicker">${escapeHtml(lessonClassNames(lesson)) || lessonText("unassigned")} · ${escapeHtml(unit)}</span><h1>${escapeHtml(title)}</h1></div></div>`}
             </div>
             ${isEditing ? "" : `<div class="lesson-workspace-preview-actions"><span class="lesson-workspace-unit">${escapeHtml(unit)}</span>${lesson ? `<button type="button" class="button secondary small" data-open-lesson-history>${historyText("versions")}</button>` : ""}</div>`}
         </header>
@@ -5770,7 +5854,7 @@ async function saveLesson(event) {
     }
     const existingLesson = data.lessons.find((current) => current.id === editingLessonId);
     [...draftSections,...draftHomeworkSections].forEach(section=>section.activities.forEach(activity=>{if(window.SlovaExerciseFormat.sequenceTypes.includes(activity.type)){window.SlovaExerciseFormat.contentEdited(activity);activity.questions?.forEach(question=>{question.answer=window.SlovaExerciseFormat.sequenceAnswer(activity.type,question.content);});}}));
-    const lesson = { id: editingLessonId || crypto.randomUUID(), teacherId: existingLesson?.teacherId || currentUser?.id, title, unit, classIds: existingLesson ? lessonClassIds(existingLesson) : [], sections: structuredClone(draftSections), homeworkSections: structuredClone(draftHomeworkSections), activities: draftSections.flatMap((section) => section.activities) };
+    const lesson = { id: editingLessonId || crypto.randomUUID(), teacherId: existingLesson?.teacherId || currentUser?.id, coverUrl: existingLesson?.coverUrl || "", title, unit, classIds: existingLesson ? lessonClassIds(existingLesson) : [], sections: structuredClone(draftSections), homeworkSections: structuredClone(draftHomeworkSections), activities: draftSections.flatMap((section) => section.activities) };
     const previousData = structuredClone(data);
     const wasEditing = Boolean(editingLessonId);
     data.lessons = editingLessonId

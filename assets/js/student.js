@@ -411,6 +411,10 @@
         return `<div class="section-heading"><div><h1>${escapeHtml(text("classes"))}</h1><p>${escapeHtml(text("classesHint"))}</p></div></div>${content}`;
     }
 
+    function lessonCoverImage(coverUrl, lazy = false) {
+        return `<img class="lesson-cover" src="${escapeHtml(coverUrl)}" alt="" ${lazy ? 'loading="lazy"' : ""} decoding="async">`;
+    }
+
     function renderLessons() {
         const sourceLessons = selectedClassId
             ? classes.find((group) => group.id === selectedClassId)?.lessons || []
@@ -434,7 +438,7 @@
             return `<button type="button" class="unit-card unit-card-link unit-card-${tone}" data-student-unit="${escapeHtml(unit || "__uncategorized__")}"><span class="unit-card-mark">${allLessons.find(l=>unitFor(l)===unit)?.categoryCover ? `<img src="${escapeHtml(allLessons.find(l=>unitFor(l)===unit).categoryCover)}" alt="" loading="lazy">` : escapeHtml(label.slice(0,2))}</span><span class="unit-card-copy"><strong>${escapeHtml(label)}</strong><small>${escapeHtml(countLabel(count, "lesson"))}</small></span><span class="unit-card-chevron" aria-hidden="true">→</span></button>`;
         }).join("")}</div>`;
         const content = allLessons.length
-            ? !selectedLessonUnit ? unitCards : `<div class="panel student-lessons-panel"><div class="student-lessons-list">${visibleLessons.map((lesson) => `<article class="lesson-row student-lesson-row" role="button" tabindex="0" data-open-lesson-card="${escapeHtml(lesson.id)}"><span class="lesson-symbol">▤</span><div class="lesson-main"><strong>${escapeHtml(lesson.title)}</strong><small>${escapeHtml(lesson.classNames.join(", "))}${lesson.unit ? ` · ${escapeHtml(lesson.unit)}` : ""}</small>${progressBadge(lesson)}</div><span class="lesson-count">${escapeHtml(countLabel(activityCount(lesson), "activity"))}<span class="student-lesson-open-arrow" aria-hidden="true"> →</span></span></article>`).join("")}</div></div>`
+            ? !selectedLessonUnit ? unitCards : `<div class="panel student-lessons-panel"><div class="student-lessons-list">${visibleLessons.map((lesson) => `<article class="lesson-row student-lesson-row" role="button" tabindex="0" data-open-lesson-card="${escapeHtml(lesson.id)}"><span class="lesson-symbol" aria-hidden="true">${lesson.coverUrl ? lessonCoverImage(lesson.coverUrl, true) : "▤"}</span><div class="lesson-main"><strong>${escapeHtml(lesson.title)}</strong><small>${escapeHtml(lesson.classNames.join(", "))}${lesson.unit ? ` · ${escapeHtml(lesson.unit)}` : ""}</small>${progressBadge(lesson)}</div><span class="lesson-count">${escapeHtml(countLabel(activityCount(lesson), "activity"))}<span class="student-lesson-open-arrow" aria-hidden="true"> →</span></span></article>`).join("")}</div></div>`
             : `<div class="panel student-empty"><span class="student-empty-icon">▤</span><h2>${escapeHtml(text("noAssignedLessons"))}</h2></div>`;
         const selectedClass = classes.find((group) => group.id === selectedClassId);
         return `<div class="section-heading"><div><h1>${escapeHtml(selectedLessonUnit ? selectedUnit || text("materials") : selectedClass ? selectedClass.name : text("lessons"))}</h1><p>${escapeHtml(selectedClass ? text("classLessons") : text("lessonsHint"))}</p></div>${selectedLessonUnit ? `<button type="button" class="button secondary small" data-clear-unit-filter>← ${escapeHtml(text("allLessons"))}</button>` : selectedClass ? `<button type="button" class="button secondary small" data-clear-class-filter>← ${escapeHtml(text("allLessons"))}</button>` : ""}</div>${content}`;
@@ -852,7 +856,10 @@
         </div>`;
         }).join("");
         return `<button class="button secondary student-back-link" type="button" data-back-to-lessons>← ${escapeHtml(text("back"))}</button>
-            <section class="student-lesson-hero"><span class="eyebrow">${escapeHtml(lesson.className || "")}</span><h1>${escapeHtml(lesson.title)}</h1><p>${escapeHtml(lesson.unit || "")} · ${escapeHtml(countLabel(activityCount(lesson), "activity"))}</p>${progressBadge(lesson)}</section>
+            <section class="student-lesson-hero ${lesson.coverUrl ? "lesson-cover-heading" : ""}">
+                ${lesson.coverUrl ? lessonCoverImage(lesson.coverUrl) : ""}
+                <div><span class="eyebrow">${escapeHtml(lesson.className || "")}</span><h1>${escapeHtml(lesson.title)}</h1><p>${escapeHtml(lesson.unit || "")} · ${escapeHtml(countLabel(activityCount(lesson), "activity"))}</p>${progressBadge(lesson)}</div>
+            </section>
             <nav class="student-workspace-tabs" role="tablist" aria-label="${escapeHtml(text("lessonTab"))}">
                 <button type="button" role="tab" aria-selected="${studentWorkspaceTab === "lesson"}" class="${studentWorkspaceTab === "lesson" ? "active" : ""}" data-student-workspace-tab="lesson">${escapeHtml(text("lessonTab"))}</button>
                 <button type="button" role="tab" aria-selected="${studentWorkspaceTab === "homework"}" class="${studentWorkspaceTab === "homework" ? "active" : ""}" data-student-workspace-tab="homework">${escapeHtml(text("homeworkTab"))}</button>

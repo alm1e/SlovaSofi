@@ -69,5 +69,14 @@ const root=path.resolve(__dirname,'..'),id=n=>`00000000-0000-4000-8000-${String(
  await db.query('select set_category_cover($1,$2)',['A1','']);
  assert.equal(await scalar(`select lesson_image_is_referenced('${cover}')`),false,'Removed cover can enter normal quarantine');
  console.log('PASS: Uploaded category covers are protected while used and eligible for quarantine after removal.');
+ await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261204_lesson_covers.sql'),'utf8'));
+ const publicCoverUrl = 'https://test.supabase.co/storage/v1/object/public/lesson-images/' + cover;
+ const coverLesson = await scalar('insert into teacher_lessons(cover_url) values($1) returning id',[publicCoverUrl]);
+ assert.equal(await scalar('select lesson_image_is_referenced($1)',[cover]),true,'Lesson cover protects its image');
+ await db.query("update teacher_lessons set cover_url='' where id=$1",[coverLesson]);
+ assert.equal(await scalar('select lesson_image_is_referenced($1)',[cover]),false,'Removed lesson cover can enter quarantine');
+ const deletedCoverUrl = 'https://test.supabase.co/storage/v1/object/public/lesson-images/' + name(20);
+ await assert.rejects(()=>db.query('update teacher_lessons set cover_url=$1 where id=$2',[deletedCoverUrl,coverLesson]),/image_unavailable/);
+ console.log('PASS: Lesson cover references and cleanup are coordinated.');
  console.log('PASS: references in 7 sources + drafts + website, age/quarantine, auth/RLS, dry-run, disabled gate, lease, recheck, tombstones, replacement guard and deletion confirmation. No school data accessed.');await db.close();
 })().catch(error=>{console.error(error);process.exitCode=1;});

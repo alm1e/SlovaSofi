@@ -314,5 +314,28 @@ const migrationPath = process.argv[3] || path.join(root,'supabase/migrations/202
   assert.equal((await rows(`delete from teacher_classes where id='${uid(501)}' returning id`)).length,1);
  });
  console.log('PASS: Director school management, creation, archive/delete, pupil edits, assignments and reviews; private records and administrator-only actions remain protected.');
+ await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261204_lesson_covers.sql'),'utf8'));
+ const coverLesson = uid(401), coverUrl = 'https://test.example/lesson-cover.png';
+ const lessonState = () => rows(`select title, activities, updated_at,
+   (select count(*)::int from lesson_versions where lesson_id='${coverLesson}') as versions
+   from teacher_lessons where id='${coverLesson}'`);
+ const beforeCover = await lessonState();
+ await asUser(2,async()=>{
+  assert.equal((await rows(`select cover_url from teacher_lessons where id='${coverLesson}'`))[0].cover_url,'');
+  await assert.rejects(()=>db.query('update teacher_lessons set cover_url=$1 where id=$2',['javascript:alert(1)',coverLesson]),/check constraint/i);
+  const updated=await db.query("update teacher_lessons set cover_url=$1 where id=$2 and cover_url='' returning cover_url",[coverUrl,coverLesson]);
+  assert.equal(updated.rows[0].cover_url,coverUrl);
+  const stale=await db.query("update teacher_lessons set cover_url=$1 where id=$2 and cover_url='' returning cover_url",['https://test.example/other.png',coverLesson]);
+  assert.equal(stale.rows.length,0);
+ });
+ for (const role of [3,5]) await asUser(role,async()=>{
+  assert.equal((await rows(`update teacher_lessons set cover_url='' where id='${coverLesson}' returning id`)).length,0);
+ });
+ await asUser(4,async()=>{
+  assert.equal((await rows(`select cover_url from teacher_lessons where id='${coverLesson}'`))[0].cover_url,coverUrl);
+  assert.equal((await rows(`update teacher_lessons set cover_url='' where id='${coverLesson}' returning cover_url`))[0].cover_url,'');
+ });
+ assert.deepEqual(await lessonState(),beforeCover,'Cover changes preserve activities, student revision and history');
+ console.log('PASS: Lesson covers use shared editor permissions and independent content revisions.');
  await db.close();
 })().catch(e=>{console.error(e);process.exit(1);});

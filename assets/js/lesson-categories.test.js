@@ -14,6 +14,7 @@ function context() {
         data: { categories: ["Conversation", "conversation", "Empty category"], lessons: [{ unit: "Legacy category", title: "Test" }], classes: [] },
         lessonFormDraft: { unit: "Recovered draft category" },
         currentLanguage: "en", hasPermission: () => true,
+        lessonCoverLabels: { en: { title: "Lesson cover" } },
         activeClassFilter: "", searchQuery: "", selectedLessonUnit: "",
         t: (key) => key, lessonText: (key, values) => values ? `${key}: ${values.level}` : key,
         countLabel: (count) => String(count), lessonClassNames: () => "", lessonClassIds: () => [],

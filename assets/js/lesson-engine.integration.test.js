@@ -305,6 +305,26 @@ test('assigned course summaries include their uploaded category cover',async()=>
  const result=await e.request({action:'list'});assert.equal(result.status,200);assert.equal(result.body.lessons[0].categoryCover,'https://example.test/a1.png');assert.equal(result.body.classes[0].lessons[0].categoryCover,'https://example.test/a1.png');
 });
 
+test('lesson covers are available in both assigned lists and lesson detail without changing progress', async () => {
+    const activity = { id: id(602), type: 'open-answer', content: 'Write' };
+    const e = engine([activity]);
+    e.seedProgress({ ['b' + activity.id]: { response: 'Ahoj', correct: null, draft: false, submitted_at: e.revision } });
+    const original = structuredClone(e.saved);
+    const empty = await e.request({ action: 'list' });
+    assert.equal(empty.body.lessons[0].coverUrl, '');
+    const coverUrl = 'https://example.test/lesson-cover.png';
+    e.lesson.cover_url = coverUrl;
+    const listed = await e.request({ action: 'list' });
+    const loaded = await e.request({ action: 'load' });
+    assert.equal(listed.body.lessons[0].coverUrl, coverUrl);
+    assert.equal(listed.body.classes[0].lessons[0].coverUrl, coverUrl);
+    assert.equal(loaded.body.lesson.coverUrl, coverUrl);
+    assert.equal(loaded.body.lesson.revision, e.revision);
+    assert.equal(loaded.body.lesson.progress['b' + activity.id].response, 'Ahoj');
+    assert.deepEqual(structuredClone(e.saved), original);
+    assert.equal(e.writes, 0);
+});
+
 test('automatic sentence subitems grade and save independently without emoji tokens',async()=>{
  const block={id:id(801),type:'drag-words',content:'😊 Nech sa páči!\n📌 Dobrý deň.',answer:''};const e=engine([block]);
  const loaded=await e.request({action:'load'});const activity=loaded.body.lesson.sections[0].activities[0];assert.equal(activity.questions.length,2);

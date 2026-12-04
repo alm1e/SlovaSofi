@@ -2,6 +2,27 @@
         qaButton.remove();
         const results=[];const assert=(ok,message)=>{if(!ok)throw Error(message);};
         const run=async(name,fn)=>{try{await fn();results.push('PASS '+name);}catch(error){results.push('FAIL '+name+': '+error.message);}};
+        await run('Assigned lesson covers appear in the list and in the opened lesson',async()=>{
+            qaReset();
+            const coverUrl=new URL('wide.svg',location.href).href;
+            const showList=()=>{
+                openedLesson=null;selectedLessonId='';selectedClassId='';selectedLessonUnit='A1';
+                lessons=[{id:qaLesson.id,title:qaLesson.title,unit:'A1',coverUrl:qaLesson.coverUrl}];render();
+                return pageContent.querySelector('[data-open-lesson-card]');
+            };
+            const fallback=showList();
+            assert(!fallback.querySelector('img')&&fallback.querySelector('.lesson-symbol'),'Default icon missing');
+            qaLesson.coverUrl=coverUrl;
+            try{
+                const card=showList(),image=card.querySelector('.lesson-cover');
+                await image.decode();
+                assert(image.src===coverUrl&&image.width===image.height,'Lesson list cover does not fit');
+                card.click();await new Promise(requestAnimationFrame);
+                const hero=pageContent.querySelector('.student-lesson-hero .lesson-cover');
+                assert(hero?.src===coverUrl&&hero.width===hero.height,'Cover missing in the lesson header');
+                assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Lesson cover widens page');
+            }finally{delete qaLesson.coverUrl;selectedLessonUnit='';}
+        });
         await run('Student sections are visible on desktop and accessible from the normal drawer on mobile',()=>{
             qaReset();const button=pageContent.querySelector('[data-toggle-student-sections]'),panel=pageContent.querySelector('.student-sections-panel');
             if(innerWidth<=700){
