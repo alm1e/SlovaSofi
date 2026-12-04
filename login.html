@@ -125,17 +125,22 @@
             document.getElementById("password").placeholder = translations.password_placeholder;
 
             document.querySelectorAll(".btn-lang-item[data-lang]").forEach((button) => {
-                button.classList.toggle("active", button.dataset.lang === lang);
+                const isSelected = button.dataset.lang === lang;
+                button.classList.toggle("active", isSelected);
+                button.setAttribute("aria-pressed", String(isSelected));
             });
 
-            localStorage.setItem("siteLanguage", lang);
+            document.documentElement.lang = lang === "ua" ? "uk" : lang;
+            try { localStorage.setItem("siteLanguage", lang); } catch { /* The selected language still applies to this page. */ }
         }
 
         document.querySelectorAll(".btn-lang-item[data-lang]").forEach((button) => {
             button.addEventListener("click", () => setLoginLanguage(button.dataset.lang));
         });
 
-        setLoginLanguage(localStorage.getItem("siteLanguage") || "ua");
+        let savedLoginLanguage;
+        try { savedLoginLanguage = localStorage.getItem("siteLanguage"); } catch { /* The default remains available. */ }
+        setLoginLanguage(SlovaI18n.languages.includes(savedLoginLanguage) ? savedLoginLanguage : "ua");
     </script>
 
     <script src="assets/js/auth.js"></script>

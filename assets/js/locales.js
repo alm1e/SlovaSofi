@@ -67,6 +67,8 @@
     "Group of 3 or more": "Skupina od 3 osôb",
     "Lesson recordings": "Nahrávky lekcií",
     "Buy now": "Kúpiť teraz",
+    "Enrol in a group": "Prihlásiť sa do skupiny",
+    "Password changed. You can now open your dashboard.": "Heslo sa zmenilo. Teraz môžete otvoriť svoj účet.",
     "Pair lessons": "Lekcie vo dvojici",
     "With a friend or partner": "S priateľom alebo partnerom",
     "More practice": "Viac praxe",
@@ -764,6 +766,8 @@
     "Group of 3 or more": "3 адамнан тұратын топ",
     "Lesson recordings": "Сабақ жазбалары",
     "Buy now": "Қазір сатып алу",
+    "Enrol in a group": "Топқа жазылу",
+    "Password changed. You can now open your dashboard.": "Құпиясөз өзгертілді. Енді жеке кабинетті аша аласыз.",
     "Pair lessons": "Жұптық сабақтар",
     "With a friend or partner": "Досыңызбен немесе серіктесіңізбен",
     "More practice": "Көбірек тәжірибе",
@@ -1426,7 +1430,7 @@
             if (names[saved]) document.documentElement.lang = saved === 'ua' ? 'uk' : saved;
             document.querySelectorAll('[data-lang]').forEach(button => {
                 if (names[button.dataset.lang]) {
-                    button.setAttribute('aria-label', names[button.dataset.lang]);
+                    button.setAttribute('aria-label', `${button.textContent.trim()} — ${names[button.dataset.lang]}`);
                     button.title = names[button.dataset.lang];
                 }
             });

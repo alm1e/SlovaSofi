@@ -1759,8 +1759,8 @@ function closeSelectDropdown() {
 
 function lessonSectionText(key) {
     const labels = SlovaI18n.locales({
-        ua: { intro: "Вступ", newSection: "Новий розділ", addSection: "＋ Додати розділ", section: "Розділи уроку", rename: "Назва розділу", remove: "Видалити", previous: "← Назад", next: "Далі →", moveUp: "Перемістити вище", moveDown: "Перемістити нижче", moveBlock: "Перетягніть, щоб перемістити блок", duplicate: "Дублювати блок", duplicated: "Блок продубльовано.", addElement: "＋ Додати новий елемент", copyElement: "▣ Копіювати елемент", edit: "Редагувати", done: "Готово", back: "До уроків", save: "Зберегти урок", create: "Створити урок", empty: "У цьому розділі ще немає елементів.", confirmRemove: "Видалити розділ разом з його елементами?", lessonTab: "Урок", editorTab: "Редагування", workspaceMode: "Режим уроку", homework: "Домашня робота", homeworkSections: "Розділи домашньої роботи", homeworkActivities: "Завдання домашньої роботи", currentLesson: "Поточний урок", copyFromLesson: "Копіювати завдання з уроку", dragCopyHint: "Перетягніть або натисніть завдання, щоб скопіювати його сюди.", dropCopyHint: "Перетягніть завдання сюди", noSourceActivities: "У цьому уроці поки немає завдань для копіювання.", liveHint: "Відповіді учнів оновлюються в реальному часі.", liveClass: "Клас", liveConnect: "Підключення до відповідей…", liveReady: "Підключено · відповіді оновлюються", liveOffline: "Увійдіть у кабінет викладача, щоб бачити відповіді в реальному часі.", liveError: "Не вдалося підключитися до відповідей.", liveNoClass: "Урок ще не призначений жодному класу.", liveNoPermission: "У вас немає доступу до відповідей учнів.", liveNoStudents: "У цьому класі поки немає учнів.", liveAnswers: "Відповіді учнів", liveWait: "Поки немає відповіді", liveDraft: "Чернетка", liveSubmitted: "Надіслано", liveUnsaved: "Зміни редактора ще не збережені. Учні бачать останню збережену версію." },
-        ru: { intro: "Введение", newSection: "Новый раздел", addSection: "＋ Добавить раздел", section: "Разделы урока", rename: "Название раздела", remove: "Удалить", previous: "← Назад", next: "Далее →", moveUp: "Переместить выше", moveDown: "Переместить ниже", moveBlock: "Перетащите, чтобы переместить задание", duplicate: "Дублировать блок", duplicated: "Блок продублирован.", addElement: "＋ Добавить новый элемент", copyElement: "▣ Копировать элемент", edit: "Редактировать", done: "Готово", back: "К урокам", save: "Сохранить урок", create: "Создать урок", empty: "В этом разделе пока нет элементов.", confirmRemove: "Удалить раздел вместе с его элементами?", lessonTab: "Урок", editorTab: "Редактирование", workspaceMode: "Режим урока", homework: "Домашняя работа", homeworkSections: "Разделы домашней работы", homeworkActivities: "Задания домашней работы", currentLesson: "Текущий урок", copyFromLesson: "Копировать задания из урока", dragCopyHint: "Перетащите или нажмите задание, чтобы скопировать его сюда.", dropCopyHint: "Перетащите задание сюда", noSourceActivities: "В этом уроке пока нет заданий для копирования.", liveHint: "Ответы учеников обновляются в реальном времени.", liveClass: "Класс", liveConnect: "Подключение к ответам…", liveReady: "Подключено · ответы обновляются", liveOffline: "Войдите в кабинет преподавателя, чтобы видеть ответы в реальном времени.", liveError: "Не удалось подключиться к ответам.", liveNoClass: "Урок ещё не назначен ни одному классу.", liveNoPermission: "У вас нет доступа к ответам учеников.", liveNoStudents: "В этом классе пока нет учеников.", liveAnswers: "Ответы учеников", liveWait: "Пока нет ответа", liveDraft: "Черновик", liveSubmitted: "Отправлено", liveUnsaved: "Изменения редактора ещё не сохранены. Ученики видят последнюю сохранённую версию." },
+        ua: { intro: "Вступ", newSection: "Новий розділ", addSection: "＋ Додати розділ", section: "Розділи уроку", rename: "Назва розділу", remove: "Видалити", previous: "← Назад", next: "Далі →", moveUp: "Перемістити вище", moveDown: "Перемістити нижче", moveBlock: "Перетягніть, щоб перемістити блок", duplicate: "Дублювати блок", duplicated: "Блок продубльовано.", addElement: "＋ Додати новий елемент", copyElement: "▣ Копіювати елемент", edit: "Редагувати", done: "Готово", back: "До уроків", save: "Зберегти урок", create: "Створити урок", empty: "У цьому розділі ще немає елементів.", confirmRemove: "Видалити розділ разом з його елементами?", lessonTab: "Урок", editorTab: "Редактор", workspaceMode: "Режим уроку", homework: "Домашня робота", homeworkSections: "Розділи домашньої роботи", homeworkActivities: "Завдання домашньої роботи", currentLesson: "Поточний урок", copyFromLesson: "Копіювати завдання з уроку", dragCopyHint: "Перетягніть або натисніть завдання, щоб скопіювати його сюди.", dropCopyHint: "Перетягніть завдання сюди", noSourceActivities: "У цьому уроці поки немає завдань для копіювання.", liveHint: "Відповіді учнів оновлюються в реальному часі.", liveClass: "Клас", liveConnect: "Підключення до відповідей…", liveReady: "Підключено · відповіді оновлюються", liveOffline: "Увійдіть у кабінет викладача, щоб бачити відповіді в реальному часі.", liveError: "Не вдалося підключитися до відповідей.", liveNoClass: "Урок ще не призначений жодному класу.", liveNoPermission: "У вас немає доступу до відповідей учнів.", liveNoStudents: "У цьому класі поки немає учнів.", liveAnswers: "Відповіді учнів", liveWait: "Поки немає відповіді", liveDraft: "Чернетка", liveSubmitted: "Надіслано", liveUnsaved: "Зміни редактора ще не збережені. Учні бачать останню збережену версію." },
+        ru: { intro: "Введение", newSection: "Новый раздел", addSection: "＋ Добавить раздел", section: "Разделы урока", rename: "Название раздела", remove: "Удалить", previous: "← Назад", next: "Далее →", moveUp: "Переместить выше", moveDown: "Переместить ниже", moveBlock: "Перетащите, чтобы переместить задание", duplicate: "Дублировать блок", duplicated: "Блок продублирован.", addElement: "＋ Добавить новый элемент", copyElement: "▣ Копировать элемент", edit: "Редактировать", done: "Готово", back: "К урокам", save: "Сохранить урок", create: "Создать урок", empty: "В этом разделе пока нет элементов.", confirmRemove: "Удалить раздел вместе с его элементами?", lessonTab: "Урок", editorTab: "Редактор", workspaceMode: "Режим урока", homework: "Домашняя работа", homeworkSections: "Разделы домашней работы", homeworkActivities: "Задания домашней работы", currentLesson: "Текущий урок", copyFromLesson: "Копировать задания из урока", dragCopyHint: "Перетащите или нажмите задание, чтобы скопировать его сюда.", dropCopyHint: "Перетащите задание сюда", noSourceActivities: "В этом уроке пока нет заданий для копирования.", liveHint: "Ответы учеников обновляются в реальном времени.", liveClass: "Класс", liveConnect: "Подключение к ответам…", liveReady: "Подключено · ответы обновляются", liveOffline: "Войдите в кабинет преподавателя, чтобы видеть ответы в реальном времени.", liveError: "Не удалось подключиться к ответам.", liveNoClass: "Урок ещё не назначен ни одному классу.", liveNoPermission: "У вас нет доступа к ответам учеников.", liveNoStudents: "В этом классе пока нет учеников.", liveAnswers: "Ответы учеников", liveWait: "Пока нет ответа", liveDraft: "Черновик", liveSubmitted: "Отправлено", liveUnsaved: "Изменения редактора ещё не сохранены. Ученики видят последнюю сохранённую версию." },
         en: { intro: "Introduction", newSection: "New section", addSection: "＋ Add section", section: "Lesson sections", rename: "Section name", remove: "Delete", previous: "← Back", next: "Next →", moveUp: "Move up", moveDown: "Move down", moveBlock: "Drag to move this activity", duplicate: "Duplicate block", duplicated: "Block duplicated.", addElement: "＋ Add new item", copyElement: "▣ Duplicate item", edit: "Edit", done: "Done", back: "Back to lessons", save: "Save lesson", create: "Create lesson", empty: "This section has no items yet.", confirmRemove: "Delete this section and its items?", lessonTab: "Lesson", editorTab: "Edit", workspaceMode: "Lesson mode", homework: "Homework", homeworkSections: "Homework sections", homeworkActivities: "Homework activities", currentLesson: "Current lesson", copyFromLesson: "Copy activities from a lesson", dragCopyHint: "Drag or click an activity to copy it here.", dropCopyHint: "Drop an activity here", noSourceActivities: "This lesson has no activities to copy yet.", liveHint: "Student answers update in real time.", liveClass: "Class", liveConnect: "Connecting to answers…", liveReady: "Connected · answers update live", liveOffline: "Sign in to the teacher dashboard to see live answers.", liveError: "Could not connect to student answers.", liveNoClass: "This lesson is not assigned to a class yet.", liveNoPermission: "You do not have access to student answers.", liveNoStudents: "There are no students in this class yet.", liveAnswers: "Student answers", liveWait: "No answer yet", liveDraft: "Draft", liveSubmitted: "Submitted", liveUnsaved: "Editor changes are not saved yet. Students see the last saved version." }
     });
     return labels[currentLanguage][key];
@@ -3432,26 +3432,34 @@ function movePreviewWord(word, target) {
     const destination = word.closest("[data-preview-activity]").querySelector(target === "drop" ? "[data-dropzone]" : "[data-word-bank]");
     const hint = destination.querySelector(".preview-drop-hint");
     if (hint) hint.remove();
+    const restoreFocus = document.activeElement === word;
     destination.append(word);
+    if (restoreFocus) word.focus({preventScroll: true});
     const dropzone = destination.closest("[data-preview-activity]").querySelector("[data-dropzone]");
     dropzone.classList.toggle("has-words", Boolean(dropzone.querySelector(".preview-word")));
-    word.animate([{ transform: "translateY(4px) scale(.96)", opacity: .65 }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: 200, easing: "cubic-bezier(.2,.75,.25,1)" });
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        word.animate?.([{ transform: "translateY(4px) scale(.96)", opacity: .65 }, { transform: "translateY(0) scale(1)", opacity: 1 }], { duration: 200, easing: "cubic-bezier(.2,.75,.25,1)" });
+    }
     dropzone.querySelectorAll('.sequence-slot,.preview-drop-hint').forEach(slot => slot.remove());
     const remaining = Number(dropzone.dataset.tokenCount || 0) - dropzone.querySelectorAll('.preview-word').length;
     for (let i=0;i<remaining;i++) { const slot=document.createElement('span'); slot.className='sequence-slot'; slot.setAttribute('aria-hidden','true'); dropzone.append(slot); }
 }
 
 function animatePreviewReorder(container, update) {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const focused = container.contains(document.activeElement) ? document.activeElement : null;
     const items = [...container.children];
-    const positions = new Map(items.map((item) => [item, item.getBoundingClientRect()]));
+    const positions = new Map(reduceMotion ? [] : items.map((item) => [item, item.getBoundingClientRect()]));
     update();
+    if (focused && document.activeElement !== focused) focused.focus({preventScroll: true});
+    if (reduceMotion) return;
     [...container.children].forEach((item) => {
         const before = positions.get(item);
         if (!before) return;
         const after = item.getBoundingClientRect();
         const x = before.left - after.left;
         const y = before.top - after.top;
-        if (x || y) item.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "translate(0, 0)" }], { duration: 220, easing: "cubic-bezier(.2,.75,.25,1)" });
+        if (x || y) item.animate?.([{ transform: `translate(${x}px, ${y}px)` }, { transform: "translate(0, 0)" }], { duration: 220, easing: "cubic-bezier(.2,.75,.25,1)" });
     });
 }
 
@@ -3825,7 +3833,7 @@ function openLessonEditor(item, sectionId = "", activityIndex = -1, tab = "lesso
     render();
     if (activityIndex >= 0) {
         const activityBlock = pageContent.querySelector(`.builder-block[data-block-index="${activityIndex}"]`);
-        activityBlock?.scrollIntoView({ behavior: "smooth", block: "center" });
+        activityBlock?.scrollIntoView({ behavior: lessonScrollBehavior(), block: "center" });
         activityBlock?.querySelector("[data-field]")?.focus({ preventScroll: true });
     } else window.scrollTo({ top: 0, behavior: "instant" });
 }
@@ -4508,12 +4516,11 @@ function replacePreviewActivityCard(card, markup) {
     const replacement = template.content.firstElementChild;
     const before = card.getBoundingClientRect().top;
     const headerBottom = document.querySelector(".topbar").getBoundingClientRect().bottom;
+    const targetPosition = before >= headerBottom && before < window.innerHeight ? before : headerBottom + 16;
     card.replaceWith(replacement);
-    if (before < headerBottom || before >= window.innerHeight) {
-        replacement.scrollIntoView({ block: "start", behavior: "instant" });
-    } else {
-        const shift = replacement.getBoundingClientRect().top - before;
-        if (shift) window.scrollBy({ top: shift, behavior: "instant" });
+    const shift = replacement.getBoundingClientRect().top - targetPosition;
+    if (Math.abs(shift) >= 1) {
+        window.scrollTo({ top: window.scrollY + shift, behavior: "instant" });
     }
     return replacement;
 }
@@ -4875,11 +4882,18 @@ function renderLessonWorkspace() {
     bindActivityAuthoring(pageContent);
 }
 
+function lessonScrollBehavior() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+}
+
 function scrollToFirstWorkspaceActivity() {
+    const target = pageContent.querySelector("#activityBlocks > .builder-block, .lesson-preview-list > :first-child")
+        || pageContent.querySelector(".lesson-workspace-section");
+    if (!target) return;
     window.requestAnimationFrame(() => {
-        const activity = pageContent.querySelector("#activityBlocks > .builder-block, .lesson-preview-list > :first-child");
-        const target = activity || pageContent.querySelector(".lesson-workspace-section");
-        target?.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (target.isConnected && !previewActivityEdit) {
+            target.scrollIntoView({ behavior: lessonScrollBehavior(), block: "start" });
+        }
     });
 }
 
@@ -5017,7 +5031,7 @@ function richTextToolbar() {
             ${formatButton("link", text.link, activityEditorIcon("link"))}
             ${formatButton("[info]", text.info, "ⓘ")}
             ${formatButton("[border]", SlovaI18n.translate(currentLanguage === "ru" ? "Обводка" : currentLanguage === "ua" ? "Обведення" : "Outline", currentLanguage), "▣")}
-            ${[1, 2, 3].map((level) => formatButton(`${"#".repeat(level)} `, `${text.heading} ${level}`, `H${level}`)).join("")}
+            ${[1, 2, 3].map((level) => formatButton(`${"#".repeat(level)} `, `H${level} — ${text.heading} ${level}`, `H${level}`)).join("")}
         </div>
         <div class="rich-toolbar-row rich-toolbar-options">
             <label class="rich-toolbar-group"><span>${aria(text.style)}</span><select data-rich-style aria-label="${aria(text.style)}">
@@ -5152,7 +5166,7 @@ function bindActivityBlockActions() {
         render();
         if (expandedActivityBlocks.has(block)) {
             const blockElement = pageContent.querySelector(`.builder-block[data-block-index="${Number(button.dataset.toggleBlock)}"]`);
-            blockElement?.scrollIntoView({ behavior: "smooth", block: "center" });
+            blockElement?.scrollIntoView({ behavior: lessonScrollBehavior(), block: "center" });
             blockElement?.querySelector("[data-field]")?.focus({ preventScroll: true });
         }
     }));

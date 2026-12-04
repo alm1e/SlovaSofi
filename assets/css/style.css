@@ -24,6 +24,8 @@ body {
 
 .custom-nav .navbar-toggler {
     border-color: var(--sage-line);
+    min-width: 44px;
+    min-height: 44px;
     padding: 8px 10px;
 }
 
@@ -280,10 +282,17 @@ body {
         border-radius: 50px;
         cursor: pointer;
         transition: all 0.2s ease;
-        outline: none !important;
-        box-shadow: none !important;
 }
+.btn-lang-item:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+:root:not([data-theme="dark"]) .btn-lang-item:not(.active) { color: #116d44; }
 @media (max-width: 991.98px) {
+    #mainNav:not(.show) { display: none; }
+    #mainNav {
+        max-height: calc(100dvh - 84px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
     .lang-switcher {
         margin-left: 0;
         margin-top: 8px;
@@ -304,6 +313,11 @@ body {
         margin-top: 4px;
     }
 }
+@media (min-width: 992px) { [data-site-menu-toggle] { display: none; } }
+
+#home, #prices, #teachers { scroll-margin-top: 85px; }
+.price-card:not(.free-trial-wide) > .card-body { display: flex; flex-direction: column; min-width: 0; }
+.price-card:not(.free-trial-wide) > .card-body > a { margin-top: auto; }
 /* Стиль для активной кнопки (выбранный язык) */
 .btn-lang-item.active {
     background-color: var(--primary-green);
@@ -395,33 +409,30 @@ body {
     margin-top: 10px;
 }
 
-.mini-avatar {
-    width: 100px;  
-    height: 100px;      
-    background: #E8F0E7;
-    border-radius: 50%;
-    margin: 0 auto;
-    border: 3px solid var(--primary-green);
-    transition: all 0.3s ease;
+.team-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
 }
 
-.team-mini-item {
-    width: auto; 
-    min-width: 150px; 
-    transition: 0.3s;
+.team-list li {
+    padding: 8px 14px;
+    border: 1px solid var(--sage-line);
+    border-radius: 999px;
+    background: #f7faf6;
+    color: var(--sage-deep);
+    font-size: .9rem;
 }
 
-.team-mini-item span {
-    white-space: nowrap; 
-    display: block;
-    margin-top: 10px;
+.team-summary { max-width: 600px; }
+
+:root[data-theme="dark"] .team-list li {
+    border-color: #31444b;
+    background: #17252b;
+    color: #e7eff1;
 }
 
-.team-mini-item:hover .mini-avatar {
-    transform: scale(1.04);
-    border-color: var(--sage-accent);
-    box-shadow: 0 5px 15px rgba(31, 70, 52, 0.16);
-}
 .social-links{
     display: flex;
     justify-content: center;
@@ -837,7 +848,6 @@ html {
 :root[data-theme="dark"] #teachers p,
 :root[data-theme="dark"] .teacher-card .opacity-75 { color: #a8b8bd !important; }
 :root[data-theme="dark"] .teacher-avatar-container,
-:root[data-theme="dark"] .mini-avatar { border-color: #39a873; }
 :root[data-theme="dark"] .footer {
     border-color: #28383f;
     background: linear-gradient(130deg, #101b20, #152a2c);
@@ -945,13 +955,7 @@ html {
     #teachers { padding-top: 56px !important; }
     .teacher-card { padding: 24px !important; }
     .footer { padding: 32px 0; }
-    .footer .container > .mt-2 {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px 12px;
-    }
-    .footer .container > .mt-2 a { margin: 0 !important; }
+
 }
 
 @media (max-width: 480px) {
@@ -966,7 +970,6 @@ html {
     .price-card { padding: 18px; }
     .price-tag { font-size: 2.1rem; }
     .teacher-avatar-container { width: 150px; height: 150px; }
-    .mini-avatar { width: 76px; height: 76px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

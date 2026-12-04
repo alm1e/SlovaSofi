@@ -195,7 +195,7 @@
 .student-platform .student-workspace-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 560px); gap: 6px; margin-bottom: 16px; border: 1px solid #dce8dc; border-radius: 14px; padding: 6px; background: #edf4ee; }
 .student-platform .student-workspace-tabs button { min-height: 48px; border: 0; border-radius: 10px; background: transparent; color: #4b6251; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: color .16s ease, background .16s ease, box-shadow .16s ease; }
 .student-platform .student-workspace-tabs button:hover:not(.active) { background: #ffffffa8; }
-.student-platform .student-workspace-tabs button.active { background: #5d896b; color: #fff; box-shadow: 0 3px 10px #25443220; }
+.student-platform .student-workspace-tabs button.active { background: #407751; color: #fff; box-shadow: 0 3px 10px #25443220; }
 .student-platform .student-workspace-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 15px; }
 .student-platform .student-workspace-main { min-width: 0; }
 .student-platform .student-workspace-main .student-section { min-height: 220px; padding: 20px; }

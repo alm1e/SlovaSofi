@@ -4,7 +4,7 @@ const translations = SlovaI18n.locales({
     'nav_teachers': 'Викладачі',
     'platform': 'Платформа',
     'hero_title': 'Словацька мова легко',
-    'hero_sub': 'Вивчіть словацька мову для життя та роботи в Словаччині.',
+    'hero_sub': 'Вивчіть словацьку мову для життя та роботи в Словаччині.',
     'hero_btn': 'Переглянути ціни',
     // Пробный урок
     'card1_title': 'Пробний урок',
@@ -18,15 +18,15 @@ const translations = SlovaI18n.locales({
     'card2_title': 'Індивідуально',
     'card2_sub': '/заняття',
     'card2_f1': 'Персональний графік',
-    'card2_f2': 'Упор на розмову',
+    'card2_f2': 'Акцент на розмовній практиці',
     'card2_btn': 'Замовити урок',
     // Группа
     'card3_title': 'Групове навчання',
     'card3_sub': '/заняття',
-    'card3_f1': 'Група від 3-х осіб',
+    'card3_f1': 'Група від трьох осіб',
     'card3_f2': 'Інтерактивна платформа',
     'card3_f3': 'Записи занять',
-    'card3_btn': 'Купити зараз',
+    'card3_btn': 'Записатися в групу',
     // Парные
     'card_pair_title': 'У парі',
     'card_pair_sub': '/заняття',
@@ -39,7 +39,7 @@ const translations = SlovaI18n.locales({
     'sofia_name': 'Софія',
     'sofia_role': 'Засновниця & Методолог',
     'sofia_bio': 'Створила систему навчання, яка допомагає швидко заговорити словацькою без зубріння.',
-    'victoria_name': 'Виктория',
+    'victoria_name': 'Вікторія',
     'victoria_role': 'Старший викладач',
     'victoria_bio': 'Допомагає перейти від "розумію" до "говорю" та контролює результати кожного студента.',
     'team_name1': 'Анастасія — викладач',
@@ -83,7 +83,7 @@ const translations = SlovaI18n.locales({
     'card3_f1': 'Группа от 3-х человек',
     'card3_f2': 'Интерактивная платформа',
     'card3_f3': 'Записи занятий',
-    'card3_btn': 'Купить сейчас',
+    'card3_btn': 'Записаться в группу',
     // Парные
     'card_pair_title': 'Парные занятия',
     'card_pair_sub': '/занятие',
@@ -140,7 +140,7 @@ const translations = SlovaI18n.locales({
     'card3_f1': 'Group of 3 or more',
     'card3_f2': 'Interactive platform',
     'card3_f3': 'Lesson recordings',
-    'card3_btn': 'Buy now',
+    'card3_btn': 'Enrol in a group',
     'card_pair_title': 'Pair lessons',
     'card_pair_sub': '/lesson',
     'card_pair_f1': 'With a friend or partner',
@@ -170,10 +170,31 @@ const translations = SlovaI18n.locales({
     'back_home': "Back to home"
     }
 });
+const menu = document.getElementById("mainNav");
+const menuToggle = document.querySelector("[data-site-menu-toggle]");
+const wideMenu = window.matchMedia("(min-width: 992px)");
+const menuLabels = {
+    ua: ["Відкрити меню", "Закрити меню"], ru: ["Открыть меню", "Закрыть меню"],
+    en: ["Open menu", "Close menu"], sk: ["Otvoriť ponuku", "Zavrieť ponuku"],
+    kk: ["Мәзірді ашу", "Мәзірді жабу"]
+};
+let displayedLanguage = "ua";
+
+function setMenuOpen(open, returnFocus = false) {
+    const expanded = open && !wideMenu.matches;
+    menu.classList.toggle("show", expanded);
+    menuToggle.setAttribute("aria-expanded", String(expanded));
+    menuToggle.setAttribute("aria-label", menuLabels[displayedLanguage][expanded ? 1 : 0]);
+    if (returnFocus) menuToggle.focus();
+}
+
 function changeLanguage(lang) {
-    if (!translations[lang]) return;
+    if (!Object.hasOwn(menuLabels, lang)) return;
+    displayedLanguage = lang;
     document.querySelectorAll('.btn-lang-item').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.lang === lang);
+        const selected = btn.dataset.lang === lang;
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
     });
 
     document.querySelectorAll('[data-key]').forEach(element => {
@@ -183,8 +204,29 @@ function changeLanguage(lang) {
         }
     });
 
-    localStorage.setItem("siteLanguage", lang);
+    try { localStorage.setItem("siteLanguage", lang); } catch { /* The selected language still applies to this page. */ }
     document.documentElement.lang = lang === "ua" ? "uk" : lang;
+    setMenuOpen(menu.classList.contains("show"));
 }
 
-changeLanguage(localStorage.getItem("siteLanguage") || "ua");
+document.querySelectorAll(".lang-switcher button").forEach(button => {
+    button.addEventListener("click", () => changeLanguage(button.dataset.lang));
+});
+menuToggle.addEventListener("click", () => setMenuOpen(!menu.classList.contains("show")));
+wideMenu.addEventListener("change", () => setMenuOpen(false));
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menu.classList.contains("show")) setMenuOpen(false, true);
+});
+menu.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener("click", () => {
+    if (wideMenu.matches) return;
+    setMenuOpen(false);
+    const target = document.querySelector(link.hash);
+    if (target) {
+        target.tabIndex = -1;
+        target.focus({preventScroll: true});
+    }
+}));
+
+let savedLanguage;
+try { savedLanguage = localStorage.getItem("siteLanguage"); } catch { /* The default remains available. */ }
+changeLanguage(Object.hasOwn(menuLabels, savedLanguage) ? savedLanguage : "ua");

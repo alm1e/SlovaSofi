@@ -38,13 +38,35 @@ write('student-workspace.html',studentHtml.replace('</body>',workspaceReport('qa
 const publicPages=Object.fromEntries(['index.html','login.html','register.html','reset-password.html','teacher-setup.html'].map(name=>[name,isolate(name)]));
 write('public.html',`<meta charset="utf-8"><div id="qa-report"></div><script>
 const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],report=document.querySelector('#qa-report');
-(async()=>{for(const [name,html]of Object.entries(pages))for(const width of [320,360,768,1440]){
- const frame=document.createElement('iframe');frame.style='position:fixed;inset:0;width:'+width+'px;height:900px;border:0';
+(async()=>{for(const [name,html]of Object.entries(pages))for(const [width,height] of [[320,568],[360,800],[667,375],[768,1024],[1440,900],[2560,1440]]){
+ const frame=document.createElement('iframe');frame.style='position:fixed;inset:0;width:'+width+'px;height:'+height+'px;border:0';
  const loaded=new Promise(r=>frame.onload=r);frame.srcdoc=html;document.body.append(frame);await loaded;
  await new Promise(r=>frame.contentWindow.requestAnimationFrame(()=>frame.contentWindow.requestAnimationFrame(r)));
  try{const d=frame.contentDocument;if(!d.querySelector('h1'))throw Error('Missing title');const checkOverflow=()=>{if(d.documentElement.scrollWidth>d.documentElement.clientWidth+1)throw Error('Horizontal overflow: '+[...d.body.querySelectorAll('*')].filter(el=>{const rect=el.getBoundingClientRect();return rect.width>0&&(rect.right>d.documentElement.clientWidth+1||rect.left< -1);}).slice(0,5).map(el=>el.tagName+'.'+el.className).join(', '));};checkOverflow();
  for(const lang of ['ua','ru','en','sk','kk']){d.querySelector('[data-lang="'+lang+'"]')?.click();if(d.body.textContent.includes('undefined'))throw Error('Missing translation');checkOverflow();}
  const toggle=d.querySelector('[data-theme-toggle]');if(toggle){const before=d.documentElement.dataset.theme;toggle.click();if(d.documentElement.dataset.theme===before)throw Error('Theme did not change');checkOverflow();}
+ if(name==='index.html'){
+   if(d.querySelector('a[href="#"]'))throw Error('Unlinked action');
+   const booking=[...d.querySelectorAll('#prices .price-card a')];
+   if(booking.length!==4||booking.some(link=>link.href!=='https://t.me/slovasofii'))throw Error('Booking does not open the school contact');
+   const menu=d.querySelector('[data-site-menu-toggle]'),nav=d.querySelector('#mainNav');
+   if(width<992){
+      menu.click();
+      if(menu.getAttribute('aria-expanded')!=='true'||!nav.classList.contains('show'))throw Error('Mobile menu did not open');
+      if(nav.getBoundingClientRect().bottom>height+1)throw Error('Menu is taller than the screen');
+      d.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      if(nav.classList.contains('show')||d.activeElement!==menu)throw Error('Escape did not close the menu and restore focus');
+      menu.click();
+      const link=nav.querySelector('a[href="#prices"]');
+      link.addEventListener('click',event=>event.preventDefault(),{once:true});
+      link.click();
+      if(nav.classList.contains('show')||d.activeElement.id!=='prices')throw Error('Course navigation did not close the menu and move focus');
+   }
+ }
+ if(name==='reset-password.html'){
+   d.querySelector('[data-lang="en"]').click();
+   if(!d.querySelector('[data-lang="en"]').classList.contains('active')||!d.title.includes('Create a new password')||d.querySelector('h1').textContent!=='Reset link unavailable')throw Error('Reset page did not translate after a language change');
+ }
  results.push('PASS '+name+' '+width);}catch(e){results.push('FAIL '+name+' '+width+' '+e.message);}finally{frame.remove();}
 }report.innerText=results.join('\\n')+'\\nTOTAL '+results.length+'; FAIL '+results.filter(r=>r.startsWith('FAIL')).length;})();</script>`);
 write('photo-ui.js',read('tests/browser/photo-ui.js'));
@@ -71,7 +93,7 @@ const keepAlive=setInterval(()=>{},1000);
  ws.onmessage=e=>{const r=JSON.parse(e.data),p=pending.get(r.id);if(p){pending.delete(r.id);r.error?p.reject(Error(r.error.message)):p.resolve(r.result);}};
  await send('Page.enable');
  const reports=[];
- const workspaceSizes=[[360,800],[390,844],[768,1024],[820,1180],[1024,768],[1180,820],[1366,768],[1920,1080]];
+ const workspaceSizes=[[320,568],[360,800],[390,844],[768,1024],[820,1180],[1024,768],[1180,820],[1366,768],[1920,1080],[2560,1440]];
  const workspaces=['teacher-workspace','student-workspace'].flatMap(name=>workspaceSizes.map(([width,height])=>[name,width,height]));
  for(const [name,width,height=900] of [['teacher',1280],['student',1280],['student',390],['public',1280],['photo',1280],['photo',390],...[320,390,768,1024,1280,1920].map(width=>['live-photo',width]),...['mobile-teacher','mobile-student'].flatMap(name=>[320,360,390,430,768].map(width=>[name,width])),...workspaces].filter(([name,width])=>(!process.env.QA_PAGES||process.env.QA_PAGES.split(',').includes(name))&&(!process.env.QA_WIDTHS||process.env.QA_WIDTHS.split(',').includes(String(width))))){
   const mobile=name.startsWith('mobile-') || (name.endsWith('-workspace') && width<=1180);

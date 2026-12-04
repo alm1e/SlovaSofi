@@ -7,7 +7,7 @@
             invalidTitle: "Посилання не працює",
             invalid: "Посилання недійсне або застаріле. Запросіть відновлення пароля ще раз.",
             mismatch: "Паролі не збігаються.", failed: "Не вдалося змінити пароль. Запросіть нове посилання.",
-            success: "Пароль змінено. Перейдіть до кабінету…"
+            success: "Пароль змінено. Тепер можна відкрити кабінет."
         },
         ru: {
             title: "Создайте новый пароль", description: "Введите новый пароль для своей учётной записи.",
@@ -16,7 +16,7 @@
             invalidTitle: "Ссылка не работает",
             invalid: "Ссылка недействительна или устарела. Запросите восстановление пароля ещё раз.",
             mismatch: "Пароли не совпадают.", failed: "Не удалось изменить пароль. Запросите новую ссылку.",
-            success: "Пароль изменён. Переходим в кабинет…"
+            success: "Пароль изменён. Теперь можно открыть кабинет."
         },
         en: {
             title: "Create a new password", description: "Enter a new password for your account.",
@@ -25,35 +25,57 @@
             invalidTitle: "Reset link unavailable",
             invalid: "This link is invalid or expired. Request a new password reset email.",
             mismatch: "The passwords do not match.", failed: "Could not change the password. Request a new link.",
-            success: "Password changed. Opening your dashboard…"
+            success: "Password changed. You can now open your dashboard."
         }
     });
-    const language = localStorage.getItem("siteLanguage") || "ua";
-    const copy = translations[language] || translations.ua;
+    let copy;
+    let state = "checking";
+    let statusKey = "";
     const form = document.getElementById("resetPasswordForm");
     const message = document.getElementById("resetMessage");
     const actions = document.getElementById("resetLinkActions");
     const title = document.getElementById("resetTitle");
     const description = document.getElementById("resetDescription");
-    const showMessage = (text, isError = false) => {
-        message.textContent = text;
-        message.className = `mb-3 ${isError ? "text-danger" : "text-success"}`;
+    const showMessage = (key = "") => {
+        statusKey = key;
+        message.textContent = copy[key] || "";
+        message.className = "mb-3 text-danger";
     };
     const showInvalidLink = () => {
+        state = "invalid";
         title.textContent = copy.invalidTitle;
         description.textContent = copy.invalid;
         form.hidden = true;
         actions.hidden = false;
     };
 
-    document.documentElement.lang = SlovaI18n.translate(language === "ru" ? "ru" : language === "en" ? "en" : "uk", language);
-    document.title = `${copy.title} | SlovaSofi`;
-    title.textContent = copy.title;
-    description.textContent = copy.description;
-    document.getElementById("passwordLabel").textContent = copy.password;
-    document.getElementById("confirmLabel").textContent = copy.confirm;
-    document.getElementById("savePasswordButton").textContent = copy.save;
-    document.getElementById("loginLink").textContent = copy.login;
+    const languageButtons = document.querySelectorAll("[data-lang]");
+    function setLanguage(language) {
+        if (!SlovaI18n.languages.includes(language)) language = "ua";
+        copy = translations[language];
+        document.documentElement.lang = language === "ua" ? "uk" : language;
+        document.title = `${copy.title} | SlovaSofi`;
+        title.textContent = state === "invalid" ? copy.invalidTitle : copy.title;
+        description.textContent = state === "invalid" ? copy.invalid : state === "done" ? copy.success : copy.description;
+        document.getElementById("passwordLabel").textContent = copy.password;
+        document.getElementById("confirmLabel").textContent = copy.confirm;
+        document.getElementById("savePasswordButton").textContent = copy.save;
+        document.getElementById("loginLink").textContent = state === "done" ? copy.dashboard : copy.login;
+        languageButtons.forEach(button => {
+            const active = button.dataset.lang === language;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
+        });
+        showMessage(statusKey);
+    }
+
+    let savedLanguage;
+    try { savedLanguage = localStorage.getItem("siteLanguage"); } catch { /* The default remains available. */ }
+    setLanguage(savedLanguage);
+    languageButtons.forEach(button => button.addEventListener("click", () => {
+        setLanguage(button.dataset.lang);
+        try { localStorage.setItem("siteLanguage", button.dataset.lang); } catch { /* The selected language still applies to this page. */ }
+    }));
 
     async function start() {
         if (!window.supabaseClient) {
@@ -70,33 +92,39 @@
             showInvalidLink();
             return;
         }
+        state = "ready";
         form.hidden = false;
     }
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = document.getElementById("savePasswordButton");
+        if (state !== "ready" || button.disabled) return;
         const password = document.getElementById("newPassword").value;
         if (password !== document.getElementById("confirmPassword").value) {
-            showMessage(copy.mismatch, true);
+            showMessage("mismatch");
+            document.getElementById("confirmPassword").focus();
             return;
         }
         button.disabled = true;
-        showMessage("");
-        const { data, error } = await window.supabaseClient.auth.updateUser({ password });
-        if (error) {
+        showMessage();
+        try {
+            const { error } = await window.supabaseClient.auth.updateUser({ password });
+            if (error) throw error;
+            state = "done";
+            history.replaceState(null, "", location.pathname);
+            form.reset();
+            form.hidden = true;
+            actions.hidden = false;
+            description.textContent = copy.success;
+            document.getElementById("loginLink").textContent = copy.dashboard;
+            document.getElementById("loginLink").focus();
+        } catch (error) {
             console.error("Could not update the account password.", error);
-            showMessage(copy.failed, true);
+            showMessage("failed");
+        } finally {
             button.disabled = false;
-            return;
         }
-        showMessage(copy.success);
-        history.replaceState(null, "", location.pathname);
-        form.hidden = true;
-        actions.hidden = false;
-        // The login page resolves the trusted database role; metadata is editable.
-        document.getElementById("loginLink").href = "login.html";
-        document.getElementById("loginLink").textContent = copy.dashboard;
     });
 
     start().catch((error) => {

@@ -378,7 +378,8 @@
         document.querySelectorAll(".student-name").forEach((element) => { element.textContent = fullName; });
         document.querySelectorAll(".student-avatar").forEach((element) => { element.textContent = initials; });
         document.querySelectorAll(".profile-trigger").forEach((button) => {
-            button.setAttribute("aria-label", `${text("profile")}: ${fullName}`);
+            const label = `${text("profile")}: ${fullName}`;
+            button.setAttribute("aria-label", button.classList.contains("profile-avatar-trigger") ? `${initials} — ${label}` : label);
         });
         document.querySelectorAll('[data-i18n="profile.role"]').forEach((element) => { element.textContent = text("profileRole"); });
         document.querySelectorAll('[data-i18n="nav.home"]').forEach((element) => { element.textContent = text("home"); });
@@ -879,7 +880,8 @@
         window.requestAnimationFrame(() => {
             const firstActivity = pageContent.querySelector("[data-student-section] .student-activity-list > :first-child");
             const target = firstActivity || pageContent.querySelector("[data-student-section] > h2");
-            target?.scrollIntoView({ behavior: "smooth", block: "start" });
+            const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+            target?.scrollIntoView({ behavior, block: "start" });
         });
     }
 

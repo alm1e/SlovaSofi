@@ -6,7 +6,8 @@ const root = path.resolve(__dirname, '..');
 function engine(file) {
   const context = vm.createContext({ URL, crypto: require('node:crypto').webcrypto,
     SlovaTable: require('../assets/js/table.js'), SlovaFillBlanks: require('../assets/js/fill-blanks.js'),
-    SlovaExerciseFormat: require('../assets/js/exercise-format.js'), Deno: { serve() {} } });
+    SlovaExerciseFormat: require('../assets/js/exercise-format.js'),
+    SlovaPhotoAnnotations: require('../assets/js/photo-annotations.js'), Deno: { serve() {} } });
   vm.runInContext(stripTypeScriptTypes(fs.readFileSync(file, 'utf8').replace(/^import .*;\r?\n/gm, '')), context);
   return context;
 }

@@ -1,4 +1,18 @@
 const loginForm = document.getElementById("loginForm");
+const loginMessages = SlovaI18n.locales({
+    ua: { offline: "Не вдалося підключитися. Спробуйте ще раз.", invalid: "Не вдалося увійти. Перевірте пошту й пароль.", success: "Ви увійшли. Відкриваємо кабінет…", session: "Не вдалося перевірити збережений сеанс. Ви можете увійти ще раз." },
+    ru: { offline: "Не удалось подключиться. Попробуйте ещё раз.", invalid: "Не удалось войти. Проверьте почту и пароль.", success: "Вход выполнен. Открываем кабинет…", session: "Не удалось проверить сохранённую сессию. Вы можете войти ещё раз." },
+    en: { offline: "Could not connect. Please try again.", invalid: "Could not sign in. Check your email and password.", success: "Signed in. Opening your dashboard…", session: "Could not verify the saved session. You can sign in again." },
+    sk: { offline: "Pripojenie sa nepodarilo. Skúste to znova.", invalid: "Prihlásenie sa nepodarilo. Skontrolujte e-mail a heslo.", success: "Prihlásenie prebehlo úspešne. Otvárame váš účet…", session: "Uložené prihlásenie sa nepodarilo overiť. Môžete sa prihlásiť znova." },
+    kk: { offline: "Қосылу мүмкін болмады. Қайталап көріңіз.", invalid: "Кіру мүмкін болмады. Электрондық пошта мен құпиясөзді тексеріңіз.", success: "Сіз кірдіңіз. Жеке кабинет ашылып жатыр…", session: "Сақталған сеансты тексеру мүмкін болмады. Қайта кіре аласыз." }
+});
+
+function showLoginMessage(key, success = false) {
+    const message = document.getElementById("authMessage");
+    const copy = loginMessages[document.documentElement.lang] || loginMessages.ua;
+    message.textContent = copy[key];
+    message.className = `mb-3 ${success ? "text-success" : "text-danger"}`;
+}
 
 async function dashboardPathFor(user) {
     const { data: profile, error } = await window.supabaseClient.from("profiles")
@@ -15,16 +29,7 @@ async function restoreSavedSession() {
         if (session) window.location.replace(await dashboardPathFor(session.user));
     } catch (error) {
         console.error("Could not restore the saved sign-in session.", error);
-        const messages = SlovaI18n.locales({
-            ua: "Не вдалося перевірити збережений сеанс. Ви можете увійти ще раз.",
-            ru: "Не удалось проверить сохранённую сессию. Вы можете войти ещё раз.",
-            en: "Could not verify the saved session. You can sign in again."
-        });
-        const message = document.getElementById("authMessage");
-        if (message) {
-            message.textContent = messages[localStorage.getItem("siteLanguage")] || messages.ua;
-            message.className = "mb-3 text-danger";
-        }
+        showLoginMessage("session");
     }
 }
 
@@ -35,14 +40,16 @@ loginForm?.addEventListener("submit", async (event) => {
 
     const message = document.getElementById("authMessage");
     const button = loginForm.querySelector('button[type="submit"]');
+    const forgotButton = document.getElementById("forgotPasswordButton");
+    if (button.disabled || forgotButton.disabled) return;
 
     if (!window.supabaseClient) {
-        message.textContent = "Не удалось подключиться к Supabase. Проверьте настройки.";
-        message.className = "mb-3 text-danger";
+        showLoginMessage("offline");
         return;
     }
 
     button.disabled = true;
+    forgotButton.disabled = true;
     message.textContent = "";
 
     const email = loginForm.elements.email.value.trim();
@@ -55,19 +62,18 @@ loginForm?.addEventListener("submit", async (event) => {
         });
 
         if (error) {
-            message.textContent = "Не удалось войти. Проверьте почту и пароль.";
-            message.className = "mb-3 text-danger";
+            showLoginMessage("invalid");
             return;
         }
 
-        message.textContent = "Вход выполнен.";
-        message.className = "mb-3 text-success";
-        window.location.assign(await dashboardPathFor(data.user));
+        const dashboard = await dashboardPathFor(data.user);
+        showLoginMessage("success", true);
+        window.location.assign(dashboard);
     } catch {
-        message.textContent = "Ошибка соединения. Попробуйте ещё раз.";
-        message.className = "mb-3 text-danger";
+        showLoginMessage("offline");
     } finally {
         button.disabled = false;
+        forgotButton.disabled = false;
     }
 });
 
@@ -77,6 +83,8 @@ document.getElementById("forgotPasswordButton")?.addEventListener("click", async
     
     const message = document.getElementById("authMessage");
     const button = event.currentTarget;
+    const submit = loginForm.querySelector('button[type="submit"]');
+    if (button.disabled || submit.disabled) return;
     const emailInput = document.getElementById("email");
     const language = localStorage.getItem("siteLanguage") || "ua";
     const messages = SlovaI18n.locales({
@@ -84,22 +92,19 @@ document.getElementById("forgotPasswordButton")?.addEventListener("click", async
             email: "Введіть коректну електронну пошту.",
             connection: "Не вдалося підключитися до Supabase. Спробуйте ще раз.",
             error: "Не вдалося надіслати лист для відновлення пароля. Перевірте, чи адреса пошти правильна, або спробуйте пізніше.",
-            sent: "Якщо акаунт із цією адресою існує, на пошту надіслано посилання для зміни пароля. Перевірте теку Спам, якщо не бачите листа.",
-            info: "ℹ️ Посилання дійсне 24 години. Якщо посилання не приходить, переконайтеся, що введена правильна адреса пошти."
+            sent: "Якщо акаунт із цією адресою існує, на пошту надіслано посилання для зміни пароля. Перевірте теку Спам, якщо не бачите листа."
         },
         ru: {
             email: "Введите корректный адрес электронной почты.",
             connection: "Не удалось подключиться к Supabase. Попробуйте ещё раз.",
             error: "Не удалось отправить письмо для восстановления пароля. Проверьте, правильно ли введён адрес почты, или попробуйте позже.",
-            sent: "Если аккаунт с этим адресом существует, на почту отправлена ссылка для смены пароля. Проверьте папку Спам, если не видите письма.",
-            info: "ℹ️ Ссылка действительна 24 часа. Если письмо не приходит, убедитесь, что введён правильный адрес почты."
+            sent: "Если аккаунт с этим адресом существует, на почту отправлена ссылка для смены пароля. Проверьте папку Спам, если не видите письма."
         },
         en: {
             email: "Enter a valid email address.",
             connection: "Could not connect to Supabase. Please try again.",
             error: "Could not send the password reset email. Check that the email address is correct, or try again later.",
-            sent: "If an account exists for this address, a password reset link has been sent to your email. Check your spam folder if you don't see it.",
-            info: "ℹ️ The reset link is valid for 24 hours. If you don't receive an email, make sure you entered the correct address."
+            sent: "If an account exists for this address, a password reset link has been sent to your email. Check your spam folder if you don't see it."
         }
     });
     const copy = messages[language] || messages.ua;
@@ -115,17 +120,18 @@ document.getElementById("forgotPasswordButton")?.addEventListener("click", async
         return;
     }
     button.disabled = true;
+    submit.disabled = true;
     message.textContent = "";
     try {
         const redirectTo = new URL("reset-password.html", window.location.href).href;
         const { error } = await window.supabaseClient.auth.resetPasswordForEmail(emailInput.value.trim(), { redirectTo });
         if (error) {
             console.error("Could not request password recovery.", error);
-            message.innerHTML = `<div class="mb-2">${copy.error}</div><div style="font-size: 0.9rem; margin-top: 8px; padding: 8px; background: rgba(220,53,69,0.1); border-radius: 6px;">${copy.info}</div>`;
+            message.textContent = copy.error;
             message.className = "mb-3 text-danger";
             return;
         }
-        message.innerHTML = `<div class="mb-2">${copy.sent}</div><div style="font-size: 0.9rem; margin-top: 8px; padding: 8px; background: rgba(40,167,69,0.1); border-radius: 6px;">${copy.info}</div>`;
+        message.textContent = copy.sent;
         message.className = "mb-3 text-success";
     } catch (error) {
         console.error("Could not request password recovery.", error);
@@ -133,6 +139,7 @@ document.getElementById("forgotPasswordButton")?.addEventListener("click", async
         message.className = "mb-3 text-danger";
     } finally {
         button.disabled = false;
+        submit.disabled = false;
     }
 });
 

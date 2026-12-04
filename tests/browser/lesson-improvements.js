@@ -115,8 +115,9 @@ window.qaRunLessonImprovements=async function(){
    assert(!list.querySelector('[data-inline-block-editor]')&&list.querySelector('[data-preview-activity="20"] h3').textContent.includes('Edited photo'),'Saved photo did not reappear');
    const restored=list.querySelector('[data-preview-activity="20"]');
    const restoredBox=restored.getBoundingClientRect();
-   assert(restoredBox.top<innerHeight&&restoredBox.bottom>document.querySelector('.topbar').getBoundingClientRect().bottom
-     &&document.activeElement===restored.querySelector('[data-edit-preview-block]'),'Saving did not return to the same activity');
+   const headerBottom=document.querySelector('.topbar').getBoundingClientRect().bottom;
+   assert(restoredBox.top<innerHeight&&restoredBox.bottom>headerBottom,'Saved activity is outside the viewport');
+   assert(document.activeElement===restored.querySelector('[data-edit-preview-block]'),'Saving did not return focus to the pencil');
    assert(practice.isConnected&&practice.value==='Unsaved practice answer','Saving recreated another activity');
  });
  await run('Inline homework edit keeps its draft after a failed save and can retry',async()=>{
