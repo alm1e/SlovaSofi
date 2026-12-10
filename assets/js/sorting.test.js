@@ -90,8 +90,11 @@ test('matching drag works in both directions and retains response order',()=>{
 
 test('picture word bank fills a selected field and supports moving and returning words',()=>{
     const board=new Element(),bank=new Element(),inputs=[new Element('input'),new Element('input')];inputs.forEach(input=>{input.value='';});
+    inputs.forEach(input=>{input.style.setProperty=()=>{};});
     const tokens=['Amerika','Nemecko'].map(word=>{const button=new Element('button');button.dataset.gapWord=word;return button;});
-    board.querySelectorAll=selector=>selector.includes('data-gap-word')?tokens:inputs;board.querySelector=()=>bank;
+    board.querySelectorAll=()=>inputs;board.querySelector=()=>bank;board.closest=()=>null;
+    bank.querySelectorAll=()=>tokens;
+    tokens.forEach(token=>{token.toggleAttribute=(key,on)=>{if(on)token.setAttribute(key,'');else delete token.attributes[key];};});
     const context=vm.createContext({window:{},Event:class{constructor(type){this.type=type;}}});
     vm.runInContext(fs.readFileSync(`${__dirname}/blank-cards.js`,'utf8'),context);
     context.window.SlovaBlankCards.bind({querySelectorAll:()=>[board]});

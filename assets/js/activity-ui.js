@@ -244,7 +244,10 @@
         let marker = '\uE000GAP';
         while (parts.some(part => String(part).includes(marker))) marker += 'X';
         const content = parts.map((part, index) => part + (inputs[index] ? `${marker}${index}\uE001` : '')).join('');
-        return renderRichText(content).replace(new RegExp(`${marker}(\\d+)\uE001`, 'g'), (_, index) => inputs[Number(index)] || '');
+        return renderRichText(content).replace(new RegExp(`${marker}(\\d+)\uE001([.,;:!?…]*)`, 'g'), (_, index, punctuation) => {
+            const input = inputs[Number(index)] || '';
+            return punctuation ? `<span class="gap-with-punctuation">${input}${punctuation}</span>` : input;
+        });
     }
     function renderMetadata(activity) {
         const settings = activity.settings || {};

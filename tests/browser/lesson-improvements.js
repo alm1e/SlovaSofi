@@ -244,12 +244,48 @@ window.qaRunLessonImprovements=async function(){
    assert(question.querySelector('input:checked')?.value==='dom','Grouped answer missing from its option');
    assert(question.querySelector('.preview-solution').textContent.includes('dom')&&panel.classList.contains('is-correct'),'Grouped grade or solution missing');
  });
+ await run('A/B subquestion prompts fit above the options and incomplete questions show guidance',()=>{
+   const prompt='Kedy má Lucia párty? Ktorá z uvedených možností je správna podľa dlhšieho textu?';
+   reset({type:'multiple-choice',prompt:'Vyber správnu odpoveď (A/B)',questions:[
+     {prompt,content:'[Zajtra]\nBudúci týždeň po skončení vyučovania.'},
+     {prompt:'Kedy má Lucia párty?',content:'Kedy má Lucia párty?'},
+     {prompt:'',content:''}
+   ]});
+   const lesson=data.lessons[0],section=lesson.sections[0];
+   section.activities.unshift(...Array.from({length:11},()=>({type:'text',content:'Reading'})));
+   openLessonPreview(lesson.id);
+   const rows=pageContent.querySelectorAll('.preview-question-activity'),row=rows[0];
+   const question=row.querySelector('.preview-q-prompt'),badge=row.querySelector('.preview-q-badge'),options=row.querySelector('.preview-options');
+   const q=question.getBoundingClientRect(),b=badge.getBoundingClientRect(),o=options.getBoundingClientRect();
+   assert(badge.textContent==='12.1'&&q.left>b.right&&q.width>80&&o.top>=q.bottom,'Prompt overlaps the badge or options');
+   assert(options.querySelectorAll('input').length===2&&o.right<=row.getBoundingClientRect().right+1,'A/B options do not fit');
+   for(const incomplete of [...rows].slice(1))assert(incomplete.querySelector('.preview-choice-empty')&&!incomplete.querySelector('input'),'Incomplete question shows a fake option or an empty row');
+ });
+ await run('Legacy DOPLŇTE shows correct and saved answers in their own gaps',()=>{
+   const heading='[highlight=#11e83c][color=#34724d]**Dobrý, voláš, Dobrý**[/color][/highlight]';
+   reset({type:'fill-blank',prompt:'DOPLŇTE.',content:heading+'\n🔹 **Dialóg 1**\n**MÁRIA:** [Dobrý] deň.\n**ZUZANA:** Ako sa [voláš]? [Dobrý] večer.'});
+   const lesson=data.lessons[0],activity=lesson.sections[0].activities[0];
+   openLessonPreview(lesson.id);monitorClassId='qa-class';selectedLiveStudentId='student-0';render();
+   const card=pageContent.querySelector('[data-preview-activity="0"]');
+   const fields=[...card.querySelectorAll('[data-answer-index]')];
+   assert(!card.querySelector('.gap-word-bank')&&!card.textContent.includes('Dobrý, voláš, Dobrý'),'The duplicate list is still at the top');
+   assert(fields.length===3&&fields.map(field=>field.nextElementSibling.textContent.trim().split(' ').at(-1)).join('/')==='Dobrý/voláš/Dobrý','Solutions are out of order or detached from their gap');
+   liveProgressRows.set('student-0',{
+     student_id:'student-0',class_id:'qa-class',lesson_id:lesson.id,
+     answers:{[activityProgressKey(activity,0)]:{response:['Dobrý','','Dobrý'],draft:true}}
+   });
+   refreshLiveProgressView();
+   assert(fields.every(field=>field.readOnly)&&fields.map(field=>field.value).join('/')==='Dobrý//Dobrý','Restored draft is missing from its original fields');
+   card.querySelector('[data-edit-preview-block]').click();
+   assert(pageContent.querySelector('[data-inline-block-editor] [data-picture-bank]').checked,'Editor does not reflect the learner word bank');
+   assert(pageContent.querySelector('[data-inline-block-editor] textarea[data-field="content"]').value.startsWith(heading),'Opening the editor rewrote the lesson');
+ });
  await run('Switching students fills the original exercise controls without rebuilding the lesson',()=>{
    reset();
    const lesson=data.lessons[0],group=data.classes[0];
    group.students=['first learner','second learner','third learner'];
    const activities=[
-     {type:'fill-blank',content:'Ja [som / bývam] [doma].'},
+     {type:'fill-blank',content:'Ja [som / bývam] [doma].',settings:{useWordBank:true,wordBank:['bývam','tam']}},
      {type:'table',content:'A | B\n[dom] | [škola]',settings:{cellOptions:{1:['škola','trieda']}}},
      {type:'one-of-many',content:'Ja [som/si] [tu/tam].'},
      {type:'drag-words',content:'Dobrý deň'},
@@ -276,6 +312,9 @@ window.qaRunLessonImprovements=async function(){
    const pick=card(2).querySelector('[data-inline-choice]'),field=card(8).querySelector('[data-open-answer]');
    const review=card(8).querySelector('[data-live-review-feedback]');review.value='Unsaved first review';
    assert(fill.value==='som'&&fill.readOnly&&table.value==='dom'&&pick.value==='som','The first learner was not shown in the fields');
+   const tokens=[...card(0).querySelectorAll('[data-gap-word]')];
+   const usedWords=()=>tokens.filter(token=>token.hasAttribute('data-gap-used')).map(token=>token.dataset.gapWord).sort().join('/');
+   assert(tokens.every(token=>token.disabled)&&usedWords()==='doma/som','Teacher word bank does not distinguish the placed words');
    assert(fill.nextElementSibling.textContent.includes('som / bývam')&&table.nextElementSibling.textContent.includes('dom'),'Cell solutions are missing');
    assert(card(8).querySelector('.preview-solution').textContent.includes('Ahoj')&&card(8).querySelector('.live-answer-attachments a'),'Open solution or attachment missing');
    const toggle=workspace.querySelector('[data-toggle-live-monitor]');
@@ -287,6 +326,7 @@ window.qaRunLessonImprovements=async function(){
    assert(document.activeElement===button,'Switching lost focus');
    assert(Math.abs(scrollY-position)<=1,'Switching scrolled '+position+' → '+scrollY);
    assert(fill.value==='bývam'&&card(0).querySelector('[data-answer-index="1"]').value==='','A partially answered exercise retained a previous answer');
+   assert(usedWords()==='bývam','Word bank retained the previous learner’s selection');
    assert(table.value==='auto'&&card(1).querySelector('[data-table-answer-index="1"]').value==='trieda','Table values were not switched');
    assert(pick.value==='si'&&pick.disabled,'Dropdown value was not switched');
    assert(card(3).querySelector('[data-dropzone] .preview-word').textContent==='deň','Word answer was not moved into its slot');

@@ -62,13 +62,33 @@
         }
         return { content: before + '___' + after, answer: answers.join(' / '), settings: nextSettings };
     }
+    function legacyWordBankHeading({ parts, answers }) {
+        // Older lessons sometimes put a highlighted copy of the word bank before the text.
+        const heading = parts[0].match(/^[ \t]*\[highlight=#[\da-f]{6}\]([^\r\n]+)\[\/highlight\][ \t]*\r?\n/i);
+        if (!heading) return '';
+        const words = heading[1]
+            .replace(/^\[color=#[\da-f]{6}\](.+)\[\/color\]$/i, '$1')
+            .replace(/^\*\*(.+)\*\*$/, '$1')
+            .split(',').map(word => word.trim());
+        if (words.length < 2 || words.length !== answers.length || words.some(word => !word)) return '';
+        const signature = values => JSON.stringify(values.map(word => word.normalize('NFC')).sort());
+        return signature(words) === signature(answers) ? heading[0] : '';
+    }
+
     function presentation(content, answer = '', settings = {}) {
+        const blanks = parse(content, answer, settings);
+        const heading = legacyWordBankHeading(blanks);
+        if (heading) {
+            blanks.parts[0] = blanks.parts[0].slice(heading.length);
+            blanks.content = blanks.content.slice(heading.length);
+        }
         const cards = settings.gapLayout === 'cards' || settings.gapLayout !== 'text' && /!\[[^\]]*\]\(https?:\/\//i.test(content || '');
-        const enabled = settings.useWordBank === true || settings.useWordBank !== false && cards;
+        const legacyWordBank = Boolean(heading);
+        const useWordBank = settings.useWordBank === true || settings.useWordBank !== false && (cards || legacyWordBank);
         const configured = Array.isArray(settings.wordBank) ? settings.wordBank.filter(word => typeof word === 'string' && word.trim()).slice(0,200) : [];
-        const words = settings.useWordBank === false ? [] : enabled ? parse(content,answer,settings).answers.filter(Boolean) : [...configured];
-        if (enabled && settings.useWordBank !== false) configured.forEach(word => { if (!words.includes(word)) words.push(word); });
-        return {gapLayout:cards ? 'cards' : 'text',wordBank:words};
+        const words = settings.useWordBank === false ? [] : useWordBank ? blanks.answers.filter(Boolean) : [...configured];
+        if (useWordBank) configured.forEach(word => { if (!words.includes(word)) words.push(word); });
+        return { ...blanks, gapLayout: cards ? 'cards' : 'text', wordBank: words, legacyWordBank, useWordBank };
     }
     const api = { parse, check, insert, presentation };
     globalThis.SlovaFillBlanks = api;

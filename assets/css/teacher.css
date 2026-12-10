@@ -290,10 +290,8 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 .preview-question-list { display: grid; gap: 10px; }
 .preview-question-activity { border: 1px solid #e3ebe3; border-radius: 12px; padding: 14px; background: #fbfdfb; }
 .preview-question-activity h3 { color: var(--ink); font-size: 16px; }
-.preview-question-activity .preview-activity-header { margin-bottom: 8px; }
 .preview-question-activity .preview-question-result { min-height: 0; margin: 0 0 9px; border-radius: 7px; padding: 5px 8px; background: #f3f5f3; font-size: 13px; }
 .preview-activity-group > .preview-check { justify-self: start; margin-top: 0; }
-.preview-question-activity .preview-activity-header h3 { flex: 1 1 auto; min-width: 0; margin: 3px 0 0; }
 .preview-activity-editable { transition: border-color .18s ease, box-shadow .18s ease; }
 .preview-activity-editable:hover { border-color: #cbdccc; }
 .preview-activity-header { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
@@ -784,10 +782,8 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 .preview-question-list { gap: 0; }
 .preview-question-activity { border: 0; border-bottom: 1px solid #edf2ed; border-radius: 0; padding: 10px 0; background: transparent; }
 .preview-question-list > .preview-question-activity:last-child { border-bottom: 0; }
-.preview-question-activity .preview-activity-header { margin-bottom: 4px; }
 .preview-question-activity h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
-.preview-question-activity .preview-activity-header h3 { margin: 0; }
-.preview-question-activity .preview-options { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.preview-question-activity .preview-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 6px; }
 .preview-question-activity .preview-option { min-height: 36px; padding: 6px 10px; }
 .preview-question-activity .preview-order-list { gap: 5px; }
 .preview-question-activity .preview-order-item { min-height: 36px; padding: 4px 8px; }
@@ -809,17 +805,17 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 .student-platform .student-activity-subitems .student-answer-option { width: auto; padding: 6px 10px; }
 .student-platform .student-activity-subitems .student-order-list { gap: 5px; margin-top: 6px; }
 .student-platform .student-activity-subitems .student-match-list { gap: 5px; margin-top: 6px; }
-/* Compact badge + slim live comparison inside multi-item blocks */
-.preview-question-activity { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; align-items: start; }
-.preview-question-activity > :not(.preview-activity-header) { grid-column: 2; min-width: 0; }
-.preview-question-activity > .preview-activity-header { grid-column: 1; grid-row: 1 / span 8; margin: 0; }
-.preview-q-badge { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--purple-light); color: var(--purple); font-size: 13px; font-weight: 700; }
-.preview-q-prompt { margin: 0 0 6px; color: var(--ink); font-weight: 600; font-size: 15px; }
+/* The badge occupies its own column. The prompt and answer controls share the wider column. */
+.preview-question-activity { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.preview-question-activity > :not(.preview-q-badge) { grid-column: 2; min-width: 0; }
+.preview-q-badge { grid-area: 1 / 1; display: grid; place-items: center; min-width: 36px; min-height: 26px; padding-inline: 5px; border-radius: 8px; background: var(--purple-light); color: var(--purple); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.preview-question-activity .preview-q-prompt { margin: 2px 0 8px; color: var(--ink); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+.preview-choice-empty { margin: 4px 0; color: var(--muted); font-size: 13px; }
 .preview-question-activity .live-answer-comparison { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; border: 0; padding: 0; background: transparent; }
 .preview-question-activity .live-correct-answer, .preview-question-activity .live-answers-panel, .preview-question-activity .live-answer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 0; border-radius: 0; padding: 0; background: transparent; }
 .preview-question-activity .live-correct-answer h4, .preview-question-activity .live-answers-panel h4 { font-size: 11px; font-weight: 600; }
 .preview-question-activity .live-correct-answer-value, .preview-question-activity .live-answer-response { width: auto; padding: 2px 8px; font-size: 12px; }
-@media (max-width: 640px) { .preview-question-activity { grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; } }
+@media (max-width: 640px) { .preview-question-activity { column-gap: 8px; } }
 .preview-question-result:empty { display: none; }
 .live-answer-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin: 0 0 7px; color: #365f43; font-size: 13px; line-height: 1.45; }
 .live-answer-inline > strong { font-weight: 700; }
@@ -2222,7 +2218,7 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
-.preview-answer-cell { display: inline-flex; flex-direction: column; align-items: flex-start; max-width: 100%; vertical-align: middle; }
+.preview-answer-cell { display: inline-flex; flex-direction: column; align-items: flex-start; max-width: 100%; vertical-align: baseline; }
 .preview-answer-cell .preview-solution { margin-top: 3px; }
 .preview-answer-cell :is(input, select, .slova-select) { max-width: 100%; }
 .live-answer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
@@ -2257,9 +2253,6 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 [data-photo-history-index]:empty,
 .teacher-photo-writing[open] ~ [data-photo-history-index],
 .preview-activity:has(> [data-photo-history-index] > [data-live-photo-answer]) > [data-teacher-photo-material] { display: none; }
-
-.preview-question-activity .preview-q-badge {width:auto;min-width:36px;white-space:nowrap;}
-.preview-question-activity .preview-activity-header > .preview-q-prompt {margin:0;}
 
 .lesson-workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .lesson-workspace-toolbar .lesson-workspace-tabs { margin: 0; }

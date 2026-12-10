@@ -3053,6 +3053,7 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         : field;
     let body = "";
     let checkable = true;
+    let incompleteChoice = false;
 
     const editButton = canEdit && !isQuestion ? previewActivityEditButton(index) : "";
 
@@ -3078,10 +3079,10 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         body = `<div class="preview-drag-layout sequence-exercise ${expected.every(word => Array.from(word).length === 1) ? 'sequence-letters' : ''}"><div><strong>${previewText("bank")}</strong><div class="preview-word-bank" data-word-bank>${tokens.map(({ word, wordIndex }) => `<button type="button" class="preview-word" draggable="true" data-word-index="${previewKey}-${wordIndex}">${escapeHtml(word)}</button>`).join("")}</div></div><div><strong>${previewText("answer")}</strong><div class="preview-dropzone" data-dropzone data-token-count="${expected.length}" aria-label="${previewText("answer")}" tabindex="0">${expected.map(() => '<span class="sequence-slot" aria-hidden="true"></span>').join('')}</div></div></div>`;
         if (!expected.length) checkable = false;
     } else if (type === "fill-blank") {
-        const blanks = window.SlovaFillBlanks.parse(content, answer, activity.settings);
         const view = window.SlovaFillBlanks.presentation(content, answer, activity.settings);
-        body = `<div class="preview-instruction lesson-fill-text">${window.SlovaActivityUI.renderBlankText(blanks.parts, blanks.answers.map((value, partIndex) => withSolution(`<input class="preview-inline-input" data-answer-index="${partIndex}" placeholder="..." data-correct-placeholder="${escapeHtml(value)}" aria-label="${previewText("typeAnswer")} ${partIndex + 1}" autocomplete="off">`, blanks.groups[partIndex].join(" / "))))}</div>`;
-        if (window.SlovaBlankCards) body = window.SlovaBlankCards.render(body,view.wordBank,view.gapLayout,currentLanguage);
+        body = `<div class="preview-instruction lesson-fill-text">${window.SlovaActivityUI.renderBlankText(view.parts, view.answers.map((value, partIndex) => withSolution(`<input class="preview-inline-input" data-answer-index="${partIndex}" placeholder="..." data-correct-placeholder="${escapeHtml(value)}" aria-label="${previewText("typeAnswer")} ${partIndex + 1}" autocomplete="off">`, view.groups[partIndex].join(" / "))))}</div>`;
+        const words = showSolution && view.legacyWordBank ? [] : view.wordBank;
+        if (window.SlovaBlankCards) body = window.SlovaBlankCards.render(body, words, view.gapLayout, currentLanguage);
     } else if (type === "one-of-many" && (lines[0] || "").includes("___")) {
         const parts = lines[0].split("___");
         const options = lines.slice(1);
@@ -3118,8 +3119,16 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         const isCorrect = (option) => configured.some(item => item.correct === true) && type !== "true-false"
             ? configured.some(item => item.text === option && item.correct === true)
             : option.toLocaleLowerCase() === correctOption;
-        body = `${statement}<div class="preview-options">${options.map((option, optionIndex) => `<label class="preview-option ${isCorrect(option) ? "is-correct-option" : ""}"><input type="${multiple ? "checkbox" : "radio"}" name="${radioName}" value="${escapeHtml(type === "true-false" ? booleanValues[optionIndex] : option)}"><span>${escapeHtml(option)}</span>${isCorrect(option) ? `<span class="preview-correct-mark" title="${liveStudentText("correctAnswer")}" aria-label="${liveStudentText("correctAnswer")}">&#10003;</span>` : ""}</label>`).join("")}</div>`;
-        if (!answer) checkable = false;
+        const duplicatePrompt = isQuestion && options.length === 1 && activity.prompt?.trim().toLocaleLowerCase() === options[0].trim().toLocaleLowerCase();
+        incompleteChoice = !options.length || duplicatePrompt;
+        if (incompleteChoice) {
+            const missing = { ru: "Добавьте варианты ответа в редакторе.", ua: "Додайте варіанти відповіді в редакторі.", en: "Add answer options in the lesson editor.", sk: "Pridajte možnosti odpovede v editore.", kk: "Редакторда жауап нұсқаларын қосыңыз." };
+            body = `<p class="preview-choice-empty">${missing[currentLanguage] || missing.en}</p>`;
+            checkable = false;
+        } else {
+            body = `${statement}<div class="preview-options">${options.map((option, optionIndex) => `<label class="preview-option ${isCorrect(option) ? "is-correct-option" : ""}"><input type="${multiple ? "checkbox" : "radio"}" name="${radioName}" value="${escapeHtml(type === "true-false" ? booleanValues[optionIndex] : option)}"><span>${escapeHtml(option)}</span>${isCorrect(option) ? `<span class="preview-correct-mark" title="${liveStudentText("correctAnswer")}" aria-label="${liveStudentText("correctAnswer")}">&#10003;</span>` : ""}</label>`).join("")}</div>`;
+            if (!answer) checkable = false;
+        }
     } else if (type === "order-items" || type === "sentence-order") {
         const items = window.SlovaExerciseFormat.shuffleSequence(lines.map((line, itemIndex) => ({ text: line.replace(/^\d+[.)]\s*/, ""), itemIndex })), item => item.text);
         const previewKey = isQuestion ? `${index}-q${questionIndex}` : String(index);
@@ -3207,9 +3216,12 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     const hintLabels={ru:"Показать ответы",ua:"Показати відповіді",en:"Show answers",sk:"Zobraziť odpovede",kk:"Жауаптарды көрсету"};
     const inlineSolutions = ["fill-blank", "table", "match", "columns"].includes(type) || body.includes("data-inline-choice");
     const correctMarkup = showSolution
-        ? inlineSolutions || !liveAnswerActivityTypes.has(type) ? "" : renderPreviewSolution(formatLiveCorrectAnswer(activity))
+        ? inlineSolutions || incompleteChoice || !liveAnswerActivityTypes.has(type) ? "" : renderPreviewSolution(formatLiveCorrectAnswer(activity))
         : body.includes('data-correct-placeholder') ? `<button type="button" class="button secondary small" data-preview-reveal aria-pressed="false">${escapeHtml(hintLabels[currentLanguage]||hintLabels.en)}</button>` : "";
-    return `<article class="${previewItemClass}" data-preview-activity="${index}" ${questionAttribute} data-preview-type="${escapeHtml(type)}" data-preview-answer="${escapeHtml(answer)}" data-preview-content="${escapeHtml(content)}" ${["fill-blank", "table", "columns", "find-error"].includes(type) ? `data-preview-settings="${escapeHtml(JSON.stringify(activity.settings || {}))}"` : ""}><header class="preview-activity-header">${isQuestion ? `<span class="preview-q-badge">${previewItemNumber}</span>${activity.prompt?.trim() ? `<span class="preview-q-prompt">${prompt}</span>` : ""}` : `<h3>${previewItemNumber}. ${prompt}</h3>`}${editButton}</header>${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${liveAnswerMarkup}${resultMarkup}${body}${correctMarkup}</article>`;
+    const heading = isQuestion
+        ? `<span class="preview-q-badge">${previewItemNumber}</span>${activity.prompt?.trim() ? `<h4 class="preview-q-prompt">${prompt}</h4>` : ""}`
+        : `<header class="preview-activity-header"><h3>${previewItemNumber}. ${prompt}</h3>${editButton}</header>`;
+    return `<article class="${previewItemClass}" data-preview-activity="${index}" ${questionAttribute} data-preview-type="${escapeHtml(type)}" data-preview-answer="${escapeHtml(answer)}" data-preview-content="${escapeHtml(content)}" ${["fill-blank", "table", "columns", "find-error"].includes(type) ? `data-preview-settings="${escapeHtml(JSON.stringify(activity.settings || {}))}"` : ""}>${heading}${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${liveAnswerMarkup}${resultMarkup}${body}${correctMarkup}</article>`;
 }
 
 function renderSupplementaryPreview(activity) {
@@ -4162,7 +4174,7 @@ function syncLiveExerciseFields(panel, activity, answer) {
         view = { order: [...card.querySelectorAll("[data-order-list] > li")], words: [...card.querySelectorAll("[data-word-bank] [data-word-index]")] };
         liveExerciseViews.set(card, view);
         card.setAttribute("data-preview-live", "");
-        card.querySelectorAll("[data-gap-word], [data-pair-board] button, [data-word-index], [data-move]").forEach(button => {
+        card.querySelectorAll("[data-pair-board] button, [data-word-index], [data-move]").forEach(button => {
             button.disabled = true;
             button.draggable = false;
         });
@@ -4259,6 +4271,7 @@ function syncLiveExerciseFields(panel, activity, answer) {
         const state = window.SlovaExerciseFormat.findErrors.state(activity, response, answer);
         window.SlovaFindErrorUI.setViewState(errors, state);
     }
+    window.SlovaBlankCards?.refresh(card);
     window.SlovaSelectUI?.enhance(card);
 }
 

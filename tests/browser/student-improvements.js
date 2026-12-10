@@ -15,8 +15,10 @@
             qaLesson.coverUrl=coverUrl;
             try{
                 const card=showList(),image=card.querySelector('.lesson-cover');
-                await image.decode();
-                assert(image.src===coverUrl&&image.width===image.height,'Lesson list cover does not fit');
+                image.scrollIntoView({block:'nearest',behavior:'instant'});
+                const deadline=performance.now()+4000;
+                while(!image.complete&&performance.now()<deadline)await new Promise(requestAnimationFrame);
+                assert(image.naturalWidth>0&&image.src===coverUrl&&image.width===image.height,'Lesson list cover does not fit');
                 card.click();await new Promise(requestAnimationFrame);
                 const hero=pageContent.querySelector('.student-lesson-hero .lesson-cover');
                 assert(hero?.src===coverUrl&&hero.width===hero.height,'Cover missing in the lesson header');
@@ -36,6 +38,36 @@
         });
         await run('Saved status explicitly confirms server storage',()=>{qaReset();updateSaveStatus('saved');const status=pageContent.querySelector('[data-draft-save-status]');assert(/сервер|server/.test(status.textContent),'Ambiguous saved status');assert(status.dataset.saveState==='saved','Wrong status');});
         await run('Pending answer distinguishes local backup from failure',()=>{qaReset('open-answer');backupFailed=false;updateSaveStatus('error');const status=pageContent.querySelector('[data-draft-save-status]');assert(/устройств|device/.test(status.textContent),'Local backup missing');assert(status.querySelector('[data-retry-answer-save]'),'No retry');backupFailed=true;updateSaveStatus('error');assert(/недоступна|unavailable/.test(status.textContent),'Backup failure missing');backupFailed=false;updateSaveStatus('saved');});
+        await run('Dialogue gaps accept a drop, keep duplicate words available and save the exact fields',async()=>{
+            qaReset('fill-blank');
+            const activity=openedLesson.sections[0].activities[0];
+            Object.assign(activity,{content:'**ZUZANA:** Pozri! ___ z Nemecka.\n**JOHANNA:** Píše môj ___. Tu sú aj ___!\nNa fotke sú ___. Aj tam sú ___.',blankCount:5,wordBank:['list','brat','fotky','rodičia','rodičia']});
+            render();
+            const card=pageContent.querySelector('[data-activity-type="fill-blank"]');
+            const fields=[...card.querySelectorAll('[data-blank-answer]')],bank=card.querySelector('[data-gap-bank]');
+            const ending=fields[2].closest('.gap-with-punctuation');
+            assert(ending?.textContent==='!','Punctuation was detached from the gap');
+            assert(ending.getBoundingClientRect().width<=fields[2].getBoundingClientRect().width+20,'The inline gap pushes the following text away');
+            const word=text=>bank.querySelector(`[data-gap-word="${text}"]:enabled`);
+            function drag(source,target){
+                const dataTransfer=new DataTransfer();
+                source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer}));
+                target?.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
+                source.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer}));
+            }
+            drag(word('list'),null);fields[0].click();assert(fields[0].value==='','Cancelled drag filled a gap');
+            drag(word('list'),fields[0]);assert(fields[0].value==='list','Dropped word did not enter the sentence');
+            drag(fields[0],bank);assert(!fields[0].value&&word('list'),'Moving back did not return the word');
+            const before=qaRequests.length;
+            word('list').click();fields[0].click();
+            word('brat').click();fields[1].click();
+            drag(word('fotky'),fields[2]);
+            drag(word('rodičia'),fields[3]);assert(word('rodičia'),'A second copy of the word was disabled');
+            drag(word('rodičia'),fields[4]);
+            await flushDraftSaves();
+            const last=qaRequests.slice(before).filter(request=>request.action==='submit').at(-1);
+            assert(JSON.stringify(last?.response)===JSON.stringify(['list','brat','fotky','rodičia','rodičia']),'The saved answer did not match the filled gaps');
+        });
         await run('No student horizontal overflow and section toggle fits',()=>{qaReset('open-answer');const width=document.documentElement.clientWidth;assert(document.documentElement.scrollWidth<=width+1,'Page overflow');const toggle=pageContent.querySelector('[data-toggle-student-sections]');if(innerWidth<=700)assert(toggle.getBoundingClientRect().height>=44,'Small touch control');});
         draftSaveTimers.forEach(clearTimeout);draftSaveTimers.clear();pendingDrafts.clear();return results;
     };

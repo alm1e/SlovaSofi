@@ -25,6 +25,27 @@ test('escaped brackets stay literal and empty answers do not validate', () => {
     assert.equal(blanks.parse('[] [unfinished').groups.length, 1);
     assert.deepEqual(blanks.check('[]','',{},['']),[false]);
 });
+test('only a highlighted heading that duplicates every gap becomes a word bank', () => {
+    const heading = '[highlight=#11e83c][color=#34724d]**Dobrý, voláš, Dobrý**[/color][/highlight]';
+    const dialogue = '**MÁRIA:** [Dobrý] deň.\n**ZUZANA:** Ako sa [voláš]? [Dobrý] večer.';
+    const content = heading + '\r\n' + dialogue;
+    const view = blanks.presentation(content);
+    assert.equal(view.legacyWordBank, true);
+    assert.equal(view.useWordBank, true);
+    assert.deepEqual(view.wordBank, ['Dobrý', 'voláš', 'Dobrý']);
+    assert.equal(view.content, '**MÁRIA:** ___ deň.\n**ZUZANA:** Ako sa ___? ___ večer.');
+    assert.deepEqual(view.parts, blanks.parse(dialogue).parts);
+    assert.ok(blanks.parse(content).content.startsWith(heading));
+    const disabled = blanks.presentation(content, '', {useWordBank: false});
+    assert.deepEqual(disabled.wordBank, []);
+    assert.equal(disabled.content, view.content);
+
+    const instruction = heading.replace('Dobrý, voláš, Dobrý', 'Dobrý, voláš, večer');
+    const normal = blanks.presentation(instruction + '\n' + dialogue);
+    assert.equal(normal.legacyWordBank, false);
+    assert.ok(normal.content.startsWith(instruction));
+    assert.deepEqual(normal.wordBank, []);
+});
 test('server sends only blank content and grading booleans to students', () => {
     const fs = require('node:fs'), vm = require('node:vm');
     const {stripTypeScriptTypes} = require('node:module');

@@ -38,6 +38,40 @@ test('endpoint saves open answers with attachments and flashcard ratings, then r
     assert.deepEqual(loaded.body.lesson.progress['b'+id(1)].response,response);
     assert.deepEqual(loaded.body.lesson.progress['b'+id(2)].response,['know','repeat']);
 });
+test('DOPLŇTE loads the legacy word list as tokens and retains saved gap responses', async () => {
+    const answers = ['Dobrý', 'Dobrý.', 'voláš', 'a vy', 'Volám sa', 'Teší', 'mňa', 'Dobrý', 'Dobrý večer.', 'Volám sa', 'Koľko máš rokov'];
+    const activity = {
+        id: id(1), type: 'fill-blank', prompt: 'DOPLŇTE.', answer: '',
+        content: [
+            `[highlight=#11e83c][color=#34724d]**${answers.join(', ')}**[/color][/highlight]`,
+            '🔹 **Dialóg 1**',
+            '**MÁRIA:** [Dobrý] deň.',
+            '**ZUZANA:** [Dobrý.] Ako sa [voláš]?',
+            '**MÁRIA:** Volám sa Mária Nová, [a vy]?',
+            '**ZUZANA:** [Volám sa] Zuzana Šoltýsová.',
+            '**MÁRIA:** [Teší] ma.',
+            '**ZUZANA:** Aj [mňa].',
+            '🔹 **Dialóg 2**',
+            '**MICHAL:** [Dobrý] večer.',
+            '**JANA:** [Dobrý večer.] Ako sa voláš?',
+            '**MICHAL:** [Volám sa] Michal.',
+            '**JANA:** [Koľko máš rokov], Miško?'
+        ].join('\n')
+    };
+    const e = engine([activity]);
+    const key = 'b' + activity.id;
+    const draft = answers.map((value, index) => index === 0 || index === 2 ? value : '');
+    assert.equal((await e.write(0, draft, 'save-draft')).status, 200);
+
+    const loaded = await e.request({action: 'load'});
+    assert.equal(loaded.status, 200);
+    const exercise = loaded.body.lesson.sections[0].activities[0];
+    assert.ok(exercise.content.startsWith('🔹 **Dialóg 1**\n**MÁRIA:** ___ deň.'));
+    assert.equal(exercise.blankCount, answers.length);
+    assert.deepEqual([...exercise.wordBank].sort(), [...answers].sort());
+    assert.deepEqual(loaded.body.lesson.progress[key].response, draft);
+    assert.equal((await e.write(0, answers)).body.correct, true);
+});
 test('new activity types load and pronunciation recordings enforce ownership',async()=>{
     const a=['pronunciation-recording','listening-questions','find-error','interactive-image'].map((type,i)=>({id:id(i+1),type,prompt:type,content:'https://example.com/media',answer:'',settings:{errors:[{index:0,correction:'Ja'}],hotspots:[{x:25,y:50,word:'dom'}]}}));
     const e=engine(a),loaded=await e.request({action:'load'});
