@@ -4,7 +4,7 @@
         currentLanguage='ru';currentUser=null;
         const url='https://school.example/photo.png',blockId='00000000-0000-4000-8000-000000000099';
         const recordingPath=Array(4).fill(blockId).join('/')+'.webm';
-        data.classes=[{id:'qa-class',name:'Photo class',course:'Slovak A1',students:['Learner'],studentRecords:[{id:'qa-member',display_name:'Learner'}]}];
+        data.classes=[{id:'qa-class',name:'Photo class',course:'Slovak A1',students:['Learner','Second learner'],studentRecords:[{id:'qa-member',display_name:'Learner'},{id:'qa-second',display_name:'Second learner'}]}];
         data.lessons=[{id:'qa-lesson',title:'Photo answers',unit:'A1',classIds:['qa-class'],sections:[{id:'qa-section',title:'Photo',activities:[
             {id:blockId,type:'image',prompt:'Фото с ответом',content:url,settings:{photoInteractive:true}},
             {type:'image',prompt:'Обычное фото',content:url,settings:{}},
@@ -79,6 +79,22 @@
                 &&playerBox.left>=recordingBox.left&&playerBox.right<=recordingBox.right+1);
             check(`${theme}: no horizontal page overflow`,document.documentElement.scrollWidth<=innerWidth+2);
         }
+        const photoCanvas=editor.querySelector('canvas'),photoBounds=photoCanvas.getBoundingClientRect();
+        editor.querySelector('[data-photo-tool="input"]').click();
+        photoCanvas.dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerId:15,clientX:photoBounds.left+photoBounds.width*.7,clientY:photoBounds.top+photoBounds.height*.6}));
+        const draft=editor.querySelector('[data-photo-field-answer]:not([readonly])');
+        draft.value='Local annotation';draft.dispatchEvent(new InputEvent('input',{bubbles:true}));
+        liveProgressRows.set('qa-second',{student_id:'qa-second',class_id:'qa-class',lesson_id:'qa-lesson',answers:{
+            ['b'+blockId]:{response:JSON.stringify({[url]:[{...note,text:'nie'}]}),draft:true},
+            [activityProgressKey(plainPhoto,1)]:{response:JSON.stringify({[url]:[{...note,id:'history',text:'Second work'}]}),draft:true,submitted_at:'2026-11-24T09:00:00Z'}
+        }});
+        pageContent.querySelector('[data-live-student-id="qa-second"]').click();
+        check('switching shows the selected learner on the original photo and preserves teacher annotations',
+            editor.isConnected&&editor.querySelector('[data-photo-field-answer="word"]').value==='nie'&&editor.querySelector('[data-photo-field-answer]:not([readonly])').value==='Local annotation');
+        check('the selected learner controls historical photo answers even when saved timestamps match',
+            staticCard.querySelector('[data-photo-field-answer="history"]')?.value==='Second work');
+        check('switching away from a recording removes the previous audio player',!player.isConnected&&!playbackPanel.querySelector('[data-play-recording]'));
+        pageContent.querySelector('[data-live-student-id="qa-member"]').click();
         const resetCalls=[],messages=[],confirm=window.confirm;
         const resetButton=pageContent.querySelector('[data-reset-lesson-progress]');
         window.teacherWorkspaceApi={resetLessonProgress:async (_client,...args)=>{resetCalls.push(args);}};

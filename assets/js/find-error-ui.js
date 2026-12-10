@@ -22,7 +22,7 @@
     function syncRow(widget,index){
         const row=widget.root.querySelector(`[data-find-row="${index}"]`);if(!row)return;const fix=widget.state.fixes[index]||{},input=row.querySelector('[data-find-input]'),result=row.querySelector('[data-find-result]');
         if(!widget.dirty.has(String(index)))input.value=fix.text||'';
-        input.readOnly=widget.pending.has(Number(index));row.querySelector('[data-find-check]').disabled=widget.pending.has(Number(index));
+        input.readOnly=widget.readOnly||widget.pending.has(Number(index));row.querySelector('[data-find-check]').disabled=input.readOnly;
         input.classList.toggle('blank-correct',fix.correct===true);input.classList.toggle('blank-incorrect',fix.correct===false);input.setAttribute('aria-invalid',String(fix.correct===false));
         result.textContent=fix.correct===true?widget.copy[5]:fix.correct===false?widget.copy[6]:'';result.className=`find-correction-result ${fix.correct===true?'is-correct':fix.correct===false?'is-incorrect':''}`;
     }
@@ -30,8 +30,9 @@
         widget.state=structuredClone(state);
         widget.dirty.forEach((value,index)=>{if(widget.state.fixes[index]){const fix=widget.state.fixes[index];fix.text=value;fix.correct=fix.checkedText===value?fix.checkedCorrect:null;}});
         const list=widget.root.querySelector('[data-find-corrections]');
-        widget.root.querySelectorAll('[data-find-word]').forEach(button=>{const index=Number(button.dataset.findWord),selected=widget.state.selected[index];button.classList.toggle('is-found',selected===true);button.classList.toggle('is-mistake',selected===false);button.classList.toggle('is-fixed',widget.state.fixes[index]?.correct===true);button.disabled=widget.pending.has(index);button.setAttribute('aria-pressed',String(selected!==undefined));button.title=selected===false?widget.copy[7]:'';});
+        widget.root.querySelectorAll('[data-find-word]').forEach(button=>{const index=Number(button.dataset.findWord),selected=widget.state.selected[index];button.classList.toggle('is-found',selected===true);button.classList.toggle('is-mistake',selected===false);button.classList.toggle('is-fixed',widget.state.fixes[index]?.correct===true);button.disabled=widget.readOnly||widget.pending.has(index);button.setAttribute('aria-pressed',String(selected!==undefined));button.title=selected===false?widget.copy[7]:'';});
         const indices=Object.keys(widget.state.selected).filter(key=>widget.state.selected[key]===true).map(Number).sort((a,b)=>a-b);
+        if(widget.readOnly)list.querySelectorAll('[data-find-row]').forEach(row=>{if(!indices.includes(Number(row.dataset.findRow)))row.remove();});
         for(const index of indices){if(!widget.root.querySelector(`[data-find-row="${index}"]`)){
             const holder=document.createElement('div');holder.innerHTML=row(index,widget.words[index],widget.state.fixes[index]?.text||'',widget.copy,widget.root.dataset.findPrefix);
             const next=[...list.querySelectorAll('[data-find-row]')].find(item=>Number(item.dataset.findRow)>index);list.insertBefore(holder.firstElementChild,next||null);
@@ -39,10 +40,17 @@
         widget.root.querySelector('[data-find-empty]').hidden=indices.length>0;status(widget);
     }
     function setState(element,state,draft){const widget=widgets.get(element);if(!widget)return;const sent=core().parse(draft)?.drafts||{};Object.entries(sent).forEach(([index,value])=>{if(widget.dirty.get(index)===value)widget.dirty.delete(index);});patch(widget,state);}
+    function setViewState(element,state){
+        const widget=widgets.get(element);
+        if(!widget)return;
+        widget.readOnly=true;
+        widget.dirty.clear();
+        patch(widget,state);
+    }
     function draft(element){const widget=widgets.get(element),drafts={};element?.querySelectorAll('[data-find-input]').forEach(input=>{drafts[input.dataset.findInput]=input.value;});return JSON.stringify({version:2,drafts});}
     function getState(element){return widgets.get(element)?.state||view(element?.dataset.findState);}
     async function act(widget,kind,index){
-        if(widget.pending.has(index))return;
+        if(widget.readOnly||widget.pending.has(index))return;
         const input=widget.root.querySelector(`[data-find-input="${index}"]`),value=input?.value.trim()||'';
         if(kind==='select'&&Object.prototype.hasOwnProperty.call(widget.state.selected,index)){if(widget.state.selected[index]===true)input?.focus({preventScroll:true});return;}
         if(kind==='correction'&&!value){const row=widget.root.querySelector(`[data-find-row="${index}"]`);if(row)row.querySelector('[data-find-result]').textContent=widget.copy[8];input?.focus();return;}
@@ -63,5 +71,5 @@
         element.addEventListener('input',event=>{const input=event.target;if(!input.matches('[data-find-input]'))return;const index=input.dataset.findInput,fix=widget.state.fixes[index];widget.dirty.set(index,input.value);fix.text=input.value;fix.correct=fix.checkedText===input.value?fix.checkedCorrect:null;syncRow(widget,index);status(widget);});
     });}
     function summary(content,response,language){const state=view(response),copy=labels[language]||labels.en,words=String(content||'').match(/\S+/g)||[];return Object.keys(state.selected).sort((a,b)=>Number(a)-Number(b)).map(index=>state.selected[index]===false?`${words[index]} ×`:`${words[index]} → ${state.fixes[index]?.text||'…'} ${state.fixes[index]?.correct===true?'✓':state.fixes[index]?.correct===false?'×':'…'}`).concat(`${copy[3]}: ${core().stats(state).mistakes}`).join('\n');}
-    root.SlovaFindErrorUI={render,bind,setState,draft,getState,summary};
+    root.SlovaFindErrorUI={render,bind,setState,setViewState,draft,getState,summary};
 })(window);

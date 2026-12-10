@@ -231,13 +231,81 @@ window.qaRunLessonImprovements=async function(){
    const audio=document.createElement('audio');panel.querySelector('[data-recording-player]').append(audio);
    const activity=data.lessons[0].sections[0].activities[0],key=activityProgressKey(activity,0);
    liveProgressRows.set('student-0',{student_id:'student-0',class_id:'qa-class',lesson_id:data.lessons[0].id,answers:{[key]:{response:'New student answer',draft:true}}});
-   const y=window.scrollY;refreshLiveProgressView();assert(pageContent.querySelector('.lesson-workspace')===workspace,'Workspace replaced');assert(panel.querySelector('[data-live-review-feedback]')===input&&input.value==='Unsaved review','Review replaced');assert(document.activeElement===input,'Focus lost');assert(panel.querySelector('audio')===audio,'Audio replaced');assert(window.scrollY===y,'Scroll changed');assert(panel.textContent.includes('New student answer'),'Live response not updated');
+   scrollTo({top:150,behavior:'instant'});
+   const y=window.scrollY;refreshLiveProgressView();assert(pageContent.querySelector('.lesson-workspace')===workspace,'Workspace replaced');assert(panel.querySelector('[data-live-review-feedback]')===input&&input.value==='Unsaved review','Review replaced');assert(document.activeElement===input,'Focus lost');assert(panel.querySelector('audio')===audio,'Audio replaced');assert(Math.abs(window.scrollY-y)<=1,'Scroll changed '+y+' → '+window.scrollY);
+   const response=panel.closest('[data-preview-type]').querySelector('[data-open-answer]');
+   assert(response.value==='New student answer'&&response.readOnly&&!panel.querySelector('.live-answer-response'),'Live response is not in the original field');
  });
  await run('Grouped realtime answers retain stable block and question identity',()=>{
    reset({type:'multiple-choice',content:'',questions:[{id:'first',content:'[dom]\nškola',answer:'dom'}]});switchLessonWorkspaceMode('preview');monitorClassId='qa-class';selectedLiveStudentId='student-0';render();
    const activity=data.lessons[0].sections[0].activities[0];const qid=activityQuestionProgressId(activity.questions[0],0,activity.questions);const key=`${activityProgressKey(activity,0)}.q${qid}`;
    liveProgressRows.set('student-0',{student_id:'student-0',class_id:'qa-class',lesson_id:data.lessons[0].id,answers:{[key]:{response:'dom',correct:true,draft:false}}});refreshLiveProgressView();
-   const panel=pageContent.querySelector('[data-live-question-id]');assert(panel.querySelector('.live-answer-response').textContent==='dom','Grouped answer missing');assert(panel.classList.contains('is-correct'),'Grouped grade missing');
+   const panel=pageContent.querySelector('[data-live-question-id]'),question=panel.closest('[data-question-index]');
+   assert(question.querySelector('input:checked')?.value==='dom','Grouped answer missing from its option');
+   assert(question.querySelector('.preview-solution').textContent.includes('dom')&&panel.classList.contains('is-correct'),'Grouped grade or solution missing');
+ });
+ await run('Switching students fills the original exercise controls without rebuilding the lesson',()=>{
+   reset();
+   const lesson=data.lessons[0],group=data.classes[0];
+   group.students=['first learner','second learner','third learner'];
+   const activities=[
+     {type:'fill-blank',content:'Ja [som / bývam] [doma].'},
+     {type:'table',content:'A | B\n[dom] | [škola]',settings:{cellOptions:{1:['škola','trieda']}}},
+     {type:'one-of-many',content:'Ja [som/si] [tu/tam].'},
+     {type:'drag-words',content:'Dobrý deň'},
+     {type:'order-items',content:'One\nTwo'},
+     {type:'match',content:'dom = house\nškola = school'},
+     {type:'columns',content:'Nouns: dom\nVerbs: ísť'},
+     {type:'find-error',content:'Ja [byvať/bývam] tu.'},
+     {type:'open-answer',content:'Write',answer:'Ahoj'}
+   ].map(activity=>({...activity,id:crypto.randomUUID()}));
+   lesson.sections[0].activities=activities;
+   openLessonPreview(lesson.id);selectedLiveStudentId='student-0';
+   const responses=[
+     [['som','doma'],['dom','škola'],['som','tu'],['Dobrý','deň'],['One','Two'],['house','school'],['Nouns','Verbs'],{index:1,correction:'bývam'},{text:'First text',attachments:['https://example.test/answer.txt']}],
+     [['bývam',''],['auto','trieda'],['si','tam'],['deň'],['Two','One'],['school','house'],['Verbs','Nouns'],{index:1,correction:'býva'},{text:'Second text',attachments:[]}]
+   ];
+   responses.forEach((list,studentIndex)=>liveProgressRows.set('student-'+studentIndex,{
+     student_id:'student-'+studentIndex,class_id:group.id,lesson_id:lesson.id,
+     answers:Object.fromEntries(list.map((response,index)=>[activityProgressKey(activities[index],index),{response,correct:studentIndex===0,blankResults:[true,studentIndex===0]}]))
+   }));
+   render();
+   const workspace=pageContent.querySelector('.lesson-workspace');
+   const card=index=>workspace.querySelector(`[data-preview-activity="${index}"]`);
+   const fill=card(0).querySelector('[data-answer-index="0"]'),table=card(1).querySelector('[data-table-answer-index="0"]');
+   const pick=card(2).querySelector('[data-inline-choice]'),field=card(8).querySelector('[data-open-answer]');
+   const review=card(8).querySelector('[data-live-review-feedback]');review.value='Unsaved first review';
+   assert(fill.value==='som'&&fill.readOnly&&table.value==='dom'&&pick.value==='som','The first learner was not shown in the fields');
+   assert(fill.nextElementSibling.textContent.includes('som / bývam')&&table.nextElementSibling.textContent.includes('dom'),'Cell solutions are missing');
+   assert(card(8).querySelector('.preview-solution').textContent.includes('Ahoj')&&card(8).querySelector('.live-answer-attachments a'),'Open solution or attachment missing');
+   const toggle=workspace.querySelector('[data-toggle-live-monitor]');
+   if(toggle.getClientRects().length&&toggle.getAttribute('aria-expanded')==='false')toggle.click();
+   const button=workspace.querySelector('[data-live-student-id="student-1"]');
+   scrollTo({top:120,behavior:'instant'});
+   const position=scrollY;button.focus({preventScroll:true});button.click();
+   assert(workspace.isConnected,'Switching rebuilt the workspace');
+   assert(document.activeElement===button,'Switching lost focus');
+   assert(Math.abs(scrollY-position)<=1,'Switching scrolled '+position+' → '+scrollY);
+   assert(fill.value==='bývam'&&card(0).querySelector('[data-answer-index="1"]').value==='','A partially answered exercise retained a previous answer');
+   assert(table.value==='auto'&&card(1).querySelector('[data-table-answer-index="1"]').value==='trieda','Table values were not switched');
+   assert(pick.value==='si'&&pick.disabled,'Dropdown value was not switched');
+   assert(card(3).querySelector('[data-dropzone] .preview-word').textContent==='deň','Word answer was not moved into its slot');
+   assert(card(4).querySelector('[data-order-list] li').textContent.trim().startsWith('Two'),'Order answer was not restored');
+   assert(card(5).querySelector('select').selectedOptions[0].textContent==='school','Matching answer was not switched');
+   assert(card(6).querySelector('.sorting-category .sorting-chip')?.textContent.includes('ísť'),'Category answer was not switched');
+   assert(card(7).querySelector('[data-find-input]')?.value==='býva'&&card(7).querySelector('[data-find-input]').readOnly,'Error correction missing from its field');
+   assert(field.value==='Second text'&&!card(8).querySelector('.live-answer-attachments'),'Written response or attachment remained from the first learner');
+   assert(card(8).querySelector('[data-live-review-feedback]').value===''&&card(8).querySelector('[data-save-live-review]').dataset.reviewStudentId==='student-1','Review is still associated with the previous learner');
+   assert(workspace.querySelector('[data-reset-lesson-progress]').dataset.resetLessonProgress==='student-1','Reset targets the wrong learner');
+   assert(!workspace.querySelector('.live-answer-response'),'An answer is duplicated in a separate panel');
+   workspace.querySelector('[data-live-student-id="student-2"]').click();
+   assert(!fill.value&&!table.value&&!pick.value&&!field.value&&!card(7).querySelector('[data-find-input]'),'Unanswered exercises still show another learner’s answer');
+   card(0).querySelector('[data-edit-preview-block]').click();
+   const edit=workspace.querySelector('[data-inline-block-editor] [data-field="prompt"]');
+   edit.value='Unsaved lesson instruction';edit.dispatchEvent(new Event('input',{bubbles:true}));
+   button.click();
+   assert(edit.isConnected&&edit.value==='Unsaved lesson instruction'&&table.value==='auto','Switching interrupted inline editing or stopped updating other exercises');
+   assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Solutions widen the lesson');
  });
  await run('Graphical choices survive explicit lesson save and reopening',async()=>{
    reset({type:'multiple-choice',content:'[dom]\nškola',answer:'dom'});const panel=pageContent.querySelector('[data-visual-settings]'),input=panel.querySelector('.visual-setting-row input');input.value='auto';input.dispatchEvent(new Event('input',{bubbles:true}));

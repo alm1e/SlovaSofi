@@ -2208,6 +2208,34 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 .student-list .student-row > button { max-width: 100%; white-space: normal; }
 
 .live-answer-inline > [data-photo-live-index] { grid-column: 1 / -1; width: 100%; min-width: 0; }
+.preview-solution {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-block: 8px 0;
+    border-radius: 8px;
+    padding: 4px 8px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+.preview-answer-cell { display: inline-flex; flex-direction: column; align-items: flex-start; max-width: 100%; vertical-align: middle; }
+.preview-answer-cell .preview-solution { margin-top: 3px; }
+.preview-answer-cell :is(input, select, .slova-select) { max-width: 100%; }
+.live-answer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.live-answer-grade { font-size: 12px; }
+.live-answer-grade.is-correct { color: var(--accent-strong); }
+.live-answer-grade.is-incorrect { color: #983b35; }
+:root[data-theme="dark"] .live-answer-grade.is-incorrect { color: #ffacac; }
+.live-answer-attachments { grid-column: 2 / -1; overflow-wrap: anywhere; }
+[data-preview-live] > .preview-result,
+[data-preview-live] :is(.gap-help, .matching-instructions, .sorting-instructions, .sorting-bank-return, .sorting-category-target span, .find-instruction, .find-empty, [data-find-check], .preview-order-actions) { display: none; }
+[data-preview-live] [data-order-list][hidden] { display: none; }
+[data-preview-live] :is(.slova-select-trigger, .preview-option, .preview-word, .matching-card, .sorting-category-target, .sorting-chip, .find-word) { cursor: default; }
+[data-preview-live] :is(.slova-select-trigger, .preview-inline-select, .preview-word, .matching-card, .sorting-category-target, .sorting-chip, .find-word):disabled { opacity: 1; }
 
 .unit-card-mark img {width:100%;height:100%;object-fit:cover;border-radius:inherit;}
 .lesson-sort-controls {display:flex;gap:3px;flex-shrink:0;}

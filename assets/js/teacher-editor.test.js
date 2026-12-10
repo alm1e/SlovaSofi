@@ -48,7 +48,7 @@ function createEditorContext() {
         "creationActivityTypes", "renderTrueFalseEditor", "moveTrueFalseQuestion", "escapeHtml", "activityQuestionText", "createActivityQuestionId", "ensureActivityQuestionIds",
         "addActivityQuestion", "renderActivityQuestionEditor", "activitySummary", "activityEditorMeta",
         "duplicateBlockButton", "previewText", "previewTokens", "previewLines", "previewMediaUrl",
-        "previewFlashcardSideMarkup", "previewVideoEmbedUrl", "renderPreviewActivity", "checkPreviewActivity",
+        "previewFlashcardSideMarkup", "previewVideoEmbedUrl", "previewQuestionActivity", "renderPreviewActivity", "checkPreviewActivity",
         "renderSupplementaryPreview", "renderActivityBlocks", "renderActivityBlock", "previewActivityEditButton", "activityEditorIcon", "renderBuilderPreview", "renderPreviewPhotoMaterial", "teacherPhotoText", "formatLiveCorrectAnswer",
         "previewRichContent", "renderFillBlankEditor", "contentHint", "renderActivityAnswerField", "preventLessonInputSubmit", "answerHint", "contentPlaceholder", "answerPlaceholder",
         "richTextToolbar", "activitySettingsPlaceholder", "activityMetadataEditor", "activitySettingsField", "updateActivitySettings", "activityAuthoringContext", "refreshActivityAuthoring", "bindActivityAuthoring"
@@ -269,7 +269,7 @@ test('imported multi-answer choices and custom third true/false label remain usa
     assert.equal((html.match(/preview-option is-correct-option/g)||[]).length,2);
     const boolean={type:'true-false',prompt:'Evaluate',content:'A statement',answer:'not-stated',settings:{allowNotStated:true,choiceLabels:['Right','Wrong','Depends']}};
     const preview=editor.renderPreviewActivity(boolean,0);
-    assert.match(preview,/is-correct-option[^]*value="2"[^]*Depends/);
+    assert.match(preview,/is-correct-option[^]*value="not-stated"[^]*Depends/);
     assert.match(editor.renderTrueFalseEditor(boolean),/A statement \[not-stated\]/);
     const result={},choices=[true,true,false].map(correct=>({correct,checked:correct,classList:{contains(){return this.owner.correct;}}}));
     choices.forEach(option=>{option.classList.owner=option;option.querySelector=()=>option;});

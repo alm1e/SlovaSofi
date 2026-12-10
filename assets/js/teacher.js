@@ -1770,7 +1770,9 @@ const liveStudentLabels = SlovaI18n.locales({
     ua: {
         selector: "Показувати відповіді учня",
         answer: "Відповідь учня",
+        viewHint: "У полях показано збережені відповіді вибраного учня.",
         correctAnswer: "Правильна відповідь",
+        notStated: "Не зазначено",
         noCorrectAnswer: "Еталонну відповідь не задано",
         count: "{answered}/{total} відповідей",
         noActivities: "Немає завдань із відповідями",
@@ -1780,7 +1782,9 @@ const liveStudentLabels = SlovaI18n.locales({
     ru: {
         selector: "Показывать ответы ученика",
         answer: "Ответ ученика",
+        viewHint: "В полях показаны сохранённые ответы выбранного ученика.",
         correctAnswer: "Правильный ответ",
+        notStated: "Не указано",
         noCorrectAnswer: "Эталонный ответ не задан",
         count: "{answered}/{total} ответов",
         noActivities: "Нет заданий с ответами",
@@ -1790,7 +1794,9 @@ const liveStudentLabels = SlovaI18n.locales({
     en: {
         selector: "Show answers for",
         answer: "Student answer",
+        viewHint: "The fields show the selected student's saved answers.",
         correctAnswer: "Correct answer",
+        notStated: "Not stated",
         noCorrectAnswer: "No reference answer set",
         count: "{answered}/{total} answers",
         noActivities: "No answer activities",
@@ -3010,6 +3016,22 @@ function previewVideoEmbedUrl(value) {
     }
 }
 
+function previewQuestionActivity(activity, question) {
+    return {
+        ...activity,
+        type: activity.type === "listening-questions" ? "multiple-choice" : activity.type,
+        questions: undefined,
+        prompt: String(question.prompt || ""),
+        content: String(question.content || ""),
+        answer: String(question.answer || ""),
+        settings: { ...activity.settings, ...question.settings }
+    };
+}
+
+function renderPreviewSolution(value) {
+    return value ? `<small class="preview-solution"><strong>${liveStudentText("correctAnswer")}</strong> ${escapeHtml(value)}</small>` : "";
+}
+
 function renderPreviewActivity(activity, index, canEdit = false, quickEditing = false, liveAnswerMarkup = "", questionIndex = null, builder = false) {
     if (quickEditing) return renderActivityBlock(activity, index, true, true);
     activity=window.SlovaExerciseFormat.prepare(activity);
@@ -3022,8 +3044,13 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     const contentMatchesPrompt = Boolean(activity.prompt?.trim())
         && content.trim().replace(/\s+/g, " ").toLocaleLowerCase() === activity.prompt.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     const displayContent = contentMatchesPrompt ? "" : content;
-    const answer = String(window.SlovaExerciseFormat.sequenceTypes.includes(type) ? window.SlovaExerciseFormat.sequenceAnswer(type, content) : activity.answer || "").trim();
+    const answer = String(window.SlovaExerciseFormat.sequenceTypes.includes(type) && (activity.settings?.answerFromContent || !activity.answer)
+        ? window.SlovaExerciseFormat.sequenceAnswer(type, content) : activity.answer || "").trim();
     const lines = previewLines(content);
+    const showSolution = !builder && typeof lessonWorkspaceMode !== "undefined" && lessonWorkspaceMode === "preview";
+    const withSolution = (field, value) => showSolution && value
+        ? `<span class="preview-answer-cell">${field}${renderPreviewSolution(value)}</span>`
+        : field;
     let body = "";
     let checkable = true;
 
@@ -3031,13 +3058,9 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
 
     if (!isQuestion && Array.isArray(activity.questions) && activity.questions.length) {
         const questionAnswers = Array.isArray(liveAnswerMarkup) ? liveAnswerMarkup : [];
-        const questionsMarkup = activity.questions.map((question, itemIndex) => renderPreviewActivity({
-            type: type === "listening-questions" ? "multiple-choice" : type,
-            prompt: String(question.prompt || ""),
-            content: String(question.content || ""),
-            answer: String(question.answer || ""),
-            settings: activity.settings
-        }, index, false, false, questionAnswers[itemIndex] || "", itemIndex)).join("");
+        const questionsMarkup = activity.questions.map((question, itemIndex) => renderPreviewActivity(
+            previewQuestionActivity(activity, question), index, false, false, questionAnswers[itemIndex] || "", itemIndex, builder
+        )).join("");
         return `<article class="preview-activity preview-activity-group ${canEdit ? "preview-activity-editable" : ""}" data-preview-activity="${index}">
             <header class="preview-activity-header"><h3>${index + 1}. ${escapeHtml(activity.prompt || t(activityTypes.find((item) => item.id === type)?.nameKey || "activity.task"))}</h3>${editButton}</header>
             ${window.SlovaActivityUI.renderMetadata(activity)}${type === "listening-questions" ? renderSupplementaryPreview(activity) : ""}
@@ -3047,7 +3070,7 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
 
     if (type === "one-of-many" && window.SlovaExerciseFormat.dropdown(content)) {
         const inline=window.SlovaExerciseFormat.dropdown(content);
-        body=`<p class="preview-instruction">${inline.content.split('___').map((part,i)=>escapeHtml(part)+(inline.choices[i]?`<select data-inline-choice aria-label="${previewText('choose')}"><option value="">---</option>${window.SlovaExerciseFormat.shuffleChoices(inline.choices[i]).map(option=>`<option value="${escapeHtml(option)}" ${option===inline.answers[i]?'data-correct-option':''}>${escapeHtml(option)}</option>`).join('')}</select>`:'')).join('')}</p>`;
+        body=`<p class="preview-instruction">${inline.content.split('___').map((part,i)=>escapeHtml(part)+(inline.choices[i]?withSolution(`<select data-inline-choice aria-label="${previewText('choose')}"><option value="">---</option>${window.SlovaExerciseFormat.shuffleChoices(inline.choices[i]).map(option=>`<option value="${escapeHtml(option)}" ${option===inline.answers[i]?'data-correct-option':''}>${escapeHtml(option)}</option>`).join('')}</select>`, inline.answers[i]):'')).join('')}</p>`;
     } else if (type === "drag-words") {
         const expected = answer ? previewTokens(answer) : content.trim().split(/\s+/).filter(Boolean);
         const tokens = window.SlovaExerciseFormat.shuffleSequence(expected.map((word, wordIndex) => ({ word, wordIndex })), item => item.word);
@@ -3057,35 +3080,45 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     } else if (type === "fill-blank") {
         const blanks = window.SlovaFillBlanks.parse(content, answer, activity.settings);
         const view = window.SlovaFillBlanks.presentation(content, answer, activity.settings);
-        body = `<div class="preview-instruction lesson-fill-text">${window.SlovaActivityUI.renderBlankText(blanks.parts, blanks.answers.map((value, partIndex) => `<input class="preview-inline-input" data-answer-index="${partIndex}" placeholder="..." data-correct-placeholder="${escapeHtml(value)}" aria-label="${previewText("typeAnswer")} ${partIndex + 1}" autocomplete="off">`))}</div>`;
+        body = `<div class="preview-instruction lesson-fill-text">${window.SlovaActivityUI.renderBlankText(blanks.parts, blanks.answers.map((value, partIndex) => withSolution(`<input class="preview-inline-input" data-answer-index="${partIndex}" placeholder="..." data-correct-placeholder="${escapeHtml(value)}" aria-label="${previewText("typeAnswer")} ${partIndex + 1}" autocomplete="off">`, blanks.groups[partIndex].join(" / "))))}</div>`;
         if (window.SlovaBlankCards) body = window.SlovaBlankCards.render(body,view.wordBank,view.gapLayout,currentLanguage);
     } else if (type === "one-of-many" && (lines[0] || "").includes("___")) {
-        const [before, ...after] = lines[0].split("___");
+        const parts = lines[0].split("___");
         const options = lines.slice(1);
+        const expected = previewTokens(answer);
         const answerIndex = Number(answer);
-        const correctOption = Number.isInteger(answerIndex) && answer !== "" && options[answerIndex - 1] !== undefined
-            ? options[answerIndex - 1]
-            : answer;
-        body = `<p class="preview-instruction">${escapeHtml(before)}<select class="preview-inline-select" data-inline-choice aria-label="${previewText("choose")}"><option value="">---</option>${window.SlovaExerciseFormat.shuffleChoices(options).map((option, optionIndex) => `<option value="${optionIndex + 1}" ${option.toLocaleLowerCase() === correctOption.toLocaleLowerCase() ? "data-correct-option" : ""}>${escapeHtml(option)}</option>`).join("")}</select>${escapeHtml(after.join("___"))}</p>`;
+        if (parts.length === 2 && !options.includes(answer) && Number.isInteger(answerIndex) && options[answerIndex - 1] !== undefined) {
+            expected[0] = options[answerIndex - 1];
+        }
+        body = `<p class="preview-instruction">${parts.map((part, partIndex) => {
+            if (partIndex === parts.length - 1) return escapeHtml(part);
+            const choices = activity.settings?.choicesByBlank?.[partIndex] || options;
+            const correct = activity.settings?.correctAnswers?.[partIndex] || [expected[partIndex] || ""];
+            const field = `<select class="preview-inline-select" data-inline-choice aria-label="${previewText("choose")} ${partIndex + 1}"><option value="">---</option>${window.SlovaExerciseFormat.shuffleChoices(choices).map(option => `<option value="${escapeHtml(option)}" ${correct.includes(option) ? "data-correct-option" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
+            return escapeHtml(part) + withSolution(field, correct.filter(Boolean).join(" / "));
+        }).join("")}</p>`;
         if (!answer) checkable = false;
     } else if (type === "multiple-choice" || type === "one-of-many" || type === "true-false") {
-        const options = type === "true-false" ? (activity.settings?.choiceLabels || [previewText("true"), previewText("false"), ...(activity.settings?.allowNotStated ? ["Not stated"] : [])]) : lines;
+        const configured = Array.isArray(activity.settings?.options) ? activity.settings.options.filter(item => item?.text?.trim()) : [];
+        const booleanValues = ["true", "false", ...(activity.settings?.allowNotStated ? ["not-stated"] : [])];
+        const options = type === "true-false"
+            ? booleanValues.map((value, optionIndex) => activity.settings?.choiceLabels?.[optionIndex] || (value === "not-stated" ? liveStudentText("notStated") : previewText(value)))
+            : configured.length ? configured.map(option => option.text) : lines;
         const statement = type === "true-false" && displayContent ? `<p class="preview-instruction">${escapeHtml(displayContent)}</p>` : "";
         const radioName = isQuestion ? `preview-${index}-q${questionIndex}` : `preview-${index}`;
         const answerIndex = Number(answer);
         const booleanAnswerIndex = /^(true|yes|так|да|правда|0)$/i.test(answer) ? 0
-            : /^(false|no|ні|нет|неправда|1)$/i.test(answer) ? 1 : answer === "not-stated" ? 2 : -1;
+            : /^(false|no|ні|нет|неправда|1)$/i.test(answer) ? 1 : /^(not-stated|not stated|не указано|не зазначено)$/i.test(answer) ? 2 : -1;
         const correctOption = type === "true-false" && booleanAnswerIndex >= 0
             ? (options[booleanAnswerIndex]?.toLocaleLowerCase() || answer.toLocaleLowerCase())
-            : Number.isInteger(answerIndex) && answer !== "" && options[answerIndex] !== undefined
+            : Number.isInteger(answerIndex) && answer !== "" && !options.includes(answer) && options[answerIndex] !== undefined
                 ? options[answerIndex].toLocaleLowerCase()
                 : answer.toLocaleLowerCase();
         const multiple = activity.settings?.multipleAnswers === true;
-        const configured = Array.isArray(activity.settings?.options) ? activity.settings.options : [];
-        const isCorrect = (option, optionIndex) => configured.length && type !== "true-false"
+        const isCorrect = (option) => configured.some(item => item.correct === true) && type !== "true-false"
             ? configured.some(item => item.text === option && item.correct === true)
             : option.toLocaleLowerCase() === correctOption;
-        body = `${statement}<div class="preview-options">${options.map((option, optionIndex) => `<label class="preview-option ${isCorrect(option, optionIndex) ? "is-correct-option" : ""}"><input type="${multiple ? "checkbox" : "radio"}" name="${radioName}" value="${optionIndex}"><span>${escapeHtml(option)}</span>${isCorrect(option, optionIndex) ? `<span class="preview-correct-mark" title="${liveStudentText("correctAnswer")}" aria-label="${liveStudentText("correctAnswer")}">&#10003;</span>` : ""}</label>`).join("")}</div>`;
+        body = `${statement}<div class="preview-options">${options.map((option, optionIndex) => `<label class="preview-option ${isCorrect(option) ? "is-correct-option" : ""}"><input type="${multiple ? "checkbox" : "radio"}" name="${radioName}" value="${escapeHtml(type === "true-false" ? booleanValues[optionIndex] : option)}"><span>${escapeHtml(option)}</span>${isCorrect(option) ? `<span class="preview-correct-mark" title="${liveStudentText("correctAnswer")}" aria-label="${liveStudentText("correctAnswer")}">&#10003;</span>` : ""}</label>`).join("")}</div>`;
         if (!answer) checkable = false;
     } else if (type === "order-items" || type === "sentence-order") {
         const items = window.SlovaExerciseFormat.shuffleSequence(lines.map((line, itemIndex) => ({ text: line.replace(/^\d+[.)]\s*/, ""), itemIndex })), item => item.text);
@@ -3098,7 +3131,9 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         body = `${pairs.length ? `<div class="preview-match-list" data-pair-board data-pair-reuse>${pairs.map(([category, item], itemIndex) => `<div class="preview-match-row" data-pair-row data-pair-correct="${escapeHtml(category)}"><span>${escapeHtml(item)}</span><select data-column-index="${itemIndex}" aria-label="${previewText("choose")}"><option value="">${previewText("choose")}</option>${categories.map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("")}</select></div>`).join("")}</div>` : displayContent ? `<p class="preview-material">${escapeHtml(displayContent)}</p>` : ""}`;
         if (!pairs.length) checkable = false;
     } else if (type === "match") {
-        const pairs = lines.map((line) => line.split("=").map((part) => part.trim())).filter((pair) => pair.length >= 2 && pair[0] && pair[1]);
+        const configuredPairs = (activity.settings?.pairs || []).filter(pair => pair?.left?.trim() && pair?.right?.trim());
+        const pairs = configuredPairs.length ? configuredPairs.map(pair => [pair.left, pair.right])
+            : lines.map((line) => line.split("=").map((part) => part.trim())).filter((pair) => pair.length >= 2 && pair[0] && pair[1]);
         body = `${pairs.length ? `<div class="preview-match-list" data-pair-board>${pairs.map(([left, correct], pairIndex) => `<div class="preview-match-row" data-pair-row data-pair-correct="${escapeHtml(correct)}"><span>${escapeHtml(left)}</span><select data-match-index="${pairIndex}" aria-label="${previewText("choose")}"><option value="">${previewText("choose")}</option>${pairs.map(([, right], rightIndex) => `<option value="${rightIndex}">${escapeHtml(right)}</option>`).join("")}</select></div>`).join("")}</div>` : displayContent ? `<p class="preview-material">${escapeHtml(displayContent)}</p>` : ""}`;
         if (!pairs.length) checkable = false;
     } else if (type === "open-answer") {
@@ -3134,7 +3169,12 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         const table = window.SlovaTable.parse(content, answer, activity.settings);
         body = `<div class="preview-table-wrap"><table class="preview-table">${table.headers?.length?`<thead><tr>${table.headers.map(header=>`<th scope="col">${escapeHtml(header)}</th>`).join("")}</tr></thead>`:""}<tbody>${table.rows.slice(table.headerRow?1:0).map(row => `<tr>${row.map(cell => `<td>${cell.split(/(\{\{blank:\d+\}\})/g).map(part => {
             const match = part.match(/^\{\{blank:(\d+)\}\}$/);
-            return match ? `<input class="preview-inline-input" data-table-answer-index="${match[1]}" placeholder="..." data-correct-placeholder="${escapeHtml(table.answers[Number(match[1])])}" aria-label="${previewText("typeAnswer")}" autocomplete="off">` : escapeHtml(part);
+            if (!match) return escapeHtml(part);
+            const options = activity.settings?.cellOptions?.[match[1]];
+            const field = Array.isArray(options) && options.length
+                ? `<select class="preview-inline-select" data-table-answer-index="${match[1]}" aria-label="${previewText("typeAnswer")}"><option value="">---</option>${options.map(option => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("")}</select>`
+                : `<input class="preview-inline-input" data-table-answer-index="${match[1]}" placeholder="..." data-correct-placeholder="${escapeHtml(table.answers[Number(match[1])])}" aria-label="${previewText("typeAnswer")}" autocomplete="off">`;
+            return withSolution(field, table.groups[Number(match[1])]?.join(" / "));
         }).join("")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
         checkable = table.blankCount > 0;
     } else if (type === "text") {
@@ -3165,7 +3205,10 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         ? `<p class="preview-result${isQuestion ? " preview-question-result" : ""}" data-preview-result aria-live="polite"></p>`
         : "";
     const hintLabels={ru:"Показать ответы",ua:"Показати відповіді",en:"Show answers",sk:"Zobraziť odpovede",kk:"Жауаптарды көрсету"};
-    const correctMarkup = body.includes('data-correct-placeholder') ? `<button type="button" class="button secondary small" data-preview-reveal aria-pressed="false">${escapeHtml(hintLabels[currentLanguage]||hintLabels.en)}</button>` : "";
+    const inlineSolutions = ["fill-blank", "table", "match", "columns"].includes(type) || body.includes("data-inline-choice");
+    const correctMarkup = showSolution
+        ? inlineSolutions || !liveAnswerActivityTypes.has(type) ? "" : renderPreviewSolution(formatLiveCorrectAnswer(activity))
+        : body.includes('data-correct-placeholder') ? `<button type="button" class="button secondary small" data-preview-reveal aria-pressed="false">${escapeHtml(hintLabels[currentLanguage]||hintLabels.en)}</button>` : "";
     return `<article class="${previewItemClass}" data-preview-activity="${index}" ${questionAttribute} data-preview-type="${escapeHtml(type)}" data-preview-answer="${escapeHtml(answer)}" data-preview-content="${escapeHtml(content)}" ${["fill-blank", "table", "columns", "find-error"].includes(type) ? `data-preview-settings="${escapeHtml(JSON.stringify(activity.settings || {}))}"` : ""}><header class="preview-activity-header">${isQuestion ? `<span class="preview-q-badge">${previewItemNumber}</span>${activity.prompt?.trim() ? `<span class="preview-q-prompt">${prompt}</span>` : ""}` : `<h3>${previewItemNumber}. ${prompt}</h3>`}${editButton}</header>${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${liveAnswerMarkup}${resultMarkup}${body}${correctMarkup}</article>`;
 }
 
@@ -3265,7 +3308,7 @@ function bindPreviewAutoCheck(container) {
         let timer;
         const check = () => {
             clearTimeout(timer);
-            if (card.isConnected) checkPreviewActivity(card);
+            if (card.isConnected && !card.hasAttribute("data-preview-live")) checkPreviewActivity(card);
         };
         const selector = "[data-answer-index], [data-table-answer-index], [data-match-index], [data-column-index], [data-inline-choice], [data-open-answer], .preview-option input";
         card.addEventListener("input", (event) => {
@@ -4102,6 +4145,149 @@ function bindLiveAnswerActions(root) {
     }); });
 }
 
+const liveExerciseViews = new WeakMap();
+
+function syncLiveExerciseFields(panel, activity, answer) {
+    if (!panel.hasAttribute("data-live-project-answer")) return;
+    const card = panel.closest("[data-preview-type]");
+    if (!card) return;
+    const response = answer?.response;
+    const values = (Array.isArray(response) ? response : [response]).map(value => typeof value === "string" ? value : "");
+    const blankResults = answer?.draft ? [] : answer?.blankResults || [];
+    const matchResults = answer?.draft ? [] : answer?.matchResults || [];
+    const fingerprint = JSON.stringify([response, blankResults, matchResults]);
+    let view = liveExerciseViews.get(card);
+    if (view?.fingerprint === fingerprint) return;
+    if (!view) {
+        view = { order: [...card.querySelectorAll("[data-order-list] > li")], words: [...card.querySelectorAll("[data-word-bank] [data-word-index]")] };
+        liveExerciseViews.set(card, view);
+        card.setAttribute("data-preview-live", "");
+        card.querySelectorAll("[data-gap-word], [data-pair-board] button, [data-word-index], [data-move]").forEach(button => {
+            button.disabled = true;
+            button.draggable = false;
+        });
+        view.order.forEach(item => { item.draggable = false; });
+        const zone = card.querySelector("[data-dropzone]");
+        zone?.removeAttribute("tabindex");
+    }
+    view.fingerprint = fingerprint;
+
+    const write = (field, value, correct) => {
+        if (field.matches("select")) {
+            field.querySelector("[data-previous-live-option]")?.remove();
+            let option = [...field.options].find(option => option.value && option.value === value);
+            if (!option && value) {
+                option = new Option(value, value);
+                option.setAttribute("data-previous-live-option", "");
+                field.add(option);
+            }
+            field.value = option?.value || "";
+            field.disabled = true;
+        } else {
+            if (field.value !== value) field.value = value;
+            field.readOnly = true;
+            field.draggable = false;
+        }
+        field.classList.toggle("blank-correct", Boolean(value) && correct === true);
+        field.classList.toggle("blank-incorrect", Boolean(value) && correct === false);
+        field.setAttribute("aria-invalid", String(Boolean(value) && correct === false));
+    };
+    card.querySelectorAll("[data-answer-index], [data-table-answer-index], [data-inline-choice]").forEach((field, position) => {
+        const index = Number(field.dataset.answerIndex ?? field.dataset.tableAnswerIndex ?? position);
+        const value = values[index] || "";
+        write(field, value, blankResults[index]);
+    });
+    card.querySelectorAll(".preview-option input").forEach(input => {
+        input.checked = values.includes(input.value);
+        input.disabled = true;
+    });
+    const open = card.querySelector("[data-open-answer]");
+    if (open) write(open, typeof response?.text === "string" ? response.text : values[0] || "");
+    const board = card.querySelector("[data-pair-board]");
+    if (board) {
+        board.querySelectorAll("[data-pair-row] select").forEach((select, index) => {
+            const value = values[index] || "";
+            const row = select.closest("[data-pair-row]");
+            const matching = [...select.options].filter(option => option.value && option.textContent === value);
+            const samePosition = matching.find(option => option.value === String(index));
+            select.value = samePosition?.value || matching[0]?.value || "";
+            if (value && typeof matchResults[index] === "boolean") row.dataset.pairResult = String(matchResults[index]);
+            else delete row.dataset.pairResult;
+        });
+        board.dispatchEvent(new Event("pair-refresh"));
+    }
+    const order = card.querySelector("[data-order-list]");
+    if (order) {
+        order.hidden = !values.some(Boolean);
+        if (!order.hidden) {
+            const remaining = [...view.order];
+            const items = values.filter(Boolean).map(value => {
+                const index = remaining.findIndex(item => item.querySelector(".preview-order-item-text").textContent === value);
+                if (index >= 0) return remaining.splice(index, 1)[0];
+                const item = document.createElement("li");
+                item.className = "preview-order-item";
+                item.textContent = value;
+                return item;
+            });
+            order.replaceChildren(...items);
+        }
+    }
+    const zone = card.querySelector("[data-dropzone]");
+    if (zone) {
+        const available = [...view.words];
+        const wordBank = card.querySelector("[data-word-bank]");
+        const words = values.filter(Boolean).map(value => {
+            const index = available.findIndex(word => word.textContent === value);
+            if (index >= 0) return available.splice(index, 1)[0];
+            const word = document.createElement("span");
+            word.className = "preview-word";
+            word.textContent = value;
+            return word;
+        });
+        const slots = Array.from({ length: Math.max(0, view.words.length - words.length) }, () => {
+            const slot = document.createElement("span");
+            slot.className = "sequence-slot";
+            slot.setAttribute("aria-hidden", "true");
+            return slot;
+        });
+        zone.replaceChildren(...words, ...slots);
+        zone.classList.toggle("has-words", words.length > 0);
+        wordBank.replaceChildren(...available);
+    }
+    const errors = card.querySelector("[data-find-errors]");
+    if (errors) {
+        const state = window.SlovaExerciseFormat.findErrors.state(activity, response, answer);
+        window.SlovaFindErrorUI.setViewState(errors, state);
+    }
+    window.SlovaSelectUI?.enhance(card);
+}
+
+function syncLiveAnswerPanels(root, lesson, section, student, inserted) {
+    const answers = liveProgressRows.get(student?.id)?.answers || {};
+    root.querySelectorAll("[data-live-progress-index]").forEach(panel => {
+        if (panel.closest("[data-photo-history-index]")) return;
+        const index = Number(panel.dataset.livePhotoIndexValue);
+        let activity = section.activities[index];
+        if (!activity) return;
+        activity = window.SlovaExerciseFormat?.prepare?.(activity) || activity;
+        const progressIndex = Number(panel.dataset.liveProgressIndex);
+        const questionIndex = panel.dataset.liveQuestionIndex === "" ? null : Number(panel.dataset.liveQuestionIndex);
+        const questionId = panel.dataset.liveQuestionId || null;
+        if (questionIndex !== null) {
+            const question = activity.questions?.[questionIndex];
+            if (!question) return;
+            activity = previewQuestionActivity(activity, question);
+        }
+        if (inserted) {
+            const template = document.createElement("template");
+            template.innerHTML = renderLiveAnswerPanel(student, activity, progressIndex, questionId, questionIndex,
+                { classId: monitorClassId, lessonId: lesson.id, photoIndex: index });
+            window.SlovaLiveDOM.patch(panel, template.content.firstElementChild, inserted);
+        }
+        syncLiveExerciseFields(panel, activity, liveAnswerFor(activity, progressIndex, answers, questionId, questionIndex));
+    });
+}
+
 function refreshLiveProgressView() {
     const lesson = data.lessons.find(item => item.id === workspaceLessonId);
     if (!lesson || lessonWorkspaceMode !== "preview" || !window.SlovaLiveDOM) return;
@@ -4114,23 +4300,7 @@ function refreshLiveProgressView() {
     const scrollX = window.scrollX, scrollY = window.scrollY;
     const progressIndexes = lessonProgressIndexes(lesson);
     const inserted = [];
-    pageContent.querySelectorAll('[data-live-progress-index]').forEach(panel => {
-        if (panel.closest("[data-photo-history-index]")) return;
-        const index = Number(panel.dataset.livePhotoIndexValue);
-        let activity = window.SlovaExerciseFormat?.prepare?.(section.activities[index]) || section.activities[index];
-        if (!activity) return;
-        const questionIndex = panel.dataset.liveQuestionIndex === '' ? null : Number(panel.dataset.liveQuestionIndex);
-        const questionId = panel.dataset.liveQuestionId || null;
-        if (questionIndex !== null) {
-            const question = activity.questions?.[questionIndex];
-            if (!question) return;
-            activity = { ...activity, prompt:String(question.prompt||""),content:String(question.content||""),answer:String(question.answer||""),questions: undefined, settings: { ...activity.settings, ...question.settings } };
-        }
-        const template = document.createElement('template');
-        template.innerHTML = renderLiveAnswerPanel(student, activity, Number(panel.dataset.liveProgressIndex), questionId, questionIndex,
-            { classId: monitorClassId, lessonId: lesson.id, photoIndex: index });
-        window.SlovaLiveDOM.patch(panel, template.content.firstElementChild, inserted);
-    });
+    syncLiveAnswerPanels(pageContent, lesson, section, student, inserted);
     const answers = liveProgressRows.get(student?.id)?.answers || {};
     pageContent.querySelectorAll("[data-photo-history-index]").forEach(slot => {
         const index = Number(slot.dataset.photoHistoryIndex);
@@ -4141,7 +4311,7 @@ function refreshLiveProgressView() {
         const response = answer?.response;
         const wasAnswered = Boolean(slot.firstElementChild);
         const answered = Boolean(group && window.SlovaPhotoAnnotations?.hasContent(response));
-        const stamp = answer?.submitted_at || "";
+        const stamp = answer?.submitted_at ? `${student?.id}:${answer.submitted_at}` : "";
         if (!answered && !wasAnswered) return;
         if (answered && wasAnswered && stamp && slot.dataset.photoHistoryStamp === stamp) return;
         slot.innerHTML = answered ? renderLiveAnswerPanel(student, activity, progressIndex, null, null, { photoIndex: index }) : "";
@@ -4157,6 +4327,9 @@ function refreshLiveProgressView() {
         const replacement = [...fresh.querySelectorAll('[data-live-student-id]')].find(item => item.dataset.liveStudentId === button.dataset.liveStudentId);
         if (replacement) window.SlovaLiveDOM.patch(button, replacement);
     });
+    const reset = pageContent.querySelector("[data-reset-lesson-progress]");
+    const freshReset = fresh.querySelector("[data-reset-lesson-progress]");
+    if (reset && freshReset) window.SlovaLiveDOM.patch(reset, freshReset);
     bindLiveAnswerActions(pageContent);
     inserted.forEach(node => {
         if (node.matches('[data-photo-live-index]') || node.querySelector('[data-photo-live-index]')) {
@@ -4331,15 +4504,19 @@ function formatLiveCorrectAnswer(activity) {
     if (activity.type === "fill-blank") return window.SlovaFillBlanks.parse(activity.content, activity.answer, activity.settings).groups.map(group => group.join(" / ")).join(" · ");
     if (activity.type === "table") return window.SlovaTable.parse(activity.content, activity.answer, activity.settings).groups.map(group => group.join(" / ")).join(" · ");
     if (activity.type === "multiple-choice" || activity.type === "one-of-many") {
+        const configured = Array.isArray(activity.settings?.options) ? activity.settings.options : [];
+        const answers = configured.filter(option => option?.correct && option.text).map(option => option.text);
+        if (answers.length) return answers.join(" / ");
         const answerIndex = Number(answer);
-        return answer && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < contentLines.length
+        return answer && !contentLines.includes(answer) && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < contentLines.length
             ? contentLines[answerIndex]
             : answer;
     }
     if (activity.type === "true-false") {
         const normalized = answer.replace(/\s+/g, " ").toLocaleLowerCase();
-        if (["true", "yes", "да", "так", "правда", "0"].includes(normalized)) return previewText("true");
-        if (["false", "no", "нет", "ні", "неправда", "1"].includes(normalized)) return previewText("false");
+        if (["true", "yes", "да", "так", "правда", "0"].includes(normalized)) return activity.settings?.choiceLabels?.[0] || previewText("true");
+        if (["false", "no", "нет", "ні", "неправда", "1"].includes(normalized)) return activity.settings?.choiceLabels?.[1] || previewText("false");
+        if (["not-stated", "not stated", "не указано", "не зазначено"].includes(normalized)) return activity.settings?.choiceLabels?.[2] || liveStudentText("notStated");
         return answer;
     }
     if (activity.type === "order-items" || activity.type === "sentence-order") {
@@ -4457,6 +4634,8 @@ function renderLiveAnswerPanel(student, activity, progressIndex, questionId = nu
     const answerKey = questionId ? `${key}.q${questionId}` : key;
     const answers = student ? liveProgressRows.get(student.id)?.answers || {} : {};
     const answer = liveAnswerFor(activity, progressIndex, answers, questionId, questionIndex);
+    const projectAnswer = Boolean(student && liveAnswerActivityTypes.has(activity.type)
+        && !["pronunciation-recording", "listening-questions"].includes(activity.type));
     const recordingPath = activity.type === "pronunciation-recording"
         && typeof answer?.response === "string"
         && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(webm|ogg|mp4|wav)$/i.test(answer.response)
@@ -4473,16 +4652,16 @@ function renderLiveAnswerPanel(student, activity, progressIndex, questionId = nu
         }
         photoAnswer += window.SlovaPhotoEditor.savedText(images, template, answer?.response, currentLanguage);
     }
-    const response = activity.type === 'image' ? (window.SlovaPhotoAnnotations?.hasContent(answer?.response)?(currentLanguage==='ru'?'Пометки на фото':currentLanguage==='ua'?'Позначки на фото':'Photo answer'):'') : recordingPath ? liveStudentText("recording") : formatLiveResponse(activity, answer?.response);
+    const response = projectAnswer ? "" : activity.type === 'image' ? (window.SlovaPhotoAnnotations?.hasContent(answer?.response)?(currentLanguage==='ru'?'Пометки на фото':currentLanguage==='ua'?'Позначки на фото':'Photo answer'):'') : recordingPath ? liveStudentText("recording") : formatLiveResponse(activity, answer?.response);
     const answerStatus = activity.type==='image'
         ? (window.SlovaPhotoAnnotations?.hasContent(answer?.response)?`<span class="live-answer-status is-submitted">${currentLanguage==='ru'?'Сохранено':currentLanguage==='ua'?'Збережено':'Saved'}</span>`:'')
         : answer
         ? `<span class="live-answer-status ${answer.draft ? "is-draft" : "is-submitted"}">${answer.draft ? lessonSectionText("liveDraft") : lessonSectionText("liveSubmitted")}</span>`
-        : "";
+        : projectAnswer ? `<span class="live-answer-status">${lessonSectionText("liveWait")}</span>` : "";
     const name = student?.name || lessonSectionText("liveNoStudents");
     const answerTone = answer && !answer.draft ? (answer.correct === true ? "is-correct" : answer.correct === false ? "is-incorrect" : "") : "";
     const reviewForm = ["open-answer", "pronunciation-recording"].includes(activity.type) && reviewContext?.lessonId && reviewContext?.classId && student?.id && hasPermission("edit_lessons")
-        ? `<details class="live-answer-review"><summary>${liveReviewText("title")}</summary>
+        ? `<details class="live-answer-review" data-review-student="${escapeHtml(student.id)}"><summary>${liveReviewText("title")}</summary>
             <div class="form-field"><label>${liveReviewText("feedback")}</label><textarea data-live-review-feedback rows="2">${escapeHtml(answer?.teacher_feedback || "")}</textarea></div>
             <div class="form-field"><label>${liveReviewText("correction")}</label><textarea data-live-review-correction rows="2">${escapeHtml(answer?.teacher_correction || "")}</textarea></div>
             <div class="form-field"><label>${liveReviewText("score")}</label><input data-live-review-score value="${escapeHtml(answer?.teacher_score || "")}" maxlength="50"></div>
@@ -4494,7 +4673,15 @@ function renderLiveAnswerPanel(student, activity, progressIndex, questionId = nu
         </details>`
         : "";
     const teacherFeedback = answer?.teacher_feedback ? `<small class="live-answer-teacher-feedback">${escapeHtml(answer.teacher_feedback)}</small>` : "";
-    return `<div data-live-progress-index="${progressIndex}" data-live-photo-index-value="${reviewContext?.photoIndex ?? progressIndex}" data-live-question-index="${questionIndex ?? ''}" data-live-question-id="${escapeHtml(questionId || '')}" ${activity.type==='image'?'data-live-photo-answer':''} class="live-answer-inline ${answerTone}" aria-label="${escapeHtml(name)}"><span class="live-answer-avatar" aria-hidden="true">${escapeHtml(name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2))}</span><strong>${escapeHtml(name)}</strong>${answerStatus}<span class="live-answer-response">${escapeHtml(response || lessonSectionText("liveWait"))}</span>${recordingPath ? `<button class="button secondary small" type="button" data-play-recording="${escapeHtml(recordingPath)}">${escapeHtml(liveStudentText("playRecording"))}</button>` : ""}<span data-recording-player></span>${teacherFeedback}${reviewForm}${photoAnswer}</div>`;
+    const attachments = projectAnswer && activity.type === "open-answer" && Array.isArray(answer?.response?.attachments)
+        ? answer.response.attachments.filter(url => typeof url === "string" && url.trim()).map(url => {
+            const href = previewMediaUrl(url);
+            return href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>` : escapeHtml(url);
+        }) : [];
+    const responseMarkup = projectAnswer ? attachments.length ? `<div class="live-answer-attachments">${attachments.join("<br>")}</div>` : ""
+        : `<span class="live-answer-response">${escapeHtml(response || lessonSectionText("liveWait"))}</span>`;
+    const grade = answerTone ? `<span class="live-answer-grade ${answerTone}">${previewText(answer.correct ? "correct" : "incorrect")}</span>` : "";
+    return `<div data-live-progress-index="${progressIndex}" data-live-photo-index-value="${reviewContext?.photoIndex ?? progressIndex}" data-live-question-index="${questionIndex ?? ''}" data-live-question-id="${escapeHtml(questionId || '')}" ${projectAnswer ? "data-live-project-answer" : ""} ${activity.type==='image'?'data-live-photo-answer':''} class="live-answer-inline ${answerTone}" aria-label="${escapeHtml(name)}"><span class="live-answer-avatar" aria-hidden="true">${escapeHtml(name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2))}</span><strong>${escapeHtml(name)}</strong><span class="live-answer-meta">${answerStatus}${grade}</span>${responseMarkup}${recordingPath ? `<button class="button secondary small" type="button" data-play-recording="${escapeHtml(recordingPath)}">${escapeHtml(liveStudentText("playRecording"))}</button>` : ""}<span data-recording-player data-recording-path="${escapeHtml(recordingPath)}"></span>${teacherFeedback}${reviewForm}${photoAnswer}</div>`;
 }
 
 function renderLiveMonitor(lesson, progressIndexes) {
@@ -4559,14 +4746,8 @@ function renderLessonActivity(lesson, section, index, progressIndexes, liveGroup
         ? liveAnswerFor(activity, progressIndex, liveProgressRows.get(liveStudent.id)?.answers || {})?.response : undefined;
     const liveAnswerMarkup = liveGroup && acceptsLiveAnswer(activity, savedPhoto) && progressIndex !== undefined
         ? Array.isArray(activity.questions) && activity.questions.length
-            ? activity.questions.map((question, questionIndex) => renderLiveAnswerPanel(liveStudent, {
-                ...activity,
-                questions: undefined,
-                prompt: String(question.prompt || ""),
-                content: String(question.content || ""),
-                answer: String(question.answer || ""),
-                settings: { ...activity.settings, ...question.settings }
-            }, progressIndex, activityQuestionProgressId(question, questionIndex, activity.questions), questionIndex, {
+            ? activity.questions.map((question, questionIndex) => renderLiveAnswerPanel(liveStudent, previewQuestionActivity(activity, question),
+                progressIndex, activityQuestionProgressId(question, questionIndex, activity.questions), questionIndex, {
                 classId: monitorClassId,
                 photoIndex: index,
                 lessonId: lesson.id
@@ -4655,6 +4836,7 @@ function closeInlineActivityEditor() {
         const markup = renderLessonActivity(lesson, section, index, lessonProgressIndexes(lesson), group, student);
         const replacement = replacePreviewActivityCard(card, markup);
         bindLessonPreviewActions(replacement);
+        if (group) syncLiveAnswerPanels(replacement, lesson, section, student);
         bindLiveAnswerActions(replacement);
         syncInlineActivityControls();
         replacement.querySelector("[data-edit-preview-block]")?.focus({ preventScroll: true });
@@ -4779,7 +4961,7 @@ function renderLessonWorkspace() {
     const homeworkSectionMenu = renderSectionMenu(homeworkSections, true);
     const sectionBody = isEditing
         ? `<div class="form-field section-name-field"><label for="sectionTitle">${lessonSectionText("rename")}</label><input id="sectionTitle" data-section-title="${escapeHtml(section.id)}" maxlength="80" value="${escapeHtml(section.title)}"></div><div class="builder-heading"><h3>${isHomework ? lessonSectionText("homeworkActivities") : t("lesson.activities")}</h3><span data-lesson-autosave-status role="status" aria-live="polite"></span><button type="button" class="button secondary small" data-action="choose-activity">${t("activity.addBlock")}</button></div><button type="button" class="button secondary small lesson-import-launch" data-import-lesson>${escapeHtml(window.SlovaLessonImportUI.labels(currentLanguage)[0])}</button><div id="activityBlocks">${renderActivityBlocks(section.activities)}</div>`
-        : `<p class="preview-note">${previewText("practice")}</p><div class="lesson-preview-list">${section.activities.length ? section.activities.map((activity, index) => {
+        : `<p class="preview-note">${liveStudent ? liveStudentText("viewHint") : previewText("practice")}</p><div class="lesson-preview-list">${section.activities.length ? section.activities.map((activity, index) => {
             const insertNote = hasPermission("edit_lessons") ? window.SlovaLessonNotes?.insertButton(index, currentLanguage) || "" : "";
             return insertNote + renderLessonActivity(lesson, section, index, progressIndexes, liveGroup, liveStudent);
         }).join("") : emptyMessage(lessonSectionText("empty"), "")}</div>`;
@@ -4858,7 +5040,7 @@ function renderLessonWorkspace() {
     pageContent.querySelectorAll("[data-live-student-id]").forEach((button) => button.addEventListener("click", () => {
         if (selectedLiveStudentId === button.dataset.liveStudentId) return;
         selectedLiveStudentId = button.dataset.liveStudentId;
-        render();
+        refreshLiveProgressView();
     }));
     pageContent.querySelector("[data-reset-lesson-progress]")?.addEventListener("click", async (event) => {
         if (!hasPermission("edit_lessons")) return;
@@ -4866,11 +5048,13 @@ function renderLessonWorkspace() {
         const studentId = button.dataset.resetLessonProgress;
         const classId = monitorClassId;
         if (button.disabled) return;
-        if (!lesson || !classId || studentId !== liveStudent?.id || !studentId || !window.teacherWorkspaceApi?.resetLessonProgress) {
+        const student = liveStudentsForGroup(data.classes.find(item => item.id === classId) || {})
+            .find(item => item.id === selectedLiveStudentId);
+        if (!lesson || !classId || studentId !== student?.id || !studentId || !window.teacherWorkspaceApi?.resetLessonProgress) {
             showToast(progressResetText("error"));
             return;
         }
-        if (!window.confirm(progressResetText("confirm", liveStudent.name, lesson.title))) return;
+        if (!window.confirm(progressResetText("confirm", student.name, lesson.title))) return;
         button.disabled = true;
         try {
             await window.teacherWorkspaceApi.resetLessonProgress(window.supabaseClient, classId, lesson.id, studentId);
@@ -4959,7 +5143,10 @@ function renderLessonWorkspace() {
     if (isHomework) bindHomeworkCopySource();
     pageContent.querySelectorAll('.lesson-workspace form, #lessonForm').forEach(form => form.addEventListener('keydown',preventLessonInputSubmit));
     if (isEditing) bindActivityBlockActions();
-    else pageContent.querySelectorAll(".lesson-preview-list > [data-preview-activity]").forEach(card => bindLessonPreviewActions(card));
+    else {
+        pageContent.querySelectorAll(".lesson-preview-list > [data-preview-activity]").forEach(card => bindLessonPreviewActions(card));
+        if (liveGroup) syncLiveAnswerPanels(pageContent, lesson, section, liveStudent);
+    }
     bindTrueFalseEditors(pageContent);
     bindLessonNotes(pageContent);
     bindBlankCardSettings(pageContent);

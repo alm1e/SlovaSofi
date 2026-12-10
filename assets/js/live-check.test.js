@@ -137,7 +137,7 @@ test("failed server checking retains the answer for retry and reports a visible 
 });
 test("preview checks debounce typing and immediately check changes, moves and drops", () => {
     const handlers = {}, checks = [];
-    const card = { dataset: {}, isConnected: true, addEventListener: (name, callback) => { handlers[name] = callback; } };
+    const card = { dataset: {}, isConnected: true, hasAttribute: () => false, addEventListener: (name, callback) => { handlers[name] = callback; } };
     const ctx = vm.createContext({
         checkPreviewActivity: (item) => checks.push(item), clearTimeout() {},
         setTimeout: (callback, delay) => { ctx.timer = { callback, delay }; return 1; },
@@ -214,10 +214,10 @@ test('realtime updates patch only live answer panels, without rendering the work
         window:{scrollX:0,scrollY:700,SlovaLiveDOM:{patch:(old,next)=>calls.push([old,next])},scrollTo:position=>calls.push(position)},
         document:{createElement:()=>({set innerHTML(value){this.html=value;},content:{...fresh,firstElementChild:{updated:true}}})},
         pageContent:{querySelectorAll:selector=>selector==='[data-live-progress-index]'?[panel]:[],querySelector:()=>null},
-        renderLiveAnswerPanel:()=>'<div>new answer</div>',renderLiveMonitor:()=>'<section></section>',lessonProgressIndexes:()=>new Map(),bindLiveAnswerActions(){},
+        renderLiveAnswerPanel:()=>'<div>new answer</div>',renderLiveMonitor:()=>'<section></section>',lessonProgressIndexes:()=>new Map(),bindLiveAnswerActions(){},liveAnswerFor(){},syncLiveExerciseFields(){},
         render(){throw Error('Full workspace render must not run');}
     };
-    vm.runInNewContext(readFunction(teacher,'refreshLiveProgressView')+'\nrefreshLiveProgressView();',ctx);
+    vm.runInNewContext(readFunction(teacher,'syncLiveAnswerPanels')+'\n'+readFunction(teacher,'refreshLiveProgressView')+'\nrefreshLiveProgressView();',ctx);
     assert.equal(calls[0][0],panel);
     assert.equal(calls.at(-1).top,700);
 });

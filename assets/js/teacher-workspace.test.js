@@ -91,9 +91,9 @@ function workspaceContext() {
         lessonSectionText:key=>key,lessonText:key=>key,previewText:key=>key,t:key=>key,lessonClassNames:()=>'',emptyMessage:()=>'',
         renderActivityBlocks:()=>'',exitLessonWorkspace(){},saveLesson(){},scheduleLessonDraftAutosave(){},
         switchLessonWorkspaceMode(){},openActivityPicker(){},openLessonTextImport(){},enhanceSelects(){},bindLessonPreviewActions(){},
-        bindLiveAnswerActions(){},bindTrueFalseEditors(){},bindLessonNotes(){},bindBlankCardSettings(){},bindActivityBlockActions(){},bindActivityAuthoring(){}
+        bindLiveAnswerActions(){},syncLiveAnswerPanels(){},bindTrueFalseEditors(){},bindLessonNotes(){},bindBlankCardSettings(){},bindActivityBlockActions(){},bindActivityAuthoring(){}
     });
-    vm.runInContext(readFunction('escapeHtml')+readFunction('lessonCategories')+readFunction('categoryText')+readFunction('acceptsLiveAnswer')+readFunction('renderLessonActivity')+readFunction('renderLessonWorkspace'),ctx);return ctx;
+    vm.runInContext(readFunction('escapeHtml')+readFunction('lessonCategories')+readFunction('categoryText')+readFunction('acceptsLiveAnswer')+readFunction('previewQuestionActivity')+readFunction('renderLessonActivity')+readFunction('renderLessonWorkspace'),ctx);return ctx;
 }
 test('lesson modes use one toolbar and both modes show the sections in the same rail',()=>{
     const ctx=workspaceContext();ctx.renderLessonWorkspace();const html=ctx.pageContent.innerHTML;
