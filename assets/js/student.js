@@ -690,7 +690,8 @@
         const radioName = questionIndex === null ? `student-answer-${index}` : `student-answer-${index}-${questionIndex}`;
         let body = "";
         let controls = "";
-        if (activity.type === "drag-words") {
+        const dragGapParts = activity.type === "drag-words" && Array.isArray(activity.gapParts) ? activity.gapParts : null;
+        if (activity.type === "drag-words" && !dragGapParts) {
             const lockedWords = Array.isArray(activity.settings?.lockedWords) ? activity.settings.lockedWords.map(String) : [];
             const selected = Array.isArray(savedResponse) ? savedResponse.map(String) : [...lockedWords];
             const remaining = [...activity.tokens];
@@ -700,15 +701,15 @@
             });
             body = `<div class="sequence-exercise ${activity.tokens.every(word => Array.from(String(word)).length === 1) ? 'sequence-letters' : ''}"><p class="student-muted">${escapeHtml(text("addWords"))}</p><div class="student-word-bank" data-word-bank>${remaining.map((word) => `<button class="student-word-token" type="button" draggable="true" data-word-token="${escapeHtml(word)}">${escapeHtml(word)}</button>`).join("")}</div><div class="student-answer-zone" data-word-answer data-token-count="${activity.tokens.length}" aria-label="${escapeHtml(text("yourAnswer"))}">${selected.map((word) => lockedWords.includes(word) ? `<span class="student-word-token selected is-locked" data-locked-word="${escapeHtml(word)}" aria-label="${escapeHtml(text("locked"))}">${escapeHtml(word)} 🔒</span>` : `<button class="student-word-token selected" type="button" draggable="true" data-remove-word="${escapeHtml(word)}">${escapeHtml(word)}</button>`).join("")}${Array.from({length:Math.max(0,activity.tokens.length-selected.length)}, () => '<span class="sequence-slot" aria-hidden="true"></span>').join('')}</div></div>`;
             controls = `<input type="hidden" data-answer-kind="words">`;
-        } else if (activity.type === "fill-blank") {
+        } else if (activity.type === "fill-blank" || dragGapParts) {
             const savedParts = Array.isArray(savedResponse) ? [...savedResponse] : [];
-            const parts = String(activity.content || "").split("___");
+            const parts = dragGapParts || String(activity.content || "").split("___");
             const blankCount = Math.max(parts.length - 1, Number(activity.blankCount) || 0);
             const hints = Array.isArray(activity.settings?.hints) ? activity.settings.hints : activity.hints || [];
             body = `<div class="student-activity-content student-fill-text lesson-fill-text">${window.SlovaActivityUI.renderBlankText(parts, Array.from({length:blankCount}, (_, partIndex) => {
                 const value = savedParts[partIndex] || "";
-                const result = !saved?.draft && value.trim() ? saved?.blankResults?.[partIndex] : undefined;
-                return `<input class="student-inline-answer ${result === true ? "blank-correct" : result === false ? "blank-incorrect" : ""}" data-blank-answer value="${escapeHtml(value)}" aria-invalid="${result === false}" aria-label="${escapeHtml(text("yourAnswer"))} ${partIndex + 1}" autocomplete="off">`;
+                const result = !dragGapParts && !saved?.draft && value.trim() ? saved?.blankResults?.[partIndex] : undefined;
+                return `<input class="student-inline-answer ${result === true ? "blank-correct" : result === false ? "blank-incorrect" : ""}" data-blank-answer ${dragGapParts ? 'data-gap-card-only inputmode="none"' : ""} value="${escapeHtml(value)}" aria-invalid="${result === false}" aria-label="${escapeHtml(text("yourAnswer"))} ${partIndex + 1}" autocomplete="off">`;
             }))}</div>` + `${hints.map((hint, hintIndex) => `<div><button type="button" class="student-hint" data-show-hint="${hintIndex}">${escapeHtml(text("hint"))} ${hintIndex + 1}</button><span data-hint-content hidden>${escapeHtml(hint)}</span></div>`).join("")}`;
             body = window.SlovaBlankCards.render(body,activity.wordBank || [],activity.gapLayout || activity.settings?.gapLayout,language);
             controls = `<input type="hidden" data-answer-kind="blanks">`;
@@ -811,7 +812,7 @@
         } else {
             body = activity.content ? `<div class="student-activity-content">${escapeHtml(activity.content).replace(/\n/g, "<br>")}</div>` : `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`;
         }
-        const incompleteResponse = Array.isArray(savedResponse) && ["fill-blank", "table", "match", "columns", "one-of-many"].includes(activity.type)
+        const incompleteResponse = Array.isArray(savedResponse) && (dragGapParts || ["fill-blank", "table", "match", "columns", "one-of-many"].includes(activity.type))
             && savedResponse.some((value) => !value.trim());
         const photoPending=interactivePhoto&&pendingDrafts.has(activityDraftKey(index,null));
         const feedback = photoPending ? text(saveState==='error'?'answerPending':'savingAnswer') : saved?.draft ? text("progressSaved") : incompleteResponse ? ""
@@ -1200,6 +1201,8 @@
     }
 
     function shouldAutoCheckAnswer(activity, response) {
+        if (Array.isArray(activity?.gapParts)
+            && (!Array.isArray(response) || response.length !== activity.gapParts.length - 1 || response.some(value => !value.trim()))) return false;
         if (activity?.type === "drag-words" && Array.isArray(activity.tokens)
             && (!Array.isArray(response) || response.length !== activity.tokens.length)) return false;
         return Boolean(activity && activity.type !== "pronunciation-recording" && activity.type !== "find-error"

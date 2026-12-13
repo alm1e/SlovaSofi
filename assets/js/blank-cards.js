@@ -135,17 +135,26 @@
         });
 
         inputs.forEach(input => {
+            const cardsOnly = input.hasAttribute('data-gap-card-only');
             input.addEventListener('input', refresh);
+            if (cardsOnly) input.addEventListener('beforeinput', event => event.preventDefault());
             input.addEventListener('pointerdown', event => {
-                if (!selected || !writable(input) || !['touch', 'pen'].includes(event.pointerType)) return;
+                if (cardsOnly || !selected || !writable(input) || !['touch', 'pen'].includes(event.pointerType)) return;
                 event.preventDefault();
                 place(input, selected.dataset.gapWord);
             });
             input.addEventListener('click', () => {
                 if (selected) place(input, selected.dataset.gapWord);
+                else if (cardsOnly && input.value && writable(input)) write([[input, '']]);
             });
             input.addEventListener('keydown', event => {
-                if (event.key !== 'Enter' || event.isComposing || !selected || !writable(input)) return;
+                if (event.isComposing || !writable(input)) return;
+                if (cardsOnly && ['Backspace', 'Delete'].includes(event.key)) {
+                    event.preventDefault();
+                    if (input.value) write([[input, '']]);
+                    return;
+                }
+                if (event.key !== 'Enter' || !selected) return;
                 event.preventDefault();
                 event.stopPropagation();
                 place(input, selected.dataset.gapWord);

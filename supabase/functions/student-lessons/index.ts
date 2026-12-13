@@ -20,6 +20,8 @@ const exerciseFormat = (globalThis as unknown as {SlovaExerciseFormat:{
     prepare(activity: unknown): unknown;
     cardsFor(activity: unknown): {front:string;back:string}[];
     sequenceAnswer(type:string,content:string): string;
+    dragGaps(content: string): {parts: string[]; answers: string[]} | null;
+    checkDragGaps(gaps: {answers: string[]}, response: unknown, caseSensitive: boolean): boolean;
     shuffleSequence<T>(items: T[], label?: (item: T) => unknown): T[];
     dropdown(content:string): {content:string;choices:string[][];answers:string[]}|null;
     findErrors:{
@@ -459,6 +461,11 @@ function safeActivity(activity: Activity): Record<string, unknown> {
     }
     switch (activity.type) {
         case "drag-words": {
+            const gaps = exerciseFormat.dragGaps(activity.content);
+            if (gaps) {
+                const words = [...gaps.answers, ...settingStrings(settings, "distractors")];
+                return { type: activity.type, prompt, gapParts: gaps.parts, wordBank: shuffle(words), gradable: true };
+            }
             const expected = answerParts(settings?.answerFromContent === true || !activity.answer.trim() ? exerciseFormat.sequenceAnswer(activity.type,activity.content) : activity.answer);
             const words = expected.length ? [...expected, ...settingStrings(settings, "distractors")] : lines(activity.content).flatMap((line) => line.split(/\s+/)).filter(Boolean);
             const lockedWords = settingStrings(settings, "lockedWords");
@@ -710,6 +717,8 @@ function isCorrect(activity: Activity, response: unknown): boolean {
     if (activity.type === "find-error") return exerciseFormat.findErrors.state(activity,response,{correct:true}).complete===true;
 
     if (activity.type === "drag-words") {
+        const gaps = exerciseFormat.dragGaps(activity.content);
+        if (gaps) return exerciseFormat.checkDragGaps(gaps, response, settings?.caseSensitive === true);
         const expected = answerParts(settings?.answerFromContent === true || !activity.answer.trim() ? exerciseFormat.sequenceAnswer(activity.type,activity.content) : activity.answer);
         const actual = Array.isArray(response) ? response.map(stringValue) : [];
         const acceptedOrders = settingStringGroups(settings, "acceptedOrders");

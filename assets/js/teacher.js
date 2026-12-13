@@ -3047,6 +3047,7 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     const answer = String(window.SlovaExerciseFormat.sequenceTypes.includes(type) && (activity.settings?.answerFromContent || !activity.answer)
         ? window.SlovaExerciseFormat.sequenceAnswer(type, content) : activity.answer || "").trim();
     const lines = previewLines(content);
+    const dragGaps = type === "drag-words" ? window.SlovaExerciseFormat.dragGaps(content) : null;
     const showSolution = !builder && typeof lessonWorkspaceMode !== "undefined" && lessonWorkspaceMode === "preview";
     const withSolution = (field, value) => showSolution && value
         ? `<span class="preview-answer-cell">${field}${renderPreviewSolution(value)}</span>`
@@ -3072,16 +3073,23 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     if (type === "one-of-many" && window.SlovaExerciseFormat.dropdown(content)) {
         const inline=window.SlovaExerciseFormat.dropdown(content);
         body=`<p class="preview-instruction">${inline.content.split('___').map((part,i)=>escapeHtml(part)+(inline.choices[i]?withSolution(`<select data-inline-choice aria-label="${previewText('choose')}"><option value="">---</option>${window.SlovaExerciseFormat.shuffleChoices(inline.choices[i]).map(option=>`<option value="${escapeHtml(option)}" ${option===inline.answers[i]?'data-correct-option':''}>${escapeHtml(option)}</option>`).join('')}</select>`, inline.answers[i]):'')).join('')}</p>`;
-    } else if (type === "drag-words") {
+    } else if (type === "drag-words" && !dragGaps) {
         const expected = answer ? previewTokens(answer) : content.trim().split(/\s+/).filter(Boolean);
         const tokens = window.SlovaExerciseFormat.shuffleSequence(expected.map((word, wordIndex) => ({ word, wordIndex })), item => item.word);
         const previewKey = isQuestion ? `${index}-q${questionIndex}` : String(index);
         body = `<div class="preview-drag-layout sequence-exercise ${expected.every(word => Array.from(word).length === 1) ? 'sequence-letters' : ''}"><div><strong>${previewText("bank")}</strong><div class="preview-word-bank" data-word-bank>${tokens.map(({ word, wordIndex }) => `<button type="button" class="preview-word" draggable="true" data-word-index="${previewKey}-${wordIndex}">${escapeHtml(word)}</button>`).join("")}</div></div><div><strong>${previewText("answer")}</strong><div class="preview-dropzone" data-dropzone data-token-count="${expected.length}" aria-label="${previewText("answer")}" tabindex="0">${expected.map(() => '<span class="sequence-slot" aria-hidden="true"></span>').join('')}</div></div></div>`;
         if (!expected.length) checkable = false;
-    } else if (type === "fill-blank") {
-        const view = window.SlovaFillBlanks.presentation(content, answer, activity.settings);
-        body = `<div class="preview-instruction lesson-fill-text">${window.SlovaActivityUI.renderBlankText(view.parts, view.answers.map((value, partIndex) => withSolution(`<input class="preview-inline-input" data-answer-index="${partIndex}" placeholder="..." data-correct-placeholder="${escapeHtml(value)}" aria-label="${previewText("typeAnswer")} ${partIndex + 1}" autocomplete="off">`, view.groups[partIndex].join(" / "))))}</div>`;
-        const words = showSolution && view.legacyWordBank ? [] : view.wordBank;
+    } else if (type === "fill-blank" || dragGaps) {
+        const view = dragGaps || window.SlovaFillBlanks.presentation(content, answer, activity.settings);
+        const fields = view.answers.map((value, partIndex) => {
+            const attributes = dragGaps ? 'data-gap-card-only inputmode="none"' : `placeholder="..." data-correct-placeholder="${escapeHtml(value)}"`;
+            const label = previewText(dragGaps ? "answer" : "typeAnswer");
+            const input = `<input class="preview-inline-input" data-answer-index="${partIndex}" ${attributes} aria-label="${label} ${partIndex + 1}" autocomplete="off">`;
+            return withSolution(input, dragGaps ? value : view.groups[partIndex].join(" / "));
+        });
+        body = `<div class="preview-instruction lesson-fill-text">${window.SlovaActivityUI.renderBlankText(view.parts, fields)}</div>`;
+        const distractors = Array.isArray(activity.settings?.distractors) ? activity.settings.distractors.filter(word => typeof word === "string" && word.trim()).map(word => word.trim()) : [];
+        const words = dragGaps ? [...view.answers, ...distractors] : showSolution && view.legacyWordBank ? [] : view.wordBank;
         if (window.SlovaBlankCards) body = window.SlovaBlankCards.render(body, words, view.gapLayout, currentLanguage);
     } else if (type === "one-of-many" && (lines[0] || "").includes("___")) {
         const parts = lines[0].split("___");
@@ -3214,14 +3222,14 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         ? `<p class="preview-result${isQuestion ? " preview-question-result" : ""}" data-preview-result aria-live="polite"></p>`
         : "";
     const hintLabels={ru:"Показать ответы",ua:"Показати відповіді",en:"Show answers",sk:"Zobraziť odpovede",kk:"Жауаптарды көрсету"};
-    const inlineSolutions = ["fill-blank", "table", "match", "columns"].includes(type) || body.includes("data-inline-choice");
+    const inlineSolutions = dragGaps || ["fill-blank", "table", "match", "columns"].includes(type) || body.includes("data-inline-choice");
     const correctMarkup = showSolution
         ? inlineSolutions || incompleteChoice || !liveAnswerActivityTypes.has(type) ? "" : renderPreviewSolution(formatLiveCorrectAnswer(activity))
         : body.includes('data-correct-placeholder') ? `<button type="button" class="button secondary small" data-preview-reveal aria-pressed="false">${escapeHtml(hintLabels[currentLanguage]||hintLabels.en)}</button>` : "";
     const heading = isQuestion
         ? `<span class="preview-q-badge">${previewItemNumber}</span>${activity.prompt?.trim() ? `<h4 class="preview-q-prompt">${prompt}</h4>` : ""}`
         : `<header class="preview-activity-header"><h3>${previewItemNumber}. ${prompt}</h3>${editButton}</header>`;
-    return `<article class="${previewItemClass}" data-preview-activity="${index}" ${questionAttribute} data-preview-type="${escapeHtml(type)}" data-preview-answer="${escapeHtml(answer)}" data-preview-content="${escapeHtml(content)}" ${["fill-blank", "table", "columns", "find-error"].includes(type) ? `data-preview-settings="${escapeHtml(JSON.stringify(activity.settings || {}))}"` : ""}>${heading}${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${liveAnswerMarkup}${resultMarkup}${body}${correctMarkup}</article>`;
+    return `<article class="${previewItemClass}" data-preview-activity="${index}" ${questionAttribute} data-preview-type="${escapeHtml(type)}" data-preview-answer="${escapeHtml(answer)}" data-preview-content="${escapeHtml(content)}" ${(dragGaps || ["fill-blank", "table", "columns", "find-error"].includes(type)) ? `data-preview-settings="${escapeHtml(JSON.stringify(activity.settings || {}))}"` : ""}>${heading}${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${liveAnswerMarkup}${resultMarkup}${body}${correctMarkup}</article>`;
 }
 
 function renderSupplementaryPreview(activity) {
@@ -3265,10 +3273,17 @@ function checkPreviewActivity(card) {
     const type = card.dataset.previewType;
     let correct = false;
     if (type === "drag-words") {
-        const actual = Array.from(card.querySelectorAll("[data-dropzone] .preview-word"), (word) => word.textContent.trim());
-        const expected = answer ? previewTokens(answer) : card.dataset.previewContent.trim().split(/\s+/).filter(Boolean);
-        if (actual.length !== expected.length) { result.textContent = ""; result.className = resultClass(); return; }
-        correct = actual.length === expected.length && actual.every((word, index) => word.toLocaleLowerCase() === expected[index].toLocaleLowerCase());
+        const gaps = window.SlovaExerciseFormat.dragGaps(card.dataset.previewContent);
+        if (gaps) {
+            const values = Array.from(card.querySelectorAll("[data-answer-index]"), input => input.value);
+            const settings = JSON.parse(card.dataset.previewSettings || "{}");
+            correct = window.SlovaExerciseFormat.checkDragGaps(gaps, values, settings.caseSensitive === true);
+        } else {
+            const actual = Array.from(card.querySelectorAll("[data-dropzone] .preview-word"), (word) => word.textContent.trim());
+            const expected = answer ? previewTokens(answer) : card.dataset.previewContent.trim().split(/\s+/).filter(Boolean);
+            if (actual.length !== expected.length) { result.textContent = ""; result.className = resultClass(); return; }
+            correct = actual.every((word, index) => word.toLocaleLowerCase() === expected[index].toLocaleLowerCase());
+        }
     } else if (type === "fill-blank") {
         const inputs = Array.from(card.querySelectorAll("[data-answer-index]"));
         const checks = window.SlovaFillBlanks.check(card.dataset.previewContent, answer, JSON.parse(card.dataset.previewSettings || '{}'), inputs.map(input => input.value));

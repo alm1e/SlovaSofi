@@ -302,6 +302,16 @@ test('simple editors and quick editors hide redundant answers and show usable ex
     const dropdown=editor.renderPreviewActivity({type:'one-of-many',content:'Ja [som/si] tu.',answer:''},0);
     assert.match(dropdown,/<select data-inline-choice/);assert.doesNotMatch(dropdown,/type="radio"/);
 });
+test('drag words preview puts spaces in the sentence and uses bracketed phrases as single cards', () => {
+    const editor = createEditorContext();
+    const html = editor.renderPreviewActivity({type: 'drag-words', content: '[Ja] bývam v Bratislave.\nAj ty sa [tak voláš]?', answer: ''}, 0, false, false, '', null, true);
+    assert.equal((html.match(/data-gap-card-only/g) || []).length, 2);
+    assert.match(html, /data-gap-word="Ja"/);
+    assert.match(html, /data-gap-word="tak voláš"/);
+    assert.match(html, /data-answer-index="0"[^>]+> bývam v Bratislave/);
+    assert.match(html, /Aj ty sa <span[^>]+><input[^>]+data-answer-index="1"[^>]+>\?<\/span>/);
+    assert.doesNotMatch(html, /data-dropzone|blank-correct|blank-incorrect/);
+});
 
 test('Enter cannot accidentally submit a lesson from an answer input, while textareas retain newlines',()=>{
     const editor=createEditorContext();let prevented=0;

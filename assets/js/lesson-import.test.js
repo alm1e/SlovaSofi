@@ -32,6 +32,14 @@ test('English DragWords is a gap bank and Unscramble is the existing sentence ac
     assert.equal(ambiguous.activities[0].type,'fill-blank');
     assert.equal(importer.parse('#Recording: X\nText',{aliases:{Recording:'pronunciation-recording'}}).errors[0].code,'type');
 });
+test('imported drag-word gaps preserve the text and share one bank across lines', () => {
+    const content = '[Ja] bývam v Bratislave.\nAko sa [voláš]?';
+    const result = importer.parse('#Unscramble: Doplňte\n' + content);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.activities[0].content, content);
+    assert.equal(result.activities[0].answer, 'Ja / voláš');
+    assert.equal(result.activities[0].questions, undefined);
+});
 test('inline alternatives, local dropdown choices and custom true/false labels preserve answers', () => {
     const result = importer.parse('#GapFill: Gaps\nWe [have/\'ve] breakfast.\n#DropDown: Choose\nShe [eats/eat] fruit.\nWe [have/has] bread.\n#TrueFalse: Evaluate | Right / Wrong / Depends\nA. | Right\nB. / Wrong\nC. | Depends');
     assert.deepEqual(result.errors, []);

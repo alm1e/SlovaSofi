@@ -28,6 +28,31 @@ test('alternative order solutions remain private while the server accepts them',
     assert.equal('acceptedOrders' in loaded.body.lesson.sections[0].activities[0],false);
     assert.equal((await e.write(0,['Doma','som','ja'])).body.correct,true);
 });
+test('drag words keep one shared bank for inline gaps and grade only their positions', async () => {
+    const activity = {
+        id: id(1), type: 'drag-words', prompt: 'Doplňte', answer: 'old answer',
+        content: '[Ja] bývam v Bratislave.\nMÁRIA:\n[Volám sa] Mária. A ty sa [voláš]?\nAj [Ja].',
+        settings: { caseSensitive: true, distractors: ['doma'] }
+    };
+    const e = engine([activity]);
+    const loaded = await e.request({ action: 'load' });
+    const published = loaded.body.lesson.sections[0].activities[0];
+    assert.deepEqual(published.gapParts, ['', ' bývam v Bratislave.\nMÁRIA:\n', ' Mária. A ty sa ', '?\nAj ', '.']);
+    assert.deepEqual(published.wordBank.sort(), ['Ja', 'Ja', 'Volám sa', 'doma', 'voláš'].sort());
+    assert.equal(published.questions, undefined);
+    assert.equal(published.answer, undefined);
+
+    const draft = ['Ja', '', 'voláš', ''];
+    assert.equal((await e.write(0, draft, 'save-draft')).status, 200);
+    const reloaded = await e.request({ action: 'load' });
+    assert.deepEqual(reloaded.body.lesson.progress['b' + activity.id].response, draft);
+    assert.equal((await e.write(0, ['Ja', 'voláš', 'Volám sa', 'Ja'])).body.correct, false);
+    assert.equal((await e.write(0, ['ja', 'Volám sa', 'voláš', 'Ja'])).body.correct, false);
+    const correct = await e.write(0, ['Ja', 'Volám sa', 'voláš', 'Ja']);
+    assert.equal(correct.body.correct, true);
+    assert.equal(correct.body.completed, true);
+    assert.equal(correct.body.blankResults, undefined);
+});
 test('endpoint saves open answers with attachments and flashcard ratings, then restores them',async()=>{
     const a=[{id:id(1),type:'open-answer',prompt:'Write',content:'',answer:''},{id:id(2),type:'flashcards',prompt:'Cards',content:'dom: house',answer:''}];
     const e=engine(a),response={text:'Volám sa Anna',attachments:['https://example.com/file.pdf']};
@@ -191,7 +216,7 @@ test('creation-help examples grade through the actual endpoint, including named 
     const help=require('./activity-authoring.js'),types=['drag-words','fill-blank','multiple-choice','sentence-order','one-of-many','true-false','table','match','columns','listening-questions'];
     const activities=types.map((type,index)=>{const activity={id:id(index+1),type,prompt:'Example',content:type==='listening-questions'?'https://test.invalid/audio.mp3':'',answer:''};assert.equal(help.applyExample(activity,'en'),true);return activity;});
     const e=engine(activities),loaded=await e.request({action:'load'});assert.equal(loaded.status,200);assert.equal(loaded.body.lesson.sections[0].activities.length,types.length);
-    const responses=[['Ja','bývam','v','Bratislave.'],['bývam','má'],'Bratislava',['Ráno vstávam.','Potom raňajkujem.','Idem do školy.'],['bývam','má'],'false',['Bratislava','slovenčina','Košice','angličtina'],['car','house'],['Ovocie','Ovocie','Ovocie','Zelenina','Zelenina','Zelenina'],'Bratislava'];
+    const responses=[['Ja'],['bývam','má'],'Bratislava',['Ráno vstávam.','Potom raňajkujem.','Idem do školy.'],['bývam','má'],'false',['Bratislava','slovenčina','Košice','angličtina'],['car','house'],['Ovocie','Ovocie','Ovocie','Zelenina','Zelenina','Zelenina'],'Bratislava'];
     for(let index=0;index<activities.length;index++){
         const result=await e.write(index,responses[index],'submit',types[index]==='listening-questions'?{questionId:activities[index].questions[0].id}:{});
         assert.equal(result.status,200,types[index]);assert.equal(result.body.correct,true,types[index]);

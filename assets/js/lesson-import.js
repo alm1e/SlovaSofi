@@ -179,12 +179,21 @@
                     const pairs = activity.content.split('\n').map(line => line.split(' = '));
                     if (new Set(pairs.map(parts => parts[1])).size !== pairs.length) throw Error('duplicate');
                 } else if (type === 'drag-words') {
-                    activity.questions = records(content).map(record => {
-                        const tokens = record.text.split(/\s+/).filter(Boolean).map(word => word.replace(/_/g, ' '));
-                        if (tokens.length < 2 || tokens.some(word => word.includes('/'))) throw Error('words');
-                        return question(record.extra, record.text, tokens.join(' / '));
-                    });
-                    activity.content = '';
+                    const items = records(content);
+                    const format = root.SlovaExerciseFormat;
+                    const gaps = items.every(item => !item.extra) && format.dragGaps(content);
+                    if (gaps) {
+                        if (gaps.answers.length > 100) throw Error('limit');
+                        activity.answer = gaps.answers.join(' / ');
+                    } else {
+                        activity.questions = items.map(item => {
+                            const itemGaps = format.dragGaps(item.text);
+                            if (!itemGaps && (item.text.split(/\s+/).length < 2 || item.text.includes('/'))) throw Error('words');
+                            if (itemGaps?.answers.length > 100) throw Error('limit');
+                            return question(item.extra, item.text, format.sequenceAnswer(type, item.text));
+                        });
+                        activity.content = '';
+                    }
                 } else if (type === 'sentence-order') {
                     if (lines().some(line => line.startsWith('~'))) throw Error('distractors');
                     if (lines().length < 2) throw Error('words');

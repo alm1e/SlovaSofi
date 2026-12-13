@@ -63,7 +63,46 @@
             return {...part,id:`sentence-${base}-${occurrence}`,answer:sequenceAnswer('drag-words',part.content)};
         });
     }
+    function dragGaps(content) {
+        const source = String(content || '');
+        const brackets = /\[([^\[\]\r\n]+)\]/g;
+        const matches = [...source.matchAll(brackets)].filter(match => match[1].trim());
+        if (!matches.length) return null;
+
+        // Older lessons could wrap each complete sentence in a single pair of brackets.
+        const wrappedSentences = source.split(/\r?\n/).every(line => {
+            const gaps = [...line.matchAll(brackets)].filter(match => match[1].trim());
+            if (!gaps.length) return true;
+            const [gap] = gaps;
+            const surrounding = line.slice(0, gap.index) + line.slice(gap.index + gap[0].length);
+            return gaps.length === 1 && /\s/.test(gap[1].trim()) && !sentenceParts(surrounding).length;
+        });
+        if (wrappedSentences) return null;
+
+        const parts = [], answers = [];
+        let cursor = 0;
+        for (const match of matches) {
+            parts.push(source.slice(cursor, match.index));
+            const answer = match[1].trim();
+            answers.push(answer.replace(/_/g, ' ').trim() || answer);
+            cursor = match.index + match[0].length;
+        }
+        parts.push(source.slice(cursor));
+        return { parts, answers };
+    }
+    function checkDragGaps(gaps, response, caseSensitive) {
+        const normalize = value => {
+            const text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
+            return caseSensitive ? text : text.toLocaleLowerCase();
+        };
+        return Array.isArray(response) && response.length === gaps.answers.length
+            && gaps.answers.every((answer, index) => normalize(answer) === normalize(response[index]));
+    }
     function sequenceAnswer(type, content) {
+        if (type === 'drag-words') {
+            const gaps = dragGaps(content);
+            if (gaps) return gaps.answers.join(' / ');
+        }
         const text = String(content || '').replace(/\[([^\[\]]+)\]/g,'$1').trim();
         if (type === 'drag-words') return text.split(/\s+/).filter(Boolean).map(word=>word.replace(/_/g,' ')).join(' / ');
         return text.split(/\r?\n/).filter(line => line.trim()).map((_, index) => index + 1).join(' / ');
@@ -115,8 +154,19 @@
         let content=String(activity.content||'');
         if(type==='drag-words'){
             if(Array.isArray(activity.questions)&&activity.questions.length){
-                result.questions=activity.questions.map(question=>{const parts=sentenceParts(question.content);const clean=parts.map(p=>p.content).join(' ');return {...question,content:clean,answer:sequenceAnswer(type,clean),prompt:[question.prompt,parts.map(p=>p.prompt).join('')].filter(Boolean).join(' ')};});
+                result.questions = activity.questions.map(question => {
+                    const gaps = dragGaps(question.content);
+                    if (gaps) return { ...question, answer: gaps.answers.join(' / ') };
+                    const parts = sentenceParts(question.content);
+                    const clean = parts.map(part => part.content).join(' ');
+                    return { ...question, content: clean, answer: sequenceAnswer(type, clean), prompt: [question.prompt, parts.map(part => part.prompt).join('')].filter(Boolean).join(' ') };
+                });
             }else{
+                const gaps = dragGaps(content);
+                if (gaps) {
+                    result.answer = gaps.answers.join(' / ');
+                    return result;
+                }
                 const parts=sentenceParts(content);
                 if(!parts.length&&content.trim()){result.content='';result.answer='';result.prompt=[activity.prompt,content.replace(/[\[\]]/g,'').trim()].filter(Boolean).join(' ');return result;}
                 if(parts.length>1){result.questions=sentenceQuestions(content);result.settings.autoSentenceGroups=true;return result;}
@@ -167,7 +217,8 @@
     function editorContent(activity){
         const type=activity.type,raw=String(activity.content||''),answer=String(activity.answer||'').trim(),settings=activity.settings||{};
         if(type==='flashcards')return cardsEditorContent(activity);
-        if(sequenceTypes.includes(type)&&raw.trim()&&!/\[[^\[\]]+\]/.test(raw))return type==='drag-words'?`[${raw}]`:raw.split('\n').map(line=>line.trim()?`[${line}]`:line).join('\n');
+        if(type==='drag-words')return raw;
+        if(sequenceTypes.includes(type)&&raw.trim()&&!/\[[^\[\]]+\]/.test(raw))return raw.split('\n').map(line=>line.trim()?`[${line}]`:line).join('\n');
         if(type==='fill-blank'){
             const parsed=root.SlovaFillBlanks.parse(raw,answer,settings);
             return parsed.parts.map((part,index)=>part+(index<parsed.groups.length?`[${parsed.groups[index].join('/')}]`:'')).join('');
@@ -292,6 +343,6 @@
         kk:['Мысалы: Ja [bývam] v Bratislave. Жақшадағы сөз бос орынға айналады.','Сөздерді дұрыс ретпен жазыңыз: Ja bývam v Bratislave. Олар автоматты түрде араласады.','Элементтерді дұрыс ретпен, әрқайсын жаңа жолға жазыңыз. Олар автоматты түрде араласады.','Сөйлемдерді дұрыс ретпен, әрқайсын жаңа жолға жазыңыз. Олар автоматты түрде араласады.','Мысалы: Anna / [Bratislava] / [slovenčina]. Жақшадағы жауаптар бос орынға айналады.','Мысалы: auto [көлік]. Әр жаңа жол жаңа карточка жасайды.','Жауап батырмалары','Тізімі бар бос орын','Мысалы: астананы таңдаңыз — Bratislava, Košice немесе Žilina.','Мысалы: Ja [bývam/bývaš/býva] v Bratislave. Бірінші нұсқа дұрыс.']
     };
     function hint(type,language){const index={'fill-blank':0,'drag-words':1,'order-items':2,'sentence-order':3,table:4,flashcards:5,'multiple-choice':8,'one-of-many':9}[type];return index===undefined?'':(copy[language]||copy.en)[index];}
-    root.SlovaExerciseFormat={sentenceParts,sentenceQuestions,cards,cardsFor,cardsEditorContent,sequenceAnswer,sequenceTypes,answerFieldNeeded,contentEdited,dropdown,hint,copy,prepare,editorContent,applyContent,applyQuestionContent,shuffleChoices,shuffleSequence,parseColumns,findErrors};
+    root.SlovaExerciseFormat={sentenceParts,sentenceQuestions,dragGaps,checkDragGaps,cards,cardsFor,cardsEditorContent,sequenceAnswer,sequenceTypes,answerFieldNeeded,contentEdited,dropdown,hint,copy,prepare,editorContent,applyContent,applyQuestionContent,shuffleChoices,shuffleSequence,parseColumns,findErrors};
     if(typeof module!=='undefined')module.exports=root.SlovaExerciseFormat;
 })(typeof window!=='undefined'?window:globalThis);
