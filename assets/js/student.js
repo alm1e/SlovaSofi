@@ -98,6 +98,8 @@
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     })[character]);
     const text = (key) => copy[language][key];
+    const shellText = (key, values = {}) => globalThis.SlovaStudentShellCopy[language][key]
+        .replace(/\{(\w+)\}/g, (_, name) => values[name]);
     const lessonSections = (lesson) => Array.isArray(lesson.sections) ? lesson.sections : [];
     const activitiesFor = (lesson) => lessonSections(lesson).flatMap((section) => Array.isArray(section.activities) ? section.activities : []);
     const answerableActivityTypes = new Set([
@@ -212,6 +214,7 @@
             button.setAttribute("aria-label", button.classList.contains("profile-avatar-trigger") ? `${initials} — ${label}` : label);
         });
         document.querySelectorAll('[data-i18n="profile.role"]').forEach((element) => { element.textContent = text("profileRole"); });
+        document.querySelectorAll('[data-i18n="nav.profile"]').forEach((element) => { element.textContent = shellText("profile"); });
         document.querySelectorAll('[data-i18n="nav.home"]').forEach((element) => { element.textContent = text("home"); });
         document.querySelectorAll("[data-lang]").forEach((button) => {
             button.classList.toggle("active", button.dataset.lang === language);
@@ -219,26 +222,60 @@
         });
     }
 
-    function renderWelcome() {
-        const studentCount = lessons.length;
-        return `<section class="student-hero"><div class="student-hero-copy"><span class="eyebrow">✦ SLOVASOFI · ${escapeHtml(text("profileRole").toLocaleUpperCase())}</span><h1>${escapeHtml(text("welcome"))}</h1><p>${escapeHtml(text("welcomeHint"))}</p></div><span class="student-hero-mark" aria-hidden="true">S</span></section>
-            <div class="stats-grid student-stats">
-                <article class="stat-card"><span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M8 9h8M8 13h5"></path></svg></span><span>${escapeHtml(text("classes"))}</span><strong>${classes.length}</strong></article>
-                <article class="stat-card"><span class="stat-icon blue" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 3.5h10l4 4v13H5z"></path><path d="M14.5 3.5v4h4M8 12h8M8 16h8"></path></svg></span><span>${escapeHtml(text("lessons"))}</span><strong>${studentCount}</strong></article>
-            </div>`;
+    function lessonProgress(lesson) {
+        const total = progressActivityCountFor(lesson) || 0;
+        const done = Math.min(answeredCountFor(lesson), total);
+        return { total, done, percent: lesson.completed ? 100 : total ? Math.round((done / total) * 100) : 0 };
+    }
+
+    function progressLine(percent) {
+        return `<span class="student-progress-track" aria-hidden="true"><span class="student-progress-fill" style="--progress-width:${percent}%"></span></span>`;
+    }
+
+    function renderContinueCard() {
+        const started = lessons.find((lesson) => !lesson.completed && lessonProgress(lesson).done > 0);
+        const lesson = started || lessons.find((item) => !item.completed);
+        if (!lesson) return lessons.length
+            ? `<section class="home-continue"><div><h2>${escapeHtml(shellText("allDone"))}</h2><p>${escapeHtml(shellText("allDoneHint"))}</p></div></section>` : "";
+        const progress = lessonProgress(lesson);
+        return `<section class="home-continue"><div><p>${escapeHtml([shellText(started ? "continueLesson" : "startLesson"), lesson.unit].filter(Boolean).join(" · "))}</p>
+            <h2>${escapeHtml(lesson.title)}</h2>${progress.total ? `${progressLine(progress.percent)}<p>${escapeHtml(shellText("done", progress))}</p>` : ""}</div>
+            <button type="button" class="home-continue-button" data-open-lesson="${escapeHtml(lesson.id)}">${escapeHtml(shellText(started ? "continueButton" : "startButton"))} →</button></section>`;
+    }
+
+    function renderNextClass() {
+        const event = scheduledOccurrences()[0];
+        if (!event) return `<section class="panel home-next-class"><h2>${escapeHtml(shellText("nextClass"))}</h2><p>${escapeHtml(shellText("noNextClass"))}</p></section>`;
+        const date = event.occurrenceAt;
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const day = date.toDateString() === new Date().toDateString() ? shellText("today")
+            : date.toDateString() === tomorrow.toDateString() ? shellText("tomorrow")
+                : formatScheduledDate(date, { weekday: "long", day: "numeric", month: "long" });
+        return `<section class="panel home-next-class"><h2>${escapeHtml(shellText("nextClass"))}</h2>
+            <strong>${escapeHtml(day)}, ${escapeHtml(formatScheduledDate(date, { hour: "2-digit", minute: "2-digit" }))}</strong>
+            <p>${escapeHtml([classes.find((group) => group.id === event.class_id)?.name || event.title, `${Number(event.duration_minutes)} ${shellText("minutes")}`].join(" · "))}</p></section>`;
+    }
+
+    function renderHomeLesson(lesson, index) {
+        const progress = lessonProgress(lesson);
+        const note = lesson.completed ? text("completed") : progress.done ? shellText("done", progress) : countLabel(activityCount(lesson), "activity");
+        return `<button class="student-lesson-link" type="button" data-open-lesson="${escapeHtml(lesson.id)}">
+            <span class="student-lesson-number ${lesson.completed ? "is-done" : ""}" aria-hidden="true">${lesson.completed ? "✓" : index + 1}</span>
+            <span class="student-lesson-name"><strong>${escapeHtml(lesson.title)}</strong><small>${escapeHtml(note)}</small></span>
+            ${progressLine(progress.percent)}<span class="student-lesson-open-arrow" aria-hidden="true">›</span></button>`;
     }
 
     function renderClasses() {
+        const metadata = user?.user_metadata || {};
+        const firstName = metadata.first_name || metadata.firstName || String(metadata.full_name || metadata.name || "").split(" ")[0];
         const content = classes.length
-            ? `<div class="card-grid student-class-grid">${classes.map((group, index) => `<article class="class-card student-class-card class-tone-${index % 4}">
-                <button type="button" class="student-class-open" data-open-class-lessons="${escapeHtml(group.id)}"><span class="class-card-top"><span class="class-card-avatar">${escapeHtml(group.name.slice(0, 2).toLocaleUpperCase())}</span><span class="class-course-pill">${escapeHtml(countLabel(group.lessons.length, "lesson"))}</span></span>
-                <span class="student-class-open-title">${escapeHtml(group.name)}</span><span class="student-class-open-subtitle">${escapeHtml(text("classLessons"))} →</span></button>
-                <div class="student-class-lessons">${group.lessons.length
-                    ? group.lessons.map((lesson) => `<button class="student-lesson-link" type="button" data-open-lesson="${escapeHtml(lesson.id)}"><span class="student-lesson-icon" aria-hidden="true">▤</span><span><strong>${escapeHtml(lesson.title)}</strong><small>${escapeHtml(lesson.unit || "")} · ${escapeHtml(countLabel(activityCount(lesson), "activity"))}</small>${progressBadge(lesson)}</span><span aria-hidden="true">→</span></button>`).join("")
-                    : `<p class="student-muted">${escapeHtml(text("noLessons"))}</p>`}</div>
-            </article>`).join("")}</div>`
+            ? classes.map((group) => `<section class="panel home-class"><button type="button" class="home-class-heading" data-open-class-lessons="${escapeHtml(group.id)}"><h2>${escapeHtml(group.name)}</h2>${group.lessons.length
+                ? `<span class="home-class-count">${escapeHtml(shellText("passed", { done: group.lessons.filter((lesson) => lesson.completed).length, total: group.lessons.length }))}</span>` : ""}</button>
+                ${group.lessons.map(renderHomeLesson).join("") || `<p class="student-muted">${escapeHtml(text("noLessons"))}</p>`}</section>`).join("")
             : `<div class="panel student-empty"><span class="student-empty-icon">▣</span><h2>${escapeHtml(text("noClasses"))}</h2></div>`;
-        return `<div class="section-heading"><div><h1>${escapeHtml(text("classes"))}</h1><p>${escapeHtml(text("classesHint"))}</p></div></div>${content}`;
+        return `<div class="student-home"><h1>Ahoj${firstName ? `, ${escapeHtml(firstName)}` : ""}!</h1>${renderContinueCard()}
+            <div class="home-pair">${renderNextClass()}${studentHomeworkMarkup()}</div>${content}</div>`;
     }
 
     function lessonCoverImage(coverUrl, lazy = false) {
@@ -304,7 +341,7 @@
             grouped.set(key, day);
         });
         const content = upcoming.length
-            ? `<div class="calendar-agenda">${[...grouped.values()].map((events) => `<section class="calendar-agenda-day"><h2>${formatScheduledDate(events[0].occurrenceAt, { weekday: "long", day: "numeric", month: "long" })}</h2>${events.map((event) => `<article class="calendar-agenda-event"><time><strong>${formatScheduledDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })}</strong><small>${Number(event.duration_minutes)} ${(SlovaI18n.locales({ ua: "хв", ru: "мин", en: "min", sk: "min", kk: "мин" }))[language]}</small></time><div><h3>${escapeHtml(event.title)}</h3><p>${escapeHtml(classes.find((group) => group.id === event.class_id)?.name || text("calendarClass"))}${calendarRecurrenceLabel(event.recurrence) ? ` · ${calendarRecurrenceLabel(event.recurrence)}` : ""}</p></div></article>`).join("")}</section>`).join("")}</div>`
+            ? `<div class="calendar-agenda">${[...grouped.values()].map((events) => `<section class="calendar-agenda-day"><h2>${formatScheduledDate(events[0].occurrenceAt, { weekday: "long", day: "numeric", month: "long" })}</h2>${events.map((event) => `<article class="calendar-agenda-event"><time><strong>${formatScheduledDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })}</strong><small>${Number(event.duration_minutes)} ${shellText("minutes")}</small></time><div><h3>${escapeHtml(event.title)}</h3><p>${escapeHtml(classes.find((group) => group.id === event.class_id)?.name || text("calendarClass"))}${calendarRecurrenceLabel(event.recurrence) ? ` · ${calendarRecurrenceLabel(event.recurrence)}` : ""}</p></div></article>`).join("")}</section>`).join("")}</div>`
             : `<div class="panel student-empty"><span class="student-empty-icon">▦</span><h2>${escapeHtml(text("calendarEmpty"))}</h2></div>`;
         return `<div class="section-heading"><div><h1>${escapeHtml(text("calendar"))}</h1><p>${escapeHtml(text("calendarHint"))}</p></div></div>${content}`;
     }
@@ -686,41 +723,49 @@
             <button type="button" class="student-section-select" data-student-select-section="${escapeHtml(id)}" data-student-section-tab="${homework ? "homework" : "lesson"}"><span class="student-section-number">${index + 1}</span><span class="student-section-label">${escapeHtml(item.title || text("section"))}</span></button>
         </div>`;
         }).join("");
-        return `<button class="button secondary student-back-link" type="button" data-back-to-lessons>← ${escapeHtml(text("back"))}</button>
-            <section class="student-lesson-hero ${lesson.coverUrl ? "lesson-cover-heading" : ""}">
-                ${lesson.coverUrl ? lessonCoverImage(lesson.coverUrl) : ""}
-                <div><span class="eyebrow">${escapeHtml(lesson.className || "")}</span><h1>${escapeHtml(lesson.title)}</h1><p>${escapeHtml(lesson.unit || "")} · ${escapeHtml(countLabel(activityCount(lesson), "activity"))}</p>${progressBadge(lesson)}</div>
-            </section>
-            <nav class="student-workspace-tabs" role="tablist" aria-label="${escapeHtml(text("lessonTab"))}">
-                <button type="button" role="tab" aria-selected="${studentWorkspaceTab === "lesson"}" class="${studentWorkspaceTab === "lesson" ? "active" : ""}" data-student-workspace-tab="lesson">${escapeHtml(text("lessonTab"))}</button>
-                <button type="button" role="tab" aria-selected="${studentWorkspaceTab === "homework"}" class="${studentWorkspaceTab === "homework" ? "active" : ""}" data-student-workspace-tab="homework">${escapeHtml(text("homeworkTab"))}</button>
-            </nav>
-            <button type="button" class="student-sections-toggle" data-toggle-student-sections aria-label="${escapeHtml(text("openSections"))}" aria-expanded="${studentSectionsOpen}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>${escapeHtml(text("section"))}</span>
-            </button>
+        const homework = studentWorkspaceTab === "homework";
+        const stepButton = (item, index, tab, step, label) => `<button type="button" class="button ${step < 0 ? "secondary" : ""}" data-student-step="${step}" data-student-section-tab="${tab}" data-student-section-target="${escapeHtml(sectionKey(item, index, tab === "homework"))}">${label}</button>`;
+        const previous = sectionIndex > 0
+            ? stepButton(sections[sectionIndex - 1], sectionIndex - 1, studentWorkspaceTab, -1, `← <span>${escapeHtml(shellText("back"))}</span>`)
+            : homework && lessonItems.length
+                ? stepButton(lessonItems.at(-1), lessonItems.length - 1, "lesson", -1, `← <span>${escapeHtml(shellText("back"))}</span>`) : "";
+        const nextLabel = (title) => `<span class="student-next-title">${escapeHtml(shellText("next"))}: ${escapeHtml(title)}</span> →`;
+        const next = sectionIndex >= 0 && sectionIndex < sections.length - 1
+            ? stepButton(sections[sectionIndex + 1], sectionIndex + 1, studentWorkspaceTab, 1, nextLabel(sections[sectionIndex + 1].title || text("section")))
+            : !homework && homeworkItems.length
+                ? stepButton(homeworkItems[0], 0, "homework", 1, nextLabel(text("homeworkTab")))
+                : `<button type="button" class="button" data-back-to-lessons>${escapeHtml(shellText("toLessons"))}</button>`;
+        return `<div class="student-lesson">
+            <header class="student-lesson-bar">
+                <button class="student-lesson-icon-button" type="button" data-back-to-lessons aria-label="${escapeHtml(text("back"))}" title="${escapeHtml(text("back"))}">←</button>
+                <div class="student-lesson-hero">${lesson.coverUrl ? lessonCoverImage(lesson.coverUrl) : ""}<h1>${escapeHtml(lesson.title)}</h1></div>
+                ${progressBadge(lesson)}
+                ${sections.length ? `<strong class="student-lesson-step">${escapeHtml(shellText("step", { done: sectionIndex + 1, total: sections.length }))}</strong>` : ""}
+                <button type="button" class="student-lesson-icon-button student-sections-toggle" data-toggle-student-sections aria-label="${escapeHtml(text("openSections"))}" aria-expanded="${studentSectionsOpen}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+            </header>
             <div class="student-workspace-layout">
-                <main class="student-workspace-main">${section ? `<section class="panel student-section ${section.homework ? "student-homework-section" : ""}" data-student-section>
-                    <h2>${escapeHtml(section.title || text("section"))}</h2>
+                <main class="student-workspace-main">${recoveryMarkup()}${homework ? studentHomeworkMarkup() : ""}${section ? `<section class="student-section ${section.homework ? "student-homework-section" : ""}" data-student-section>
+                    <h2 tabindex="-1">${escapeHtml(section.title || text("section"))}</h2>
                     <div class="student-activity-list">${section.activities.map((activity) => renderActivity(activity)).join("") || `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`}</div>
-                </section>
-                <div class="student-workspace-footer"><button type="button" class="button secondary small" data-student-step="-1" data-student-section-target="${sectionIndex > 0 ? escapeHtml(sectionKey(sections[sectionIndex - 1], sectionIndex - 1, studentWorkspaceTab === "homework")) : ""}" ${sectionIndex <= 0 ? "disabled" : ""}>${escapeHtml(text("previousSection"))}</button><span>${sectionIndex + 1} / ${sections.length}</span><button type="button" class="button secondary small" data-student-step="1" data-student-section-target="${sectionIndex >= 0 && sectionIndex < sections.length - 1 ? escapeHtml(sectionKey(sections[sectionIndex + 1], sectionIndex + 1, studentWorkspaceTab === "homework")) : ""}" ${sectionIndex < 0 || sectionIndex >= sections.length - 1 ? "disabled" : ""}>${escapeHtml(text("nextSection"))}</button></div>`
-                    : `<section class="panel student-section"><h2>${escapeHtml(text(studentWorkspaceTab === "homework" ? "homeworkSections" : "lessonSections"))}</h2><p class="student-muted">${escapeHtml(text("noContent"))}</p></section>`}
+                </section>`
+                    : `<section class="student-section"><h2 tabindex="-1">${escapeHtml(text(homework ? "homeworkSections" : "lessonSections"))}</h2><p class="student-muted">${escapeHtml(text("noContent"))}</p></section>`}
                 </main>
                 <button type="button" class="student-section-drawer-backdrop ${studentSectionsOpen ? "is-open" : ""}" data-close-student-sections aria-label="${escapeHtml(text("closeSections"))}" ${studentSectionsOpen ? "" : "hidden"}></button>
                 <aside class="student-sections-panel ${studentSectionsOpen ? "is-open" : ""}" id="studentSectionsPanel" aria-label="${escapeHtml(text("openSections"))}">
                     <div class="student-sections-heading"><h2>${escapeHtml(text("lessonSections"))}</h2><button type="button" data-close-student-sections aria-label="${escapeHtml(text("closeSections"))}">×</button></div><nav class="student-sections-list" aria-label="${escapeHtml(text("lessonSections"))}">${renderSectionList(lessonItems, false) || `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`}</nav>
-                    <h3>${escapeHtml(text("homeworkSections"))}</h3><nav class="student-sections-list student-homework-sections-list" aria-label="${escapeHtml(text("homeworkSections"))}">${renderSectionList(homeworkItems, true) || `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`}</nav>
+                    ${homeworkItems.length ? `<h3>${escapeHtml(text("homeworkSections"))}</h3><nav class="student-sections-list student-homework-sections-list" aria-label="${escapeHtml(text("homeworkSections"))}">${renderSectionList(homeworkItems, true)}</nav>` : ""}
                 </aside>
-            </div>`;
+            </div>
+            <footer class="student-workspace-footer">${previous}<p data-draft-save-status role="status" aria-live="polite"></p>${next}</footer>
+        </div>`;
     }
 
-    function scrollToFirstStudentActivity() {
-        window.requestAnimationFrame(() => {
-            const firstActivity = pageContent.querySelector("[data-student-section] .student-activity-list > :first-child");
-            const target = firstActivity || pageContent.querySelector("[data-student-section] > h2");
-            const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
-            target?.scrollIntoView({ behavior, block: "start" });
-        });
+    // A new part of the lesson starts at its top, and the keyboard continues from its heading.
+    function showLessonStart() {
+        window.scrollTo({ top: 0, behavior: "instant" });
+        pageContent.querySelector("[data-student-section] > h2")?.focus({ preventScroll: true });
     }
 
     function lessonWriteIdentity(lesson, index, lessonId) {
@@ -813,6 +858,7 @@
         const currentLesson = openedLesson?.id === lessonId ? openedLesson : null;
         let answeredCount = Object.values(answers || {}).filter((entry) => hasAnswerResponse(entry?.response)).length;
         let progressActivityCount = null;
+        const justCompleted = Boolean(currentLesson && completed && !currentLesson.completed);
         if (currentLesson) {
             currentLesson.progress = answers;
             currentLesson.completed = completed;
@@ -831,6 +877,7 @@
             if (progressActivityCount !== null) lesson.progressActivityCount = progressActivityCount;
         });
         syncProgressDisplay(lessonId);
+        if (justCompleted) window.SlovaMotion?.celebrate(pageContent.querySelector(".student-lesson-bar .student-progress"));
         if (homeworkTasks.some(task => task.lesson_id === lessonId)) {
             clearTimeout(homeworkRefreshTimer);
             homeworkRefreshTimer = setTimeout(async () => {
@@ -1032,6 +1079,7 @@
     }
 
     function applyAnswerResult(element, result) {
+        const checkedBefore = [...element.querySelectorAll("[data-blank-answer], [data-table-answer]")].map((input) => input.matches(".blank-correct, .blank-incorrect"));
         element.querySelectorAll("[data-match-answer]").forEach((select, index) => {
             const row = select.closest("[data-pair-row]");
             if (select.value && typeof result.matchResults?.[index] === "boolean") row.dataset.pairResult = String(result.matchResults[index]);
@@ -1045,11 +1093,16 @@
             input.setAttribute("aria-invalid", String(checked === false));
         });
         const feedback = element.querySelector("[data-answer-feedback]");
+        const fresh = [...element.querySelectorAll("[data-blank-answer], [data-table-answer]")].filter((input, index) => !checkedBefore[index]);
+        window.SlovaMotion?.correct(fresh.filter((input) => input.classList.contains("blank-correct")));
+        window.SlovaMotion?.wrong(fresh.filter((input) => input.classList.contains("blank-incorrect")));
         if (!feedback) return;
         const incomplete = [...element.querySelectorAll("[data-blank-answer], [data-table-answer], [data-match-answer], [data-choice-select]")].some((input) => !input.value.trim());
         feedback.textContent = [result.draft ? text("progressSaved") : incomplete ? "" : result.reviewRequired ? text("submitted")
             : result.correct ? text("correct") : text("incorrect"), result.feedback].filter(Boolean).join(" ");
         feedback.className = `student-answer-feedback${result.draft || incomplete || result.reviewRequired ? "" : result.correct ? " is-correct" : " is-incorrect"}`;
+        if (feedback.classList.contains("is-correct")) window.SlovaMotion?.correct([feedback]);
+        else if (feedback.classList.contains("is-incorrect")) window.SlovaMotion?.wrong([feedback]);
     }
 
     function scheduleDraftSave(element, immediate = false) {
@@ -1119,8 +1172,13 @@
         else replacement.dataset.wordToken = word;
         replacement.textContent = word;
         replacement.setAttribute('aria-label', selected ? `${word} — ${text("addWords")}` : word);
-        button.replaceWith(replacement);
-        target.append(replacement);
+        // Both elements carry the same id, so the new button appears to travel from the old place.
+        button.dataset.flipId = replacement.dataset.flipId = "moved-word";
+        const others = [...activity.querySelectorAll("[data-word-token], [data-remove-word]")].filter((item) => item !== button);
+        const place = () => { button.remove(); target.append(replacement); };
+        if (window.SlovaMotion) window.SlovaMotion.move(() => [...others, button.isConnected ? button : replacement], place);
+        else place();
+        delete replacement.dataset.flipId;
         const zone = activity.querySelector('[data-word-answer]');
         zone.querySelectorAll('.sequence-slot').forEach(slot => slot.remove());
         const count = Number(zone.dataset.tokenCount || 0) - zone.querySelectorAll('[data-remove-word],[data-locked-word]').length;
@@ -1363,7 +1421,7 @@
             openedLesson.answeredCount = answeredCountFor(openedLesson, openedLesson.progress);
             activeView = "lessons";
             render();
-            scrollToFirstStudentActivity();
+            showLessonStart();
         } catch (error) {
             if (selectedLessonId !== lessonId) return;
             selectedLessonId = "";
@@ -1380,14 +1438,14 @@
         document.title = `SlovaSofi · ${escapeHtml(text("profileRole"))}`;
         updateIdentity();
         document.getElementById("studentNotificationButton").setAttribute("aria-label", text("notifications"));
-        const keys = { classes: "navClasses", lessons: "navLessons", calendar: "navCalendar" };
+        const keys = { classes: "home", lessons: "lessons", calendar: "calendar" };
         document.querySelectorAll(".nav-item").forEach((button) => {
             button.classList.toggle("active", button.dataset.view === activeView);
-            button.querySelector("[data-i18n]").textContent = text(keys[button.dataset.view]);
+            if (button.dataset.view === activeView) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+            button.querySelector("[data-i18n]").textContent = shellText(keys[button.dataset.view]);
         });
-        document.getElementById("studentBreadcrumb").textContent = selectedLessonId
-            ? text("lessons")
-            : text(activeView === "calendar" ? "calendar" : keys[activeView]);
+        document.getElementById("studentBreadcrumb").textContent = shellText(selectedLessonId ? "lessons" : keys[activeView]);
         if (dashboardStatus !== "ready") {
             pageContent.innerHTML = dashboardStatus === "loading"
                 ? `<div class="student-message-card" role="status"><p>${escapeHtml(text("dashboardLoading"))}</p></div>`
@@ -1398,9 +1456,10 @@
             });
             return;
         }
-        pageContent.innerHTML = `${activeView === "calendar" ? "" : renderWelcome()}${studentHomeworkMarkup()}${openedLesson && openedLesson.id === selectedLessonId
-            ? `${recoveryMarkup()}<p data-draft-save-status role="status" aria-live="polite"></p>${renderLessonDetail(openedLesson)}`
-            : activeView === "classes" ? renderClasses() : activeView === "calendar" ? renderStudentCalendar() : renderLessons()}`;
+        pageContent.innerHTML = openedLesson && openedLesson.id === selectedLessonId ? renderLessonDetail(openedLesson)
+            : activeView === "classes" ? renderClasses()
+                : activeView === "calendar" ? renderStudentCalendar()
+                    : `${homeworkTasks.length || homeworkError ? studentHomeworkMarkup() : ""}${renderLessons()}`;
         updateSaveStatus();
         pageHistory?.sync();
         window.SlovaFindErrorUI?.bind(pageContent,{send:(event,root)=>saveFindErrorEvent(root,event)});
@@ -1441,7 +1500,7 @@
         selectedLessonUnit = "";
             render();
         });
-        pageContent.querySelector("[data-back-to-lessons]")?.addEventListener("click", async (event) => {
+        pageContent.querySelectorAll("[data-back-to-lessons]").forEach((backButton) => backButton.addEventListener("click", async (event) => {
             const button = event.currentTarget;
             const unlockControls = lockLessonControls();
             button.disabled = true;
@@ -1458,7 +1517,7 @@
                 button.disabled = false;
                 unlockControls();
             }
-        });
+        }));
         const switchWorkspace = async (tab, sectionId) => {
             const unlockControls = lockLessonControls();
             try {
@@ -1467,20 +1526,13 @@
                 activeStudentSectionId = sectionId;
                 studentSectionsOpen = false;
                 render();
-                scrollToFirstStudentActivity();
+                showLessonStart();
             } catch (error) {
                 console.error("Could not save student progress before switching lesson sections.", error);
                 showToast(`${text("draftSaveError")} ${error.message}`, true);
                 unlockControls();
             }
         };
-        pageContent.querySelectorAll("[data-student-workspace-tab]").forEach((button) => button.addEventListener("click", () => {
-            const tab = button.dataset.studentWorkspaceTab;
-            const firstSection = lessonSections(openedLesson).filter((item) => (tab === "homework") === Boolean(item.homework))[0];
-            const index = lessonSections(openedLesson).filter((item) => (tab === "homework") === Boolean(item.homework)).indexOf(firstSection);
-            const id = firstSection ? (firstSection.id || `${tab}-${index}`) : "";
-            switchWorkspace(tab, id);
-        }));
         pageContent.querySelectorAll("[data-student-select-section]").forEach((button) => button.addEventListener("click", () => {
             switchWorkspace(button.dataset.studentSectionTab, button.dataset.studentSelectSection);
         }));
@@ -1500,7 +1552,7 @@
             pageContent.querySelector("[data-toggle-student-sections]")?.setAttribute("aria-expanded", "false");
         }));
         pageContent.querySelectorAll("[data-student-section-target]").forEach((button) => button.addEventListener("click", () => {
-            if (!button.disabled && button.dataset.studentSectionTarget) switchWorkspace(studentWorkspaceTab, button.dataset.studentSectionTarget);
+            switchWorkspace(button.dataset.studentSectionTab, button.dataset.studentSectionTarget);
         }));
         pageContent.querySelectorAll("[data-submit-answer]").forEach((button) => {
             button.addEventListener("click", () => submitActivity(button.closest("[data-activity-index]")));
@@ -1550,8 +1602,13 @@
             button.addEventListener("click", () => {
                 const item = button.closest("[data-order-item]");
                 const direction = Number(button.dataset.moveItem);
-                if (direction < 0 && item.previousElementSibling) item.parentElement.insertBefore(item, item.previousElementSibling);
-                if (direction > 0 && item.nextElementSibling) item.parentElement.insertBefore(item.nextElementSibling, item);
+                const list = item.parentElement;
+                const reorder = () => {
+                    if (direction < 0 && item.previousElementSibling) list.insertBefore(item, item.previousElementSibling);
+                    if (direction > 0 && item.nextElementSibling) list.insertBefore(item.nextElementSibling, item);
+                };
+                if (window.SlovaMotion) window.SlovaMotion.move(() => [...list.children], reorder);
+                else reorder();
                 item.parentElement.querySelectorAll("[data-order-item]").forEach((row, index, rows) => {
                     row.querySelector('[data-move-item="-1"]').disabled = index === 0;
                     row.querySelector('[data-move-item="1"]').disabled = index === rows.length - 1;
@@ -1659,8 +1716,10 @@
         pageContent.querySelectorAll("[data-front][data-back]").forEach((button) => {
             button.addEventListener("click", () => {
                 const flipped = button.classList.toggle("is-flipped");
-                button.closest("[data-flashcard-card]")?.querySelector(".student-flashcard-face")
-                    ?.replaceChildren(document.createRange().createContextualFragment(flashcardSideMarkup(flipped ? button.dataset.back : button.dataset.front)));
+                const face = button.closest("[data-flashcard-card]")?.querySelector(".student-flashcard-face");
+                const show = () => face?.replaceChildren(document.createRange().createContextualFragment(flashcardSideMarkup(flipped ? button.dataset.back : button.dataset.front)));
+                if (window.SlovaMotion) window.SlovaMotion.turn(face, show);
+                else show();
             });
         });
         pageContent.querySelectorAll("[data-flashcards-hard-only]").forEach((button) => {
@@ -1872,7 +1931,7 @@
             || metadata.full_name || metadata.name || user?.email || text("profileRole");
         const identity = `<div class="popover-email">${escapeHtml(user?.email || "")}</div>`;
         const action = `<button class="popover-action danger" type="button" data-popover-action="logout"><span aria-hidden="true">↪</span>${escapeHtml(text("logout"))}</button>`;
-        openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(text("profileRole"))}</small></div></div>${identity}<div class="popover-divider"></div>${action}`, "profile");
+        openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(text("profileRole"))}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(shellText("language"))}">${languageChoices.map((code) => `<button type="button" class="language-button ${code === language ? "active" : ""}" data-lang="${code}" aria-pressed="${code === language}">${code === "kk" ? "ҚАЗ" : code.toUpperCase()}</button>`).join("")}</div><div class="popover-divider"></div>${action}`, "profile");
     }
 
     function showNotifications(button) {
@@ -1927,7 +1986,8 @@
         panel.style.left = `${left}px`;
         panel.style.top = `${top}px`;
         panel.querySelector("[data-popover-action='logout']")?.addEventListener("click", signOut);
-        panel.querySelector("button")?.focus();
+        panel.tabIndex = -1;
+        panel.focus({ preventScroll: true });
     }
 
     async function signOut() {
@@ -2089,13 +2149,14 @@
         if (!pendingDrafts.size && !savingAnswers) return;
         event.preventDefault(); event.returnValue = "";
     });
-    document.querySelectorAll(".language-button").forEach((button) => button.addEventListener("click", () => {
-        if (!languageChoices.includes(button.dataset.lang)) return;
-        language = button.dataset.lang;
+    document.addEventListener("click", (event) => {
+        const chosen = event.target.closest(".language-button")?.dataset.lang;
+        if (!languageChoices.includes(chosen)) return;
+        language = chosen;
         closePopover();
         localStorage.setItem("siteLanguage", language);
         render();
-    }));
+    });
     // Profile menu for student (like teacher)
     document.querySelectorAll(".profile-trigger").forEach((button) => button.addEventListener("click", () => showUserMenu(button)));
     document.getElementById("studentNotificationButton").addEventListener("click", (event) => showNotifications(event.currentTarget));

@@ -1086,7 +1086,7 @@ function showUserMenu(button) {
     const action = currentUser
         ? `<button class="popover-action danger" type="button" data-popover-action="logout"><span aria-hidden="true">↪</span>${t("profile.logout")}</button>`
         : `<button class="popover-action" type="button" data-popover-action="login"><span aria-hidden="true">→</span>${t("profile.login")}</button>`;
-    openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${t("teacher.role")}</small></div></div>${identity}<div class="popover-divider"></div>${action}`, "profile");
+    openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${t("teacher.role")}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(t("language.label"))}">${[["ua", "UA"], ["ru", "RU"], ["en", "EN"], ["sk", "SK"], ["kk", "ҚАЗ"]].map(([code, label]) => `<button type="button" class="language-button ${code === currentLanguage ? "active" : ""}" data-lang="${code}" aria-pressed="${code === currentLanguage}">${label}</button>`).join("")}</div><div class="popover-divider"></div>${action}`, "profile");
 }
 
 function initialsFor(name) {
@@ -1581,6 +1581,10 @@ function setTheme(theme) {
     themeUpdateTimer = null;
 }
 
+function setNavHidden(view, hidden) {
+    document.querySelectorAll(`.nav-item[data-view="${view}"]`).forEach((button) => { button.hidden = hidden; });
+}
+
 function translateStaticUI() {
     document.querySelectorAll("[data-i18n]").forEach((element) => {
         element.textContent = t(element.dataset.i18n);
@@ -1600,9 +1604,9 @@ function translateStaticUI() {
     document.querySelectorAll('[data-i18n="teacher.role"]').forEach((element) => {
         element.textContent = roleLabels[workspaceAccess.role]?.[currentLanguage] || t("teacher.role");
     });
-    document.querySelector('[data-view="classes"]').hidden = !hasPermission("view_classes_students") && !hasPermission("manage_classes_students");
-    document.querySelector('[data-view="students"]').hidden = !hasPermission("view_classes_students") && !hasPermission("manage_classes_students");
-    document.querySelector('[data-view="lessons"]').hidden = !hasPermission("view_lessons") && !hasPermission("view_assign_lessons") && !hasPermission("edit_lessons");
+    setNavHidden("classes", !hasPermission("view_classes_students") && !hasPermission("manage_classes_students"));
+    setNavHidden("students", !hasPermission("view_classes_students") && !hasPermission("manage_classes_students"));
+    setNavHidden("lessons", !hasPermission("view_lessons") && !hasPermission("view_assign_lessons") && !hasPermission("edit_lessons"));
     document.getElementById("menuToggle").setAttribute("aria-label", t("menu.open"));
     document.title = `SlovaSofi · ${t("pageTitle")}`;
 }
@@ -2016,13 +2020,13 @@ function renderCalendar() {
         const key = localDateKey(date);
         const isCurrentMonth = date.getMonth() === calendarMonth.getMonth();
         const events = eventsByDate.get(key) || [];
-        return `<button type="button" class="calendar-day ${isCurrentMonth ? "" : "is-outside"} ${key === localDateKey(new Date()) ? "is-today" : ""}" data-calendar-day="${key}" ${writable ? `aria-label="${escapeHtml(formatCalendarDate(date, { dateStyle: "full" }))}"` : "disabled"}><span class="calendar-day-number">${date.getDate()}</span><span class="calendar-day-events">${events.slice(0, 3).map((event) => `<span class="calendar-event-chip" ${writable ? `data-calendar-event="${escapeHtml(event.id)}"` : ""}><time>${formatCalendarDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })}</time><span>${escapeHtml(calendarEventLabel(event))}</span></span>`).join("")}${events.length > 3 ? `<span class="calendar-more">+${events.length - 3}</span>` : ""}</span></button>`;
+        return `<button type="button" class="calendar-day ${isCurrentMonth ? "" : "is-outside"} ${key === localDateKey(new Date()) ? "is-today" : ""}" data-calendar-day="${key}" ${writable ? `aria-label="${escapeHtml(formatCalendarDate(date, { dateStyle: "full" }))}"` : "disabled"}><span class="calendar-day-number">${date.getDate()}</span><span class="calendar-day-events">${events.slice(0, 3).map((event) => `<span class="calendar-event-chip ${classTone(event.class_id)}" ${writable ? `data-calendar-event="${escapeHtml(event.id)}"` : ""}><time>${formatCalendarDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })}</time><span>${escapeHtml(calendarEventLabel(event))}</span></span>`).join("")}${events.length > 3 ? `<span class="calendar-more">+${events.length - 3}</span>` : ""}</span></button>`;
     }).join("");
     const monthLabel = new Intl.DateTimeFormat(calendarLocale(), { month: "long", year: "numeric" }).format(calendarMonth);
     const nextEvents = calendarOccurrences(calendarEvents, new Date(), new Date(Date.now() + 30 * 86_400_000)).slice(0, 8);
     return `<div class="section-heading calendar-heading"><div><h1>${t("calendar.title")}</h1><p>${t("calendar.description")}</p></div>${writable ? `<button class="button" type="button" data-calendar-new>${t("calendar.add")}</button>` : ""}</div>
         <div class="calendar-layout"><section class="panel calendar-panel"><div class="calendar-toolbar"><div><button class="mini-action" type="button" data-calendar-shift="-1" aria-label="←">‹</button><button class="button secondary small" type="button" data-calendar-today>${t("calendar.today")}</button><button class="mini-action" type="button" data-calendar-shift="1" aria-label="→">›</button></div><h2>${escapeHtml(monthLabel)}</h2></div><div class="calendar-weekdays">${weekdays}</div><div class="calendar-grid">${cells}</div></section>
-        <aside class="panel calendar-upcoming"><div class="panel-heading"><div><h2>${t("calendar.upcoming")}</h2><p class="hint">${t("calendar.upcomingHint")}</p></div><span class="calendar-upcoming-count">${nextEvents.length}</span></div>${nextEvents.length ? `<div class="calendar-upcoming-list">${nextEvents.map((event) => `<article class="calendar-upcoming-item" ${writable ? `data-calendar-event="${escapeHtml(event.id)}"` : ""}><time><strong>${formatCalendarDate(event.occurrenceAt, { day: "numeric" })}</strong><small>${formatCalendarDate(event.occurrenceAt, { month: "short" })}</small></time><div><strong>${escapeHtml(event.title)}</strong><small>${formatCalendarDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })} · ${escapeHtml(data.classes.find((item) => item.id === event.class_id)?.name || t("class.noClass"))}${calendarRecurrenceLabel(event.recurrence) ? ` · ${calendarRecurrenceLabel(event.recurrence)}` : ""}</small></div></article>`).join("")}</div>` : `<div class="calendar-empty">${t(calendarEvents.length ? "calendar.empty" : "calendar.noEvents")}${!calendarEvents.length ? `<small>${t("calendar.createFirst")}</small>` : ""}</div>`}</aside></div>`;
+        <aside class="panel calendar-upcoming"><div class="panel-heading"><div><h2>${t("calendar.upcoming")}</h2><p class="hint">${t("calendar.upcomingHint")}</p></div><span class="calendar-upcoming-count">${nextEvents.length}</span></div>${nextEvents.length ? `<div class="calendar-upcoming-list">${nextEvents.map((event) => `<article class="calendar-upcoming-item ${classTone(event.class_id)}" ${writable ? `data-calendar-event="${escapeHtml(event.id)}"` : ""}><time><strong>${formatCalendarDate(event.occurrenceAt, { day: "numeric" })}</strong><small>${formatCalendarDate(event.occurrenceAt, { month: "short" })}</small></time><div><strong>${escapeHtml(event.title)}</strong><small>${formatCalendarDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })} · ${escapeHtml(data.classes.find((item) => item.id === event.class_id)?.name || t("class.noClass"))}${calendarRecurrenceLabel(event.recurrence) ? ` · ${calendarRecurrenceLabel(event.recurrence)}` : ""}</small></div></article>`).join("")}</div>` : `<div class="calendar-empty">${t(calendarEvents.length ? "calendar.empty" : "calendar.noEvents")}${!calendarEvents.length ? `<small>${t("calendar.createFirst")}</small>` : ""}</div>`}</aside></div>`;
 }
 
 function homeworkText(key) {
@@ -2104,35 +2108,64 @@ async function setClassArchived(id, archived) {
     }
 }
 
-function renderClasses() {
-    const canManageClasses = hasPermission("manage_classes_students");
-    const filtered = data.classes.filter((item) => Boolean(item.archivedAt) === classArchiveView
-        && `${item.name} ${item.course}`.toLowerCase().includes(searchQuery.toLowerCase()));
-    const teacherName = userDisplayName(currentUser);
-    return `<div class="section-heading"><div><h1>${t("classes.title")}</h1><p>${t("classes.description")}</p></div><button type="button" class="button secondary small" data-action="audit-log">${historyText("audit")}</button></div>
-        <div class="toolbar class-toolbar" role="group" aria-label="${t("classes.title")}">${[false, true].map(archived => `<button type="button" class="button secondary small" data-action="class-archive-view" data-id="${archived ? "archive" : "active"}" aria-pressed="${classArchiveView === archived}">${classArchiveText(archived ? "archive" : "active")} (${data.classes.filter(item => Boolean(item.archivedAt) === archived).length})</button>`).join("")}</div>
-        <div class="toolbar class-toolbar">${canManageClasses ? `<button class="button secondary" data-action="new-class">${t("classes.create")}</button>` : ""}<input type="search" data-search placeholder="${t("classes.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("classes.search")}"></div>
-        <div class="card-grid class-grid">${filtered.length ? filtered.map((item, index) => `<article class="class-card class-card-enhanced class-tone-${index % 4}" data-open-class-id="${escapeHtml(item.id)}">
-            ${canManageClasses ? `<div class="card-actions"><button class="mini-action" data-action="edit-class" data-id="${escapeHtml(item.id)}" aria-label="${t("modal.editClass")}">✎</button><button type="button" class="mini-action" data-action="delete-class" data-id="${escapeHtml(item.id)}" aria-label="Удалить класс" title="Удалить класс">×</button></div>` : ""}
-            <div class="class-card-top"><span class="class-card-avatar">${escapeHtml(item.name.slice(0, 2).toUpperCase())}</span><span class="class-course-pill">${escapeHtml(formatCourse(item.course))} · ${escapeHtml(classScopeText(item.classScope || "private"))}</span></div><h3><button type="button" class="class-card-title" data-action="class-lessons" data-id="${escapeHtml(item.id)}">${escapeHtml(item.name)}</button></h3>
-            <div class="class-teacher-line"><span class="class-person-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="7" r="4"></circle><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2z"></path></svg></span><span><small>${t("classes.teacherLabel")}</small><strong>${escapeHtml(item.teacherName || teacherName)}</strong>${presenceBadge(item.teacherId)}</span></div>
-            <div class="class-roster"><div class="class-roster-heading"><strong>${t("classes.studentsLabel")}</strong><span>${item.students.length}</span></div>
-                ${item.students.length ? `<ul class="class-roster-list">${(item.studentRecords?.length ? item.studentRecords.map((student) => ({ name: student.display_name, userId: student.linked_user_id })) : item.students.map((name) => ({ name, userId: null }))).map((student) => `<li><span class="class-student-avatar">${escapeHtml(student.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase())}</span><span class="class-roster-student-name">${escapeHtml(student.name)}</span>${presenceBadge(student.userId)}</li>`).join("")}</ul>` : `<p class="class-roster-empty">${t("classes.noStudents")}</p>`}
-            </div>
-            <div class="class-card-meta"><button type="button" class="text-link" data-action="class-homework" data-id="${escapeHtml(item.id)}">${homeworkText("title")}</button><button type="button" class="text-link" data-action="class-audit-log" data-id="${escapeHtml(item.id)}">${historyText("audit")}</button>${hasPermission("view_lessons") || hasPermission("view_assign_lessons") || hasPermission("edit_lessons") ? `<button class="text-link" data-action="class-lessons" data-id="${escapeHtml(item.id)}">${t("classes.lessons")}</button>` : ""}${canManageClasses ? `<button type="button" class="button secondary small" data-action="${item.archivedAt ? "restore-class" : "archive-class"}" data-id="${escapeHtml(item.id)}" ${archivingClassIds.has(item.id) ? "disabled" : ""}>${classArchiveText(item.archivedAt ? "restore" : "move")}</button>` : ""}</div>
-            ${canManageClasses && !item.archivedAt ? `<button class="button secondary small class-invite-button" data-action="invite-student" data-id="${escapeHtml(item.id)}">${t("classes.inviteStudent")}</button>` : ""}</article>`).join("") : emptyMessage(classArchiveView && !searchQuery ? classArchiveText("empty") : t("classes.notFound"), classArchiveView && !searchQuery ? classArchiveText("hint") : t("classes.notFoundHint"))}</div>`;
+function shellText(key, values = {}) {
+    const copy = globalThis.SlovaTeacherShellCopy;
+    return Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), (copy[currentLanguage] || copy.en)[key]);
 }
 
-// Consistent line icons for lesson actions, independent of the system font.
-function lessonActionIcon(action) {
-    const paths = {
-        preview: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-        edit: '<path d="m15 5 4 4M4 20l4.5-1L20 7.5a2.8 2.8 0 0 0-4-4L4.5 15Z"/><path d="M13 20h7"/>',
-        cover: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-4 3 2 4-4 5 5"/>',
-        assign: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6M19 14v6m-3-3h6"/>',
-        delete: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
+function menuItem(action, id, label, { className = "", disabled = false, attributes = "" } = {}) {
+    return `<button type="button" class="${className}" ${action ? `data-action="${action}"` : ""} data-id="${escapeHtml(id)}" ${attributes} ${disabled ? "disabled" : ""}>${escapeHtml(label)}</button>`;
+}
+
+function moreMenu(items, name = "") {
+    const label = escapeHtml(name ? `${shellText("more")}: ${name}` : shellText("more"));
+    return items.length ? `<details class="more-menu"><summary aria-label="${label}" title="${escapeHtml(shellText("more"))}"><span aria-hidden="true">⋯</span></summary><div class="more-menu-list">${items.join("")}</div></details>` : "";
+}
+
+// One colour per class, the same in the calendar and on the class card.
+function classTone(classId) {
+    return `tone-${Math.max(0, data.classes.findIndex((item) => item.id === classId)) % 6}`;
+}
+
+function classNextLesson(classId) {
+    const next = calendarOccurrences(calendarEvents.filter((event) => event.class_id === classId), new Date(), new Date(Date.now() + 60 * 86_400_000))[0];
+    return next ? formatCalendarDate(next.occurrenceAt, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+}
+
+function segments(action, options) {
+    return `<div class="segments" role="group">${options.map(([id, label, pressed]) => `<button type="button" data-action="${action}" data-id="${id}" aria-pressed="${pressed}">${escapeHtml(label)}</button>`).join("")}</div>`;
+}
+
+function renderClasses() {
+    const canManageClasses = hasPermission("manage_classes_students");
+    const canOpenLessons = ["view_lessons", "view_assign_lessons", "edit_lessons"].some(hasPermission);
+    const filtered = data.classes.filter((item) => Boolean(item.archivedAt) === classArchiveView
+        && `${item.name} ${item.course}`.toLowerCase().includes(searchQuery.toLowerCase()));
+    const card = (item) => {
+        const students = item.studentRecords?.length
+            ? item.studentRecords.map((student) => ({ name: student.display_name, userId: student.linked_user_id }))
+            : item.students.map((name) => ({ name, userId: null }));
+        const initials = (name) => escapeHtml(name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase());
+        const nextLesson = item.archivedAt ? "" : classNextLesson(item.id);
+        const menu = moreMenu([
+            canManageClasses ? menuItem("edit-class", item.id, t("modal.editClass")) : "",
+            menuItem("class-homework", item.id, homeworkText("title")),
+            menuItem("class-audit-log", item.id, historyText("audit")),
+            canManageClasses ? menuItem(item.archivedAt ? "restore-class" : "archive-class", item.id, classArchiveText(item.archivedAt ? "restore" : "move"), { disabled: archivingClassIds.has(item.id) }) : "",
+            canManageClasses ? menuItem("delete-class", item.id, shellText("deleteClass"), { className: "danger" }) : ""
+        ].filter(Boolean), item.name);
+        return `<article class="class-card" data-open-class-id="${escapeHtml(item.id)}">
+            <div class="class-card-top"><span class="class-card-avatar ${classTone(item.id)}" aria-hidden="true">${escapeHtml(item.name.slice(0, 2).toUpperCase())}</span><div><h2><button type="button" class="class-card-title" data-action="class-lessons" data-id="${escapeHtml(item.id)}">${escapeHtml(item.name)}</button></h2><p>${escapeHtml(formatCourse(item.course))} · ${escapeHtml(classScopeText(item.classScope || "private"))}</p></div>${menu}</div>
+            <p class="class-teacher-line">${t("classes.teacherLabel")}: <strong>${escapeHtml(item.teacherName || userDisplayName(currentUser))}</strong>${presenceBadge(item.teacherId)}</p>
+            ${students.length ? `<details class="class-roster"><summary><span class="class-roster-faces" aria-hidden="true">${students.slice(0, 4).map((student) => `<span>${initials(student.name)}</span>`).join("")}</span><span>${countLabel(students.length, "student")}</span></summary><ul class="class-roster-list">${students.map((student) => `<li><span class="class-student-avatar" aria-hidden="true">${initials(student.name)}</span><span class="class-roster-student-name">${escapeHtml(student.name)}</span>${presenceBadge(student.userId)}</li>`).join("")}</ul></details>` : `<p class="class-roster-empty">${t("classes.noStudents")}</p>`}
+            ${item.archivedAt ? "" : `<p class="class-next">${shellText("nextClass")}<strong>${escapeHtml(nextLesson || shellText("noNextClass"))}</strong></p>`}
+            <div class="class-card-buttons">${canOpenLessons ? `<button type="button" class="button" data-action="class-lessons" data-id="${escapeHtml(item.id)}">${shellText("classLessons")}</button>` : ""}${canManageClasses && !item.archivedAt ? `<button type="button" class="button secondary" data-action="invite-student" data-id="${escapeHtml(item.id)}">${shellText("addStudent")}</button>` : ""}</div></article>`;
     };
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[action] || paths.preview}</svg>`;
+    const archiveCount = (archived) => data.classes.filter((item) => Boolean(item.archivedAt) === archived).length;
+    const archiveIsEmpty = classArchiveView && !searchQuery;
+    return `<div class="section-heading"><h1>${t("classes.title")}</h1><div class="heading-actions">${canManageClasses ? `<button type="button" class="button" data-action="new-class">${t("classes.create")}</button>` : ""}${moreMenu([menuItem("audit-log", "", historyText("audit"))])}</div></div>
+        <div class="list-toolbar">${segments("class-archive-view", [false, true].map((archived) => [archived ? "archive" : "active", `${classArchiveText(archived ? "archive" : "active")} · ${archiveCount(archived)}`, classArchiveView === archived]))}<input type="search" data-search placeholder="${t("classes.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("classes.search")}"></div>
+        <div class="class-grid">${filtered.length ? filtered.map(card).join("") : emptyMessage(archiveIsEmpty ? classArchiveText("empty") : t("classes.notFound"), archiveIsEmpty ? classArchiveText("hint") : t("classes.notFoundHint"))}</div>`;
 }
 
 const lessonCoverLabels = {
@@ -2193,7 +2226,7 @@ function openLessonCoverEditor(lessonId) {
             if (formWasOpen) closeModal();
             if (!lessonWorkspaceMode && activeView === "lessons") render();
             if (formWasOpen) {
-                pageContent.querySelector(`[data-action="lesson-cover"][data-id="${CSS.escape(lessonId)}"]`)?.focus({ preventScroll: true });
+                pageContent.querySelector(`[data-sort-lesson="${CSS.escape(lessonId)}"] .more-menu summary`)?.focus({ preventScroll: true });
             }
             showToast(labels.saved);
         } catch (error) {
@@ -2214,33 +2247,47 @@ function openLessonCoverEditor(lessonId) {
 function renderLessons() {
     const canEditLessons = hasPermission("edit_lessons");
     const canAssignLessons = hasPermission("view_assign_lessons");
-    const coverLabel = escapeHtml((lessonCoverLabels[currentLanguage] || lessonCoverLabels.en).title);
     const selectedClass = data.classes.find(item => item.id === activeClassFilter);
     const filtered = data.lessons.filter((item) => (!activeClassFilter || lessonClassIds(item).includes(activeClassFilter))
         && `${item.title} ${item.unit} ${lessonClassNames(item)}`.toLowerCase().includes(searchQuery.toLowerCase()));
     const classSelect = `<option value="">${t("lessons.allClasses")}</option>${data.classes.map((item) => `<option value="${escapeHtml(item.id)}" ${activeClassFilter === item.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}`;
-    const rank = data.categoryPresentation?.[selectedLessonUnit]?.lesson_order || [];
-    const selectedLevelLessons = filtered.filter((item) => (item.unit || inferLessonUnit(item)) === selectedLessonUnit).sort((a,b) => (rank.includes(a.id)?rank.indexOf(a.id):1e9)-(rank.includes(b.id)?rank.indexOf(b.id):1e9));
-    const sectionHeading = selectedLessonUnit
-        ? `<div class="lesson-breadcrumb"><button class="text-link" type="button" data-action="back-to-units">${t("lessons.title")}</button><span aria-hidden="true">›</span><strong>${escapeHtml(selectedLessonUnit)}</strong></div>`
-        : "";
-    const deleteCategoryButton = canEditLessons && selectedLessonUnit && !LESSON_UNITS.includes(selectedLessonUnit.toUpperCase())
-        && (data.categories || []).includes(selectedLessonUnit)
-        ? `<button class="button secondary" type="button" data-action="delete-category" data-id="${escapeHtml(selectedLessonUnit)}">${categoryText("remove")}</button>` : "";
-    return `${sectionHeading}<div class="section-heading"><div><h1>${escapeHtml(selectedClass ? `${selectedClass.name}${selectedLessonUnit ? ` · ${selectedLessonUnit}` : ""}` : selectedLessonUnit || t("lessons.title"))}</h1><p>${escapeHtml(selectedLessonUnit ? lessonText("levelDescription", { level: selectedLessonUnit }) : lessonText("description"))}</p></div><div class="lesson-heading-actions">${selectedClass && canAssignLessons ? `<button class="button" type="button" data-action="add-class-lessons" data-id="${escapeHtml(selectedClass.id)}">${classLessonText("add")}</button>` : ""}${canEditLessons ? `${selectedLessonUnit ? `<button type="button" class="button secondary" data-category-cover="${escapeHtml(selectedLessonUnit)}">${categoryText("cover")}</button>` : ""}${deleteCategoryButton}<button class="button secondary" type="button" data-action="new-category">${categoryText("add")}</button><button class="button" data-action="new-lesson">${t("lessons.add")}</button>` : ""}</div></div>
-        <div class="toolbar"><select data-class-filter aria-label="${t("lessons.allClasses")}">${classSelect}</select><input type="search" data-search placeholder="${t("lessons.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("lessons.search")}"></div>
-        ${selectedLessonUnit ? `<section class="course-hero course-hero-${LESSON_UNITS.includes(selectedLessonUnit) ? selectedLessonUnit.toLowerCase() : "custom"}"><div class="course-hero-art" aria-hidden="true">${data.categoryPresentation?.[selectedLessonUnit]?.cover_url ? `<img src="${escapeHtml(data.categoryPresentation[selectedLessonUnit].cover_url)}" alt="">` : `<span>${escapeHtml(selectedLessonUnit)}</span>`}</div><div class="course-hero-copy"><span class="course-hero-kicker">${lessonText("courseLabel")}</span><h2>${escapeHtml(selectedLessonUnit)}</h2><p>${escapeHtml(lessonText("levelDescription", { level: selectedLessonUnit }))}</p><span class="course-hero-count">${countLabel(selectedLevelLessons.length, "lesson")}</span></div></section>
-            <div class="course-lessons-heading"><h2>${lessonText("levelLessons")}</h2><span>${selectedLevelLessons.length}</span></div>
-            <div class="course-lesson-list">${selectedLevelLessons.length ? selectedLevelLessons.map((item) => `<article class="course-lesson-row" data-sort-lesson="${escapeHtml(item.id)}" draggable="${canEditLessons && !searchQuery && !activeClassFilter}">${canEditLessons && !searchQuery && !activeClassFilter ? `<div class="lesson-sort-controls"><span aria-hidden="true" title="${categoryText("drag")}">⠿</span><button type="button" class="mini-action" data-lesson-step="-1" data-id="${escapeHtml(item.id)}" aria-label="${categoryText("up")}">↑</button><button type="button" class="mini-action" data-lesson-step="1" data-id="${escapeHtml(item.id)}" aria-label="${categoryText("down")}">↓</button></div>` : ""}${lessonIcon(item)}<div class="lesson-main"><button class="lesson-preview-link" data-action="preview-lesson" data-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button><small>${escapeHtml(lessonClassNames(item)) || lessonText("unassigned")} · ${countLabel(lessonActivities(item).length, "activity")}</small></div>
-              <div class="course-lesson-actions">
-                <button class="button secondary small" type="button" data-action="lesson-history" data-id="${escapeHtml(item.id)}">${historyText("versions")}</button><button class="mini-action course-action-preview" data-action="preview-lesson" data-id="${escapeHtml(item.id)}" aria-label="${previewText("open")}" title="${previewText("open")}">${lessonActionIcon("preview")}</button>
-                ${canEditLessons ? `<button class="mini-action course-action-edit" data-action="edit-lesson" data-id="${escapeHtml(item.id)}" aria-label="${t("modal.editLesson")}" title="${t("modal.editLesson")}">${lessonActionIcon("edit")}</button>` : ""}
-                ${canAssignLessons ? `<button class="mini-action course-action-assign" data-action="assign-lesson" data-id="${escapeHtml(item.id)}" aria-label="${assignmentText("add")}" title="${assignmentText("add")}">${lessonActionIcon("assign")}</button>` : ""}${canEditLessons ? `<button type="button" class="mini-action course-action-cover" data-action="lesson-cover" data-id="${escapeHtml(item.id)}" aria-label="${coverLabel}" title="${coverLabel}">${lessonActionIcon("cover")}</button>` : ""}
-                ${canEditLessons ? `<button class="mini-action course-action-delete" data-action="delete-lesson" data-id="${escapeHtml(item.id)}" aria-label="${t("action.delete")}" title="${t("action.delete")}">${lessonActionIcon("delete")}</button>` : ""}</div></article>`).join("") : emptyMessage(data.lessons.length ? lessonText("noSearch") : t("lessons.notFound"), data.lessons.length ? "" : t("lessons.notFoundHint"))}</div>`
+    const presentation = data.categoryPresentation?.[selectedLessonUnit] || {};
+    const rank = presentation.lesson_order || [];
+    const levelLessons = filtered.filter((item) => (item.unit || inferLessonUnit(item)) === selectedLessonUnit).sort((a,b) => (rank.includes(a.id)?rank.indexOf(a.id):1e9)-(rank.includes(b.id)?rank.indexOf(b.id):1e9));
+    const levelTitle = LESSON_UNITS.includes(selectedLessonUnit) ? shellText("level", { level: selectedLessonUnit }) : selectedLessonUnit;
+    const title = [selectedClass?.name, levelTitle].filter(Boolean).join(" · ") || t("lessons.title");
+    const canDeleteCategory = selectedLessonUnit && !LESSON_UNITS.includes(selectedLessonUnit.toUpperCase()) && (data.categories || []).includes(selectedLessonUnit);
+    const menu = canEditLessons ? moreMenu([
+        selectedLessonUnit ? menuItem("", "", categoryText("cover"), { attributes: `data-category-cover="${escapeHtml(selectedLessonUnit)}"` }) : "",
+        menuItem("new-category", "", categoryText("add")),
+        canDeleteCategory ? menuItem("delete-category", selectedLessonUnit, categoryText("remove"), { className: "danger" }) : ""
+    ].filter(Boolean)) : "";
+    const canSort = canEditLessons && !searchQuery && !activeClassFilter;
+    const lessonLine = (item) => {
+        const count = lessonActivities(item).length;
+        const edit = canEditLessons ? [["edit-lesson", shellText("edit")]] : [];
+        const labelled = [...(canAssignLessons ? [["assign-lesson", shellText("assign")]] : []), ...edit];
+        const rowMenu = moreMenu([
+            menuItem("preview-lesson", item.id, previewText("open")),
+            ...labelled.map(([action, label]) => menuItem(action, item.id, label, { className: "phone-only" })),
+            menuItem("lesson-history", item.id, historyText("versions")),
+            canEditLessons ? menuItem("lesson-cover", item.id, (lessonCoverLabels[currentLanguage] || lessonCoverLabels.en).title) : "",
+            canSort ? menuItem("", item.id, categoryText("up"), { attributes: 'data-lesson-step="-1"' }) : "",
+            canSort ? menuItem("", item.id, categoryText("down"), { attributes: 'data-lesson-step="1"' }) : "",
+            canEditLessons ? menuItem("delete-lesson", item.id, t("action.delete"), { className: "danger" }) : ""
+        ].filter(Boolean), item.title);
+        return `<article class="course-lesson-row" data-sort-lesson="${escapeHtml(item.id)}" draggable="${canSort}">${canSort ? `<span class="lesson-drag" aria-hidden="true" title="${categoryText("drag")}">⠿</span>` : ""}${lessonIcon(item)}<div class="lesson-main"><button type="button" class="lesson-preview-link" data-action="preview-lesson" data-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button><small>${countLabel(count, "activity")} · ${escapeHtml(lessonClassNames(item)) || lessonText("unassigned")}</small></div>
+            <div class="course-lesson-actions">${labelled.map(([action, label]) => `<button type="button" class="button secondary small" data-action="${action}" data-id="${escapeHtml(item.id)}">${escapeHtml(label)}</button>`).join("")}${rowMenu}</div></article>`;
+    };
+    const nothingFound = () => emptyMessage(data.lessons.length ? lessonText("noSearch") : t("lessons.notFound"), data.lessons.length ? "" : t("lessons.notFoundHint"));
+    return `${selectedLessonUnit ? `<button class="text-link back-link" type="button" data-action="back-to-units">← ${shellText("allLevels")}</button>` : ""}
+        <div class="section-heading"><div class="level-heading">${presentation.cover_url ? `<img src="${escapeHtml(presentation.cover_url)}" alt="">` : ""}<div><h1>${escapeHtml(title)}</h1><p>${selectedLessonUnit ? countLabel(levelLessons.length, "lesson") : escapeHtml(lessonText("description"))}</p></div></div><div class="heading-actions">${selectedClass && canAssignLessons ? `<button class="button" type="button" data-action="add-class-lessons" data-id="${escapeHtml(selectedClass.id)}">${classLessonText("add")}</button>` : ""}${canEditLessons ? `<button type="button" class="button ${selectedClass && canAssignLessons ? "secondary" : ""}" data-action="new-lesson">${t("lessons.add")}</button>` : ""}${menu}</div></div>
+        <div class="list-toolbar"><input type="search" data-search placeholder="${t("lessons.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("lessons.search")}"><select data-class-filter aria-label="${t("lessons.allClasses")}">${classSelect}</select></div>
+        ${selectedLessonUnit ? `<div class="course-lesson-list">${levelLessons.length ? levelLessons.map(lessonLine).join("") : nothingFound()}</div>`
             : `<div class="unit-sections">${lessonCategories().map((unit) => {
                 const unitLessons = filtered.filter((item) => (item.unit || inferLessonUnit(item)) === unit);
                 return `<button type="button" class="unit-card unit-card-link unit-card-${LESSON_UNITS.includes(unit) ? unit.toLowerCase() : "custom"}" data-unit-open="${escapeHtml(unit)}"><span class="unit-card-mark">${data.categoryPresentation?.[unit]?.cover_url ? `<img src="${escapeHtml(data.categoryPresentation[unit].cover_url)}" alt="" loading="lazy">` : escapeHtml(unit.slice(0,2))}</span><span class="unit-card-copy"><strong>${escapeHtml(unit)}</strong><small>${unitLessons.length ? countLabel(unitLessons.length, "lesson") : lessonText("unitEmpty")}</small></span><span class="unit-card-chevron" aria-hidden="true">→</span></button>`;
-            }).join("")}</div>${filtered.length ? "" : emptyMessage(data.lessons.length ? lessonText("noSearch") : t("lessons.notFound"), data.lessons.length ? "" : t("lessons.notFoundHint"))}`}`;
+            }).join("")}</div>${filtered.length ? "" : nothingFound()}`}`;
 }
 
 let categoryOrderSaving=false;
@@ -2252,6 +2299,7 @@ async function moveCategoryLesson(id,targetId,step=0){
  order.splice(to,0,order.splice(from,1)[0]);categoryOrderSaving=true;
  try{const {error}=await window.supabaseClient.rpc('set_category_order',{category_name:selectedLessonUnit,ordered_ids:order,expected_order:meta.lesson_order||[]});if(error)throw error;
  data.categoryPresentation||={};data.categoryPresentation[selectedLessonUnit]={...meta,lesson_order:order};render();
+ pageContent.querySelector(`[data-sort-lesson="${CSS.escape(id)}"] .more-menu summary`)?.focus();
  }catch(error){showToast(error.message);}finally{categoryOrderSaving=false;}
 }
 function bindCategoryPresentation(){
@@ -2375,9 +2423,8 @@ function renderStudents() {
     }).concat(studentScopeView === "school" ? memberships.filter(row => !row.userId) : []);
     const filtered = students.filter((student) => `${student.name} ${student.className}`.toLowerCase().includes(searchQuery.toLowerCase()));
     return `<div class="section-heading"><div><h1>${t("students.title")}</h1><p>${t("students.description")}</p></div>${canManageClasses ? `<button class="button secondary" data-view-link="classes">${t("students.manage")}</button>` : ""}</div>
-        <div class="toolbar"><span class="hint" style="color:#d7e9dd">${t("students.total", { count: students.length })}</span><input type="search" data-search placeholder="${t("students.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("students.search")}"></div>
-        <div class="toolbar"><button type="button" class="button secondary" data-action="student-scope-view" data-id="school" aria-pressed="${studentScopeView === 'school'}">Ученики SlovaSofi</button>${workspaceAccess.role !== 'director' ? `<button type="button" class="button secondary" data-action="student-scope-view" data-id="private" aria-pressed="${studentScopeView === 'private'}">Личные ученики</button>` : ''}</div>
-        <div class="student-list">${filtered.length ? filtered.map((student) => `<div class="student-row"><span class="avatar">${escapeHtml(student.name.split(" ").map((part) => part[0]).join("").slice(0, 2))}</span><div class="student-row-main"><strong>${escapeHtml(student.name)}</strong><small>${t("students.role")}</small>${presenceBadge(student.userId)}</div><span class="class-label">${escapeHtml(student.className || "Без класса")}</span>${workspaceAccess.role === 'admin' && student.userId ? `<button type="button" class="button secondary small" data-action="student-scope-edit" data-id="${escapeHtml(student.userId)}">Принадлежность</button>` : ''}</div>`).join("") : emptyMessage(t("students.notFound"), t("students.notFoundHint"))}</div>`;
+        <div class="list-toolbar">${workspaceAccess.role !== "director" ? segments("student-scope-view", [["school", shellText("schoolStudents"), studentScopeView === "school"], ["private", shellText("privateStudents"), studentScopeView === "private"]]) : ""}<input type="search" data-search placeholder="${t("students.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("students.search")}"><span class="hint">${t("students.total", { count: students.length })}</span></div>
+        <div class="student-list">${filtered.length ? filtered.map((student) => `<div class="student-row"><span class="avatar">${escapeHtml(student.name.split(" ").map((part) => part[0]).join("").slice(0, 2))}</span><div class="student-row-main"><strong>${escapeHtml(student.name)}</strong><small>${t("students.role")}</small>${presenceBadge(student.userId)}</div><span class="class-label">${escapeHtml(student.className || t("class.noClass"))}</span>${workspaceAccess.role === 'admin' && student.userId ? `<button type="button" class="button secondary small" data-action="student-scope-edit" data-id="${escapeHtml(student.userId)}">${shellText("belonging")}</button>` : ''}</div>`).join("") : emptyMessage(t("students.notFound"), t("students.notFoundHint"))}</div>`;
 }
 
 function openStudentScopeForm(id) {
@@ -3225,7 +3272,7 @@ function bindPageActions() {
         if (calendarEvent) openCalendarEvent(calendarEvent);
     }));
     pageContent.querySelectorAll("[data-open-class-id]").forEach((card) => card.addEventListener("click", (event) => {
-        if (event.target.closest("[data-action],button,a,input,select,textarea,[role='button']")) return;
+        if (event.target.closest("[data-action],button,a,input,select,textarea,details,[role='button']")) return;
         handleAction("class-lessons", card.dataset.openClassId);
     }));
     pageContent.querySelectorAll("[data-unit-open]").forEach((button) => button.addEventListener("click", () => {
@@ -5822,7 +5869,13 @@ document.querySelectorAll(".nav-item").forEach((button) => button.addEventListen
     if (button.dataset.view === "lessons") selectedLessonUnit = "";
     setView(button.dataset.view);
 }));
-document.querySelectorAll(".language-button").forEach((button) => button.addEventListener("click", () => setLanguage(button.dataset.lang)));
+document.addEventListener("click", (event) => {
+    const language = event.target.closest(".language-button");
+    if (language) setLanguage(language.dataset.lang);
+    document.querySelectorAll(".more-menu[open]").forEach((menu) => {
+        if (!menu.contains(event.target) || event.target.closest(".more-menu-list button")) menu.open = false;
+    });
+});
 document.getElementById("themeToggle").addEventListener("click", () => setTheme(currentTheme === "dark" ? "light" : "dark"));
 document.addEventListener("pointerdown", unlockCalendarSound, { once: true });
 document.addEventListener("keydown", unlockCalendarSound, { once: true });
@@ -5850,6 +5903,10 @@ document.addEventListener("click", (event) => {
 modalBackdrop.addEventListener("click", (event) => {
     if (event.target === modalBackdrop) closeModal();
 });
+// "toggle" does not bubble: catch it on the way down and keep an opened menu on the screen.
+document.addEventListener("toggle", (event) => {
+    if (event.target.matches?.(".more-menu[open]")) event.target.querySelector(".more-menu-list").scrollIntoView({ block: "nearest" });
+}, true);
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && liveMonitorOpen && modalBackdrop.hidden && !openPopover) {
         const button = pageContent.querySelector(".live-monitor-column.is-expanded [data-toggle-live-monitor]");
@@ -5860,6 +5917,11 @@ document.addEventListener("keydown", (event) => {
     }
     if (event.key === "Escape" && !modalBackdrop.hidden) closeModal();
     if (event.key === "Escape" && openPopover) closePopover();
+    const menu = event.key === "Escape" && document.querySelector(".more-menu[open]");
+    if (menu) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+    }
 });
 
 window.setInterval(() => {

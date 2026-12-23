@@ -8,6 +8,7 @@
     <title>SlovaSofi · Учнівський кабінет</title>
     <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
     <script src="assets/js/theme.js"></script>
+    <link rel="stylesheet" href="assets/css/fonts.css">
     <link rel="stylesheet" href="assets/css/teacher.css">
     <link rel="stylesheet" href="assets/css/student.css">
     <link rel="stylesheet" href="assets/css/image-gallery.css">
@@ -18,6 +19,7 @@
     <link rel="stylesheet" href="assets/css/sorting.css">
     <link rel="stylesheet" href="assets/css/matching.css">
     <link rel="stylesheet" href="assets/css/blank-cards.css">
+    <link rel="stylesheet" href="assets/css/cabinet.css">
 </head>
 <body class="platform student-platform">
     <aside class="sidebar" id="studentSidebar">
@@ -27,8 +29,8 @@
         </a>
         <nav class="side-nav" aria-label="Навігація">
             <button class="nav-item active" type="button" data-view="classes">
-                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M8 4.5v15M8 9h12.5M8 14h12.5"/></svg></span>
-                <span data-i18n="nav.classes">Мої класи</span>
+                <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4zM10 20v-6h4v6"/></svg></span>
+                <span data-i18n="nav.classes">Головна</span>
             </button>
             <button class="nav-item" type="button" data-view="lessons">
                 <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M4 6h13M8 9.5h8M8 13h7"/></svg></span>
@@ -77,6 +79,13 @@
         <section class="page-content" id="studentPageContent"></section>
     </main>
 
+    <nav class="tab-bar" aria-label="Навігація">
+        <button class="nav-item" type="button" data-view="classes"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4zM10 20v-6h4v6"/></svg></span><span data-i18n="nav.classes"></span></button>
+        <button class="nav-item" type="button" data-view="lessons"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/><path d="M4 6h13M8 9.5h8M8 13h7"/></svg></span><span data-i18n="nav.lessons"></span></button>
+        <button class="nav-item" type="button" data-view="calendar"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17"/></svg></span><span data-i18n="nav.calendar"></span></button>
+        <button class="tab-item profile-trigger" type="button" aria-haspopup="true" aria-expanded="false"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/></svg></span><span data-i18n="nav.profile"></span></button>
+    </nav>
+
     <div class="toast" id="studentToast" role="status" aria-live="polite"></div>
     <div class="popover-root" id="popoverRoot"></div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
@@ -100,6 +109,9 @@
     <script src="assets/js/navigation-history.js"></script>
     <script src="assets/js/homework.js"></script>
     <script src="assets/js/student-drafts.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/Flip.min.js" integrity="sha384-lg3+EgIwmxYq9YD4ix279pdUEasqmOS17fF+2mI/NEg6JHkawYaWYpJ6nKZenPOy" crossorigin="anonymous"></script>
+    <script src="assets/js/motion.js"></script>
     <script src="assets/js/student-locales.js"></script>
     <script src="assets/js/student.js"></script>
 </body>

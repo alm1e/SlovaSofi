@@ -18,10 +18,11 @@ function context() {
         activeClassFilter: "", searchQuery: "", selectedLessonUnit: "",
         t: (key) => key, lessonText: (key, values) => values ? `${key}: ${values.level}` : key,
         countLabel: (count) => String(count), lessonClassNames: () => "", lessonClassIds: () => [],
+        historyText: (key) => key, shellText: (key) => key,
         emptyMessage: () => "", inferLessonUnit: () => "A1",
         lessonIcon: () => "", lessonActivities: () => [], previewText: (key) => key, assignmentText: (key) => key
     });
-    vm.runInContext(["escapeHtml", "lessonCategories", "categoryText", "renderLessons", "loadNewLessonDraft"].map(readFunction).join("\n"), ctx);
+    vm.runInContext(["escapeHtml", "menuItem", "moreMenu", "lessonCategories", "categoryText", "renderLessons", "loadNewLessonDraft"].map(readFunction).join("\n"), ctx);
     return ctx;
 }
 test("categories include defaults, saved empty categories, existing lessons and recovered drafts without duplicates", () => {
@@ -39,9 +40,9 @@ test("custom category names are escaped in cards, headings, breadcrumbs and attr
     assert.doesNotMatch(ctx.renderLessons(), /<img|unit-card-<|data-unit-open="<img/);
     ctx.selectedLessonUnit = name;
     const html = ctx.renderLessons();
-    assert.doesNotMatch(html, /<img|course-hero-<img/);
+    assert.doesNotMatch(html, /<img/);
     assert.match(html, /&lt;img/);
-    assert.match(html, /course-hero-custom/);
+    assert.match(html, /<h1>&lt;img/);
 });
 test("local new lesson drafts retain custom categories rather than falling back to A1", () => {
     const ctx = context();

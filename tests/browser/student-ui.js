@@ -107,31 +107,21 @@
         await run('Скорость аудио до других действий',()=>{const card=qaReset('audio');const select=card.querySelector('[data-media-speed]');select.value='1.5';select.dispatchEvent(new Event('change',{bubbles:true}));assert(card.querySelector('audio').playbackRate===1.5,'Скорость не изменилась');});
         await run('Перемотка аудио',()=>{const card=qaReset('audio');const media=card.querySelector('audio');let time=10;Object.defineProperty(media,'currentTime',{get:()=>time,set:v=>{time=v;}});Object.defineProperty(media,'duration',{value:60});card.querySelector('[data-media-seek="5"]').click();assert(time===15,'Позиция '+time);});
         await run('Повтор аудио A/B и сброс',()=>{const card=qaReset('audio');const media=card.querySelector('audio');let time=2;Object.defineProperty(media,'currentTime',{get:()=>time,set:v=>{time=v;}});card.querySelector('[data-media-loop="a"]').click();time=8;card.querySelector('[data-media-loop="b"]').click();assert(media.dataset.loopStart==='2'&&media.dataset.loopEnd==='8','Не заданы границы');card.querySelector('[data-media-loop="clear"]').click();assert(!media.dataset.loopStart&&!media.dataset.loopEnd,'Повтор не сброшен');});
-        await run('Домашняя работа и возврат',async()=>{qaReset();pageContent.querySelector('[data-student-workspace-tab="homework"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='homework','Домашняя работа не открылась');pageContent.querySelector('[data-student-workspace-tab="lesson"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='lesson','Нет возврата');});
-        await run('Навигация урока доступна на компьютере и открывается кнопкой на телефоне',async()=>{
+        await run('Домашняя работа и возврат',async()=>{qaReset();pageContent.querySelector('[data-student-select-section][data-student-section-tab="homework"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='homework','Домашняя работа не открылась');pageContent.querySelector('[data-student-select-section][data-student-section-tab="lesson"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='lesson','Нет возврата');});
+        await run('В уроке нет меню сайта, выход возвращает к списку и меню',async()=>{
             qaReset();
-            const sidebar=document.getElementById('studentSidebar'),menu=document.getElementById('studentMenuToggle');
-            const mobile=matchMedia('(max-width: 700px)').matches;
+            const sidebar=document.getElementById('studentSidebar'),tabs=document.querySelector('.tab-bar');
+            const mobile=matchMedia('(max-width: 700px)').matches,shown=element=>element.getClientRects().length>0;
             assert(document.body.classList.contains('lesson-focus'),'Не включён режим урока');
-            if(mobile){
-                assert(sidebar.inert,'Закрытое мобильное меню доступно для фокуса');
-                assert(getComputedStyle(menu).display!=='none','Нет кнопки мобильного меню');
-                menu.click();assert(!sidebar.inert&&sidebar.classList.contains('open'),'Мобильное меню не открылось');
-                assert(menu.getAttribute('aria-expanded')==='true','Не объявлено открытие меню');
-                document.getElementById('studentSidebarBackdrop').click();
-                assert(sidebar.inert&&!sidebar.classList.contains('open'),'Мобильное меню не закрылось');
-            }else{
-                assert(!sidebar.inert,'Левая панель заблокирована внутри урока');
-                assert(getComputedStyle(sidebar).visibility==='visible','Панель не видна на компьютере');
-                const link=sidebar.querySelector('[data-view="lessons"]');
-                link.focus();assert(document.activeElement===link,'Пункт меню недоступен с клавиатуры');
-                link.click();for(let i=0;i<10;i++)await Promise.resolve();assert(!selectedLessonId&&!openedLesson,'Клик по меню не выводит из урока');
-                qaReset();
-            }
-            pageContent.querySelector('[data-back-to-lessons]').click();
-            for(let i=0;i<10;i++)await Promise.resolve();
-            assert(!document.body.classList.contains('lesson-focus'),'Не вышел из режима урока');
-            assert(sidebar.inert===mobile,'Навигация не восстановилась');
+            assert(!shown(sidebar)&&!shown(tabs)&&!shown(document.querySelector('.topbar')),'Меню мешает уроку');
+            const back=pageContent.querySelector('[data-back-to-lessons]');
+            assert(shown(back)&&back.getBoundingClientRect().height>=44,'Кнопка выхода мала или скрыта');
+            back.click();for(let i=0;i<10;i++)await Promise.resolve();
+            assert(!document.body.classList.contains('lesson-focus')&&!selectedLessonId,'Не вышел из режима урока');
+            assert(shown(tabs)===mobile&&shown(sidebar)===!mobile,'Навигация не восстановилась');
+            (mobile?tabs:sidebar).querySelector('[data-view="calendar"]').click();for(let i=0;i<10;i++)await Promise.resolve();
+            assert(activeView==='calendar','Меню не переключает раздел');
+            qaReset();
         });
         await run('Домашняя работа ученика: срок, открытие нужного класса и сдача',async()=>{
             const beforeClient=window.supabaseClient;let state='not_started';const calls=[];

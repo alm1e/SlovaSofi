@@ -439,3 +439,11 @@ const staffLabels = SlovaI18n.locales({
         removed: "Teacher access removed.", error: "Could not update access:"
     }
 });
+
+globalThis.SlovaTeacherShellCopy = {
+    ua: { more: "Інші дії", nextClass: "Наступне заняття", noNextClass: "Не заплановано", classLessons: "Уроки класу", addStudent: "+ Учень", deleteClass: "Видалити клас", allLevels: "Усі рівні", level: "Рівень {level}", assign: "Призначити", edit: "Змінити", schoolStudents: "Учні SlovaSofi", privateStudents: "Особисті учні", belonging: "Належність" },
+    ru: { more: "Другие действия", nextClass: "Следующее занятие", noNextClass: "Не запланировано", classLessons: "Уроки класса", addStudent: "+ Ученик", deleteClass: "Удалить класс", allLevels: "Все уровни", level: "Уровень {level}", assign: "Назначить", edit: "Изменить", schoolStudents: "Ученики SlovaSofi", privateStudents: "Личные ученики", belonging: "Принадлежность" },
+    en: { more: "More actions", nextClass: "Next class", noNextClass: "Not scheduled", classLessons: "Class lessons", addStudent: "+ Student", deleteClass: "Delete class", allLevels: "All levels", level: "Level {level}", assign: "Assign", edit: "Edit", schoolStudents: "SlovaSofi students", privateStudents: "Personal students", belonging: "Belongs to" },
+    sk: { more: "Ďalšie akcie", nextClass: "Najbližšia hodina", noNextClass: "Nie je naplánovaná", classLessons: "Lekcie triedy", addStudent: "+ Žiak", deleteClass: "Odstrániť triedu", allLevels: "Všetky úrovne", level: "Úroveň {level}", assign: "Priradiť", edit: "Upraviť", schoolStudents: "Žiaci SlovaSofi", privateStudents: "Súkromní žiaci", belonging: "Zaradenie" },
+    kk: { more: "Басқа әрекеттер", nextClass: "Келесі сабақ", noNextClass: "Жоспарланбаған", classLessons: "Сынып сабақтары", addStudent: "+ Оқушы", deleteClass: "Сыныпты жою", allLevels: "Барлық деңгейлер", level: "{level} деңгейі", assign: "Тағайындау", edit: "Өзгерту", schoolStudents: "SlovaSofi оқушылары", privateStudents: "Жеке оқушылар", belonging: "Тиесілігі" }
+};

@@ -92,10 +92,10 @@ window.qaRunLessonImprovements=async function(){
    }else{
      assert(monitor.getClientRects().length&&!toggle.getClientRects().length,'Desktop answers are not visible');
      pageContent.querySelector('.lesson-workspace-main').style.minHeight='210vh';
-     window.scrollTo({top:350,behavior:'instant'});
+     window.scrollTo({top:450,behavior:'instant'});
      const topbar=document.querySelector('.topbar').getBoundingClientRect();
      const box=rail.getBoundingClientRect();
-     assert(box.top>=topbar.bottom-1&&box.top<=topbar.bottom+20&&box.bottom<=innerHeight+1,'Sticky rail overlaps the header or loses controls');
+     assert(box.top>=topbar.bottom-1&&box.top<=topbar.bottom+20&&box.bottom<=innerHeight+1,`Sticky rail overlaps the header or loses controls: rail ${box.top}–${box.bottom}, header ${topbar.bottom}, window ${innerHeight}, scroll ${scrollY}`);
      window.scrollTo({top:0,behavior:'instant'});
    }
  });

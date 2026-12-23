@@ -178,9 +178,18 @@
   const loaded=new Promise(resolve=>{frame.onload=resolve;});frame.srcdoc='<link rel="stylesheet" href="'+href+'"><a class="btn-card-green-cta">Войти</a><a class="btn-custom-lg">Курсы</a>';document.body.append(frame);await loaded;
   try {for(const theme of ['light','dark']){frame.contentDocument.documentElement.dataset.theme=theme;for(const button of frame.contentDocument.querySelectorAll('a')){const style=frame.contentWindow.getComputedStyle(button);assert(style.backgroundImage.includes('19, 121, 79'),'Цвет публичной кнопки отличается: '+theme);assert(style.color==='rgb(255, 255, 255)','Нечитаемый текст публичной кнопки: '+theme);}}}finally{frame.remove();}
  });
- await run('Белые кнопки на зелёных панелях классов в светлой теме',()=>{
-  const previous=currentTheme,container=document.createElement('section');container.innerHTML='<div class="toolbar class-toolbar"><button class="button secondary" aria-pressed="true">Активные</button><button class="button secondary" aria-pressed="false">Архив</button><button class="button secondary">Создать класс</button></div>';document.body.append(container);
-  try {setTheme('light');const styles=[...container.querySelectorAll('button')].map(button=>getComputedStyle(button));assert(styles.every(style=>style.backgroundColor==='rgb(255, 255, 255)'&&style.backgroundImage==='none'),'Кнопки не белые');assert(styles.every(style=>style.color==='rgb(17, 103, 68)'),'Текст не зелёный');assert(styles[0].boxShadow!==styles[1].boxShadow,'Не видна активная вкладка');}finally{setTheme(previous);container.remove();}
+ await run('Переключатель списков и меню «ещё» читаемы и работают с клавиатуры',()=>{
+  const before={data,view:activeView,theme:currentTheme};
+  try{
+   exitLessonWorkspace();activeView='classes';classArchiveView=false;searchQuery='';
+   data={...data,classes:[{id:'menu-test',name:'Меню',course:'A1',students:['Ученик'],archivedAt:null}]};render();
+   for(const theme of ['light','dark']){setTheme(theme);const [on,off]=[...pageContent.querySelectorAll('.segments button')].map(button=>getComputedStyle(button));assert(on.backgroundColor!==off.backgroundColor&&on.color!==off.color,'Не видна активная вкладка: '+theme);}
+   const menu=pageContent.querySelector('.class-card .more-menu'),summary=menu.querySelector('summary');
+   summary.click();assert(menu.open,'Меню не открылось');
+   const list=menu.querySelector('.more-menu-list').getBoundingClientRect();assert(list.left>=0&&list.right<=innerWidth,'Меню выходит за экран');
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(!menu.open&&document.activeElement===summary,'Escape не закрыл меню');
+   summary.click();document.body.click();assert(!menu.open,'Щелчок мимо не закрыл меню');
+  }finally{data=before.data;activeView=before.view;setTheme(before.theme);render();}
  });
  await run('Журнал действий: дата, автор и безопасное отображение',async()=>{
   const ctx={api:{listAuditLog:async()=>[{id:1,action:'class.archived',entity_label:'<img src=x onerror=bad()>',actor_name:'Автор',created_at:'2026-11-16T10:00:00Z'}]},client:{},language:'ru',openModal,modalCard};

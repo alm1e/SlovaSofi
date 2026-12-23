@@ -14,7 +14,7 @@
 .phrase-list .phrase-copy { display: grid; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
 .phrase-list .phrase-copy strong { color: var(--phrase-ink); font-size: clamp(17px, 2vw, 22px); font-weight: 600; line-height: 1.4; }
 .phrase-list .phrase-copy > span { color: var(--phrase-muted); font-size: clamp(14px, 1.5vw, 17px); line-height: 1.5; }
-.phrase-list .phrase-hint, .phrase-list .phrase-status { color: var(--phrase-muted); font-size: 12px; line-height: 1.5; }
+.phrase-list .phrase-hint, .phrase-list .phrase-status { color: var(--phrase-muted); font-size: 13px; line-height: 1.5; }
 .phrase-list .phrase-status:empty { display: none; }
 .phrase-list .phrase-saved { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--phrase-line); font-size: 14px; }
 .phrase-list summary { cursor: pointer; color: var(--phrase-accent); }

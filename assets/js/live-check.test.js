@@ -90,16 +90,17 @@ test("automatic submissions remain serialized so concurrent edits cannot overwri
     assert.deepEqual(JSON.parse(JSON.stringify(started)), [["first"], ["second"]]);
 });
 test("live feedback grades filled fields, leaves empty fields neutral, and clears results for drafts", () => {
-    const ctx = vm.createContext({ Event, text: (key) => key });
+    const ctx = vm.createContext({ Event, window: {}, text: (key) => key });
     vm.runInContext(readFunction(student, "applyAnswerResult", "    "), ctx);
     const field = (value) => ({
         value, classes: new Set(), attributes: {},
-        classList: { toggle(name, enabled) { enabled ? this.owner.classes.add(name) : this.owner.classes.delete(name); } },
+        classList: { toggle(name, enabled) { enabled ? this.owner.classes.add(name) : this.owner.classes.delete(name); }, contains(name) { return this.owner.classes.has(name); } },
+        matches() { return this.classes.size > 0; },
         setAttribute(name, value) { this.attributes[name] = value; }
     });
     const fields = [field("answer"), field("")];
     fields.forEach((input) => { input.classList.owner = input; });
-    const feedback = {};
+    const feedback = { classList: { contains: (name) => feedback.className.includes(name) } };
     const element = {
         querySelectorAll: (selector) => selector === "[data-match-answer]" ? [] : fields,
         querySelector: (selector) => selector === "[data-answer-feedback]" ? feedback : null
