@@ -528,9 +528,7 @@
                 : "";
             const transcriptAvailable = activity.transcript
                 && (!activity.transcriptAfterSubmit || questions.every(({ saved }) => saved?.draft !== true && hasAnswerResponse(saved?.response)));
-            const transcript = activity.transcript
-                ? `<details class="student-listening-transcript" ${transcriptAvailable ? "" : "hidden"}><summary>${escapeHtml(text("transcript"))}</summary><p>${escapeHtml(activity.transcript).replace(/\n/g, "<br>")}</p></details>`
-                : "";
+            const transcript = transcriptMarkup(activity.transcript, !transcriptAvailable);
             return `<section class="student-activity-group">
                 <header class="student-activity-group-heading"><span class="student-activity-number">${index + 1}</span><h3>${escapeHtml(activity.prompt || text("activity"))}</h3></header>
                 ${window.SlovaActivityUI.renderMetadata(activity)}${listening}
@@ -544,6 +542,15 @@
             </section>`;
         }
         return renderActivityItem(activity, index, null, progressForActivity(openedLesson, activity));
+    }
+
+    function hintsMarkup(activity) {
+        const hints = [activity.settings?.hints, activity.hints].find(Array.isArray) || [];
+        return hints.map((hint, hintIndex) => `<div><button type="button" class="student-hint" data-show-hint="${hintIndex}">${escapeHtml(text("hint"))} ${hintIndex + 1}</button><span data-hint-content hidden>${escapeHtml(hint)}</span></div>`).join("");
+    }
+
+    function transcriptMarkup(transcript, hidden = false) {
+        return transcript ? `<details class="student-listening-transcript" ${hidden ? "hidden" : ""}><summary>${escapeHtml(text("transcript"))}</summary><p>${escapeHtml(transcript).replace(/\n/g, "<br>")}</p></details>` : "";
     }
 
     function renderActivityItem(activity, index, questionIndex, saved) {
@@ -568,12 +575,11 @@
             const savedParts = Array.isArray(savedResponse) ? [...savedResponse] : [];
             const parts = dragGapParts || String(activity.content || "").split("___");
             const blankCount = Math.max(parts.length - 1, Number(activity.blankCount) || 0);
-            const hints = Array.isArray(activity.settings?.hints) ? activity.settings.hints : activity.hints || [];
             body = `<div class="student-activity-content student-fill-text lesson-fill-text">${window.SlovaActivityUI.renderBlankText(parts, Array.from({length:blankCount}, (_, partIndex) => {
                 const value = savedParts[partIndex] || "";
                 const result = !dragGapParts && !saved?.draft && value.trim() ? saved?.blankResults?.[partIndex] : undefined;
                 return `<input class="student-inline-answer ${result === true ? "blank-correct" : result === false ? "blank-incorrect" : ""}" data-blank-answer ${dragGapParts || activity.bankOnly ? 'data-gap-card-only inputmode="none"' : ""} value="${escapeHtml(value)}" aria-invalid="${result === false}" aria-label="${escapeHtml(text("yourAnswer"))} ${partIndex + 1}" autocomplete="off">`;
-            }))}</div>` + `${hints.map((hint, hintIndex) => `<div><button type="button" class="student-hint" data-show-hint="${hintIndex}">${escapeHtml(text("hint"))} ${hintIndex + 1}</button><span data-hint-content hidden>${escapeHtml(hint)}</span></div>`).join("")}`;
+            }))}</div>`+ hintsMarkup(activity);
             body = window.SlovaBlankCards.render(body,activity.wordBank || [],activity.gapLayout || activity.settings?.gapLayout,language);
             controls = `<input type="hidden" data-answer-kind="blanks">`;
         } else if (activity.type === "multiple-choice" || activity.type === "one-of-many") {
@@ -672,12 +678,14 @@
                 ? `<iframe class="student-activity-video" src="${escapeHtml(embed)}" title="${escapeHtml(activity.prompt || text("activity"))}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
                 : source ? `<${activity.type} class="student-activity-media" controls preload="metadata" data-enhanced-media data-media-position-key="${escapeHtml(`${user?.id || ""}:${openedLesson?.id || ""}:${index}`)}"><source src="${escapeHtml(source)}"></${activity.type}>` : `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`;
             const mediaTools = source && !embed ? `<div class="student-activity-actions"><button class="button secondary small" type="button" data-media-seek="-5">${escapeHtml(text("seekBack"))}</button><button class="button secondary small" type="button" data-media-seek="5">${escapeHtml(text("seekForward"))}</button><label>${escapeHtml(text("speed"))} <select data-media-speed><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><button class="button secondary small" type="button" data-media-loop="a">${escapeHtml(text("loopA"))}</button><button class="button secondary small" type="button" data-media-loop="b">${escapeHtml(text("loopB"))}</button><button class="button secondary small" type="button" data-media-loop="clear">${escapeHtml(text("clearLoop"))}</button></div>` : "";
-            body = mediaPlayer + mediaTools;
+            body = mediaPlayer + mediaTools
+                + (activity.settings?.hideTranscript === false ? transcriptMarkup(activity.settings.transcript) : "");
         } else if (activity.type === "link-button") {
             body = window.SlovaActivityUI.renderLinkButton(activity, language);
         } else {
             body = activity.content ? `<div class="student-activity-content">${escapeHtml(activity.content).replace(/\n/g, "<br>")}</div>` : `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`;
         }
+        if (["table", "open-answer", "find-error"].includes(activity.type)) body += hintsMarkup(activity);
         const incompleteResponse = Array.isArray(savedResponse) && (dragGapParts || ["fill-blank", "table", "match", "columns", "one-of-many"].includes(activity.type))
             && savedResponse.some((value) => !value.trim());
         const photoPending=interactivePhoto&&pendingDrafts.has(activityDraftKey(index,null));
@@ -692,7 +700,7 @@
             : "";
         const photoRetry = interactivePhoto ? `<button type="button" class="button secondary small" data-retry-answer-save data-photo-retry-save ${photoPending&&saveState==='error'?'':'hidden'}>${escapeHtml(text('retrySave'))}</button>` : '';
         const recordingSubmit = activity.type === "pronunciation-recording"
-            ? `<button class="button small" type="button" data-submit-answer>${escapeHtml(text("save"))}</button>` : "";
+            ? `<button class="button small" type="button" data-submit-answer>${escapeHtml(shellText("sendRecording"))}</button>` : "";
         const submitMarkup = !canSubmit ? feedbackMarkup + photoRetry
             : isQuestion ? `${controls}${recordingSubmit}`
                 : `<div class="student-activity-actions">${controls}${recordingSubmit}</div>${feedbackMarkup}`;
@@ -768,8 +776,13 @@
         pageContent.querySelector("[data-student-section] > h2")?.focus({ preventScroll: true });
     }
 
+    // Hidden notes are not sent to the student, so a position in the list is not the activity index.
+    function activityAt(lesson, index) {
+        return activitiesFor(lesson).find((activity) => activity.index === Number(index));
+    }
+
     function lessonWriteIdentity(lesson, index, lessonId) {
-        const activity = lesson?.id === lessonId ? activitiesFor(lesson).find(activity => activity.index === Number(index)) : null;
+        const activity = lesson?.id === lessonId ? activityAt(lesson, index) : null;
         if (!activity?.id || !lesson.revision) throw new Error(text('lessonChanged'));
         return {activityId:activity.id,lessonRevision:lesson.revision};
     }
@@ -816,6 +829,13 @@
 
     function responseForActivity(element) {
         const kind = element.querySelector("[data-answer-kind]")?.dataset.answerKind;
+        if (!kind) {
+            const cards = [...element.querySelectorAll("[data-flashcard-card]")];
+            if (!cards.length) return "";
+            const ratings = cards.map(() => "");
+            cards.forEach((card) => { ratings[Number(card.dataset.cardIndex)] = card.dataset.rating || ""; });
+            return ratings;
+        }
         if (kind === "photo") return JSON.stringify(window.SlovaPhotoEditor.value(element));
         if (kind === "words") {
             return [...element.querySelectorAll("[data-word-answer] [data-remove-word], [data-word-answer] [data-locked-word]")].map((button) => button.dataset.removeWord ?? button.dataset.lockedWord);
@@ -1006,7 +1026,7 @@
         const backup = backupAnswer(lessonId, activityIndex, questionId, snapshot);
         updateSaveStatus("saving");
         const identity = lessonWriteIdentity(openedLesson, activityIndex, lessonId);
-        const activity = activitiesFor(openedLesson)[activityIndex];
+        const activity = activityAt(openedLesson, activityIndex);
         const answerActivity = questionId ? activity?.questions?.find((question) => question.questionId === questionId) : activity;
         const autoSubmit = shouldAutoCheckAnswer(answerActivity, snapshot);
         const save = draftSaveQueue.catch((error) => {
@@ -1265,7 +1285,7 @@
             };
             activeRecorders.set(activityElement, { recorder, finished, maxTimer });
             recorder.start();
-            const maxSeconds = Math.max(5, Math.min(300, Number(activitiesFor(lesson)[activityIndex]?.settings?.maxSeconds) || 60));
+            const maxSeconds = Math.max(5, Math.min(300, Number(activityAt(lesson, activityIndex)?.settings?.maxSeconds) || 60));
             maxTimer = window.setTimeout(() => {
                 if (recorder.state !== "inactive") recorder.stop();
             }, maxSeconds * 1000);
@@ -1589,7 +1609,7 @@
         });
         pageContent.querySelectorAll("[data-hotspot-index]").forEach((button) => button.addEventListener("click", () => {
             const activity = button.closest("[data-activity-index]");
-            const hotspot = openedLesson && activitiesFor(openedLesson)[Number(activity?.dataset.activityIndex)]?.hotspots?.[Number(button.dataset.hotspotIndex)];
+            const hotspot = openedLesson && activityAt(openedLesson, activity?.dataset.activityIndex)?.hotspots?.[Number(button.dataset.hotspotIndex)];
             const detail = activity?.querySelector("[data-hotspot-detail]");
             if (!hotspot || !detail) return;
             activity.querySelectorAll("[data-hotspot-index]").forEach((marker) => marker.classList.toggle("is-active", marker === button));
@@ -1745,13 +1765,7 @@
                 card.querySelectorAll("[data-flashcard-rating]").forEach((choice) => {
                     choice.setAttribute("aria-pressed", String(choice.dataset.flashcardRating === rating));
                 });
-                const cardElements = [...activity.querySelectorAll("[data-flashcard-card]")];
-                const ratings = Array.from({ length: cardElements.length }, () => "");
-                cardElements.forEach((item) => {
-                    const index = Number(item.dataset.cardIndex);
-                    if (Number.isInteger(index)) ratings[index] = item.dataset.rating || "";
-                });
-                ratings[cardIndex] = rating;
+                const ratings = responseForActivity(activity);
                 const hardOnly = activity.querySelector("[data-flashcards-hard-only]")?.getAttribute("aria-pressed") === "true";
                 card.hidden = hardOnly && rating === "know";
                 const deck=activity.querySelector("[data-flashcard-deck]");if(deck)window.SlovaFlashcardDeck.refresh(deck);
@@ -1931,7 +1945,7 @@
             || metadata.full_name || metadata.name || user?.email || text("profileRole");
         const identity = `<div class="popover-email">${escapeHtml(user?.email || "")}</div>`;
         const action = `<button class="popover-action danger" type="button" data-popover-action="logout"><span aria-hidden="true">↪</span>${escapeHtml(text("logout"))}</button>`;
-        openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(text("profileRole"))}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(shellText("language"))}">${languageChoices.map((code) => `<button type="button" class="language-button ${code === language ? "active" : ""}" data-lang="${code}" aria-pressed="${code === language}">${code === "kk" ? "ҚАЗ" : code.toUpperCase()}</button>`).join("")}</div>${SlovaAppearance.choices({ look: shellText("look"), menu: shellText("lookMenu"), sage: shellText("lookSage"), dark: shellText("lookDark") })}<div class="popover-divider"></div>${action}`, "profile");
+        openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(text("profileRole"))}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(shellText("language"))}">${languageChoices.map((code) => `<button type="button" class="language-button ${code === language ? "active" : ""}" data-lang="${code}" aria-pressed="${code === language}">${code === "kk" ? "ҚАЗ" : code.toUpperCase()}</button>`).join("")}</div><div class="popover-divider"></div>${action}`, "profile");
     }
 
     function showNotifications(button) {

@@ -140,6 +140,10 @@ function normalizedSettings(value: unknown): JsonRecord | undefined {
     return Object.keys(safe).length ? safe : undefined;
 }
 
+function listeningTranscript(settings: JsonRecord | undefined): string {
+    return settings?.hideTranscript === false || settings?.transcriptAfterSubmit === true ? stringValue(settings?.transcript).slice(0, 20000) : "";
+}
+
 function publicActivitySettings(type: string, settings: JsonRecord | undefined): JsonRecord | undefined {
     if (!settings) return undefined;
     const keysByType: Record<string, string[]> = {
@@ -152,21 +156,23 @@ function publicActivitySettings(type: string, settings: JsonRecord | undefined):
         "true-false": ["allowNotStated", "explanation", "choiceLabels"],
         table: ["cellOptions", "hints"],
         columns: ["categories"],
-        "open-answer": ["allowAttachments", "essay"],
+        "open-answer": ["allowAttachments", "essay", "hints"],
         image: ["imageSize"],
         "link-button": ["buttonText"],
         audio: ["transcript", "hideTranscript"],
         "interactive-image": [],
         vocabulary: [],
         text: ["note", "noteColor", "noteCollapsed"],
-        "listening-questions": ["maxPlays", "transcript", "transcriptAfterSubmit"],
-        "find-error": [],
+        "listening-questions": ["maxPlays", "transcriptAfterSubmit"],
+        "find-error": ["hints"],
         "pronunciation-recording": ["maxSeconds"]
     };
     const result: JsonRecord = {};
     for (const key of [...(keysByType[type] || []), "description", "helperText"]) {
         if (settings[key] !== undefined) result[key] = settings[key];
     }
+    // The student receives a transcript only when the teacher chose to show it.
+    if (type === "audio" && settings.hideTranscript !== false) delete result.transcript;
     return Object.keys(result).length ? result : undefined;
 }
 
@@ -442,7 +448,7 @@ function safeActivity(activity: Activity): Record<string, unknown> {
                 type: activity.type,
                 prompt,
                 content: activity.content,
-                transcript: stringValue(settings?.transcript).slice(0, 20000),
+                transcript: listeningTranscript(settings),
                 transcriptAfterSubmit: settings?.transcriptAfterSubmit === true,
                 maxPlays: Math.max(0, Math.min(20, Number(settings?.maxPlays) || 0)),
                 questions: activity.questions.map((question) => ({
@@ -596,7 +602,7 @@ function safeActivity(activity: Activity): Record<string, unknown> {
                 type: activity.type,
                 prompt,
                 content: activity.content,
-                transcript: stringValue(settings?.transcript).slice(0, 20000),
+                transcript: listeningTranscript(settings),
                 transcriptAfterSubmit: settings?.transcriptAfterSubmit === true,
                 maxPlays: Math.max(0, Math.min(20, Number(settings?.maxPlays) || 0)),
                 questions: [],

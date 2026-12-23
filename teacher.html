@@ -4,27 +4,10 @@
     <meta charset="UTF-8">
     <script src="assets/js/locales.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#f2f7f6">
+    <meta name="theme-color" content="#cfdfd8" data-dark="#0b1613">
     <title>Кабинет преподавателя | SlovaSofi</title>
     <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
-    <script>
-        (() => {
-            let savedTheme = null;
-            try {
-                savedTheme = localStorage.getItem("slovasofiTeacherTheme");
-            } catch (error) {
-                console.error("Could not read the teacher theme preference.", error);
-            }
-            const hour = new Date().getHours();
-            const theme = savedTheme === "light" || savedTheme === "dark"
-                ? savedTheme
-                : hour < 7 || hour >= 18 ? "dark" : "light";
-            if (theme === "dark") {
-                document.documentElement.dataset.theme = "dark";
-            }
-        })();
-    </script>
-    <script src="assets/js/appearance.js"></script>
+    <script src="assets/js/theme.js"></script>
     <link rel="stylesheet" href="assets/css/fonts.css">
     <link rel="stylesheet" href="assets/css/teacher.css">
     <link rel="stylesheet" href="assets/css/image-gallery.css">
@@ -92,7 +75,7 @@
 <button class="language-button" type="button" data-lang="sk" aria-label="Slovenčina">SK</button>
 <button class="language-button" type="button" data-lang="kk" aria-label="Қазақша">ҚАЗ</button>
                 </div>
-                <button class="icon-button theme-toggle" id="themeToggle" type="button" aria-label="Увімкнути нічну тему" title="Увімкнути нічну тему" aria-pressed="false">
+                <button class="icon-button theme-toggle" id="themeToggle" type="button" data-theme-toggle aria-label="Увімкнути нічну тему" title="Увімкнути нічну тему" aria-pressed="false">
                     <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/><path d="M16.5 3.5v4M14.5 5.5h4"/></svg>
                     <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
                 </button>

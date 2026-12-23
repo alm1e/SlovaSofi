@@ -533,7 +533,7 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 .lesson-section-number { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 9px; background: #dce9df; color: #365d40; font-size: 13px; font-weight: 800; }
 .lesson-section-label { overflow: hidden; color: #2f4535; font-size: 14px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .lesson-section-tools { display: flex; gap: 1px; }
-.lesson-section-tools button { width: 25px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #6a7d6d; }
+.lesson-section-tools button { width: 25px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
 .lesson-section-tools button:hover:not(:disabled) { background: #e7efe7; color: var(--purple); }
 .lesson-section-tools button:disabled { opacity: .35; cursor: default; }
 .lesson-add-section { width: 100%; min-height: 42px; margin-top: 12px; border-color: #d2deed; border-radius: 11px; background: #f9fbff; font-size: 13px; font-weight: 700; }
@@ -891,7 +891,6 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 :root[data-theme="dark"] .lesson-section-row:not(.active) .lesson-section-select:hover { background: var(--surface-raised); }
 :root[data-theme="dark"] .lesson-section-number { background: var(--track); color: #c4dec8; }
 :root[data-theme="dark"] .lesson-section-label { color: #e0e5e1; }
-:root[data-theme="dark"] .lesson-section-tools button { color: var(--muted); }
 :root[data-theme="dark"] .lesson-section-tools button:hover:not(:disabled) { background: var(--track); color: #c4dec8; }
 :root[data-theme="dark"] .lesson-add-section { border-color: var(--line); background: var(--surface-raised); color: #dce3dd; }
 :root[data-theme="dark"] .lesson-add-section:hover { border-color: #5c7761; background: var(--surface-raised); }

@@ -20,7 +20,7 @@ function studentContext() {
         structuredClone, console, Event, Map, JSON, window: {}, homeworkTasks: [], draftStore, saveState: "saved", backupFailed: false, savingAnswers: 0,
         openedLesson: { id: "lesson", activities: [{ type: "fill-blank", gradable: true }] },
         selectedLessonId: "lesson", user: { id: "student" },
-        activitiesFor: (lesson) => lesson.activities,
+        activitiesFor: (lesson) => lesson.activities.map((activity, index) => ({ index, ...activity })),
         lessonWriteIdentity: () => ({ activityId: "block-id", lessonRevision: "revision" }),
         draftSaveQueue: Promise.resolve(), pendingDrafts: new Map(), draftSaveTimers: new Map(),
         pageContent: { querySelectorAll: () => [element], querySelector: () => null },
@@ -32,7 +32,7 @@ function studentContext() {
         setTimeout: (callback, delay) => { ctx.timer = { callback, delay }; return 1; },
         clearTimeout() {}
     });
-    vm.runInContext(["hasAnswerResponse", "shouldAutoCheckAnswer", "backupAnswer", "updateSaveStatus", "saveFindErrorEvent", "queueDraftSave", "activityDraftKey", "scheduleDraftSave"].map((name) => readFunction(student, name, "    ")).join("\n"), ctx);
+    vm.runInContext(["activityAt", "hasAnswerResponse", "shouldAutoCheckAnswer", "backupAnswer", "updateSaveStatus", "saveFindErrorEvent", "queueDraftSave", "activityDraftKey", "scheduleDraftSave"].map((name) => readFunction(student, name, "    ")).join("\n"), ctx);
     return { ctx, element, calls, results };
 }
 test("automatic checks use server grading; empty answers, media, flashcards and recordings remain drafts", async () => {
@@ -51,6 +51,14 @@ test("automatic checks use server grading; empty answers, media, flashcards and 
     await ctx.queueDraftSave("lesson", "0", 0, null, element.response);
     assert.equal(calls.at(-1).action, "save-draft");
     assert.equal(ctx.shouldAutoCheckAnswer({ type: "open-answer", reviewRequired: true }, { text: "Written answer", attachments: [] }), true);
+});
+test("a block after a hidden note is graded by its own index, not by its place in the list", async () => {
+    const { ctx, element, calls, results } = studentContext();
+    ctx.openedLesson.activities = [{ type: "flashcards", index: 0 }, { type: "fill-blank", gradable: true, index: 2 }];
+    element.dataset.activityIndex = "2";
+    await ctx.queueDraftSave("lesson", "2", 2, null, element.response);
+    assert.equal(calls[0].action, "submit");
+    assert.equal(results[0].result.correct, true);
 });
 test("group questions are checked individually with their stable question identity", async () => {
     const { ctx, calls } = studentContext();

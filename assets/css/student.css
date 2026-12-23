@@ -34,6 +34,7 @@
 .student-platform .student-activity-main { min-width: 0; flex: 1; }
 .student-platform .student-activity-main h3 { margin: 4px 0 10px; font-size: 15px; }
 .student-platform .student-activity-content { color: #435448; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.student-platform p.student-activity-content { white-space: pre-line; }
 .student-platform .student-activity-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .student-platform .student-activity-actions .button:disabled { cursor: wait; opacity: .6; }
 .student-platform .student-answer-feedback { min-height: 20px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }

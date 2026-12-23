@@ -108,23 +108,20 @@
         await run('Перемотка аудио',()=>{const card=qaReset('audio');const media=card.querySelector('audio');let time=10;Object.defineProperty(media,'currentTime',{get:()=>time,set:v=>{time=v;}});Object.defineProperty(media,'duration',{value:60});card.querySelector('[data-media-seek="5"]').click();assert(time===15,'Позиция '+time);});
         await run('Повтор аудио A/B и сброс',()=>{const card=qaReset('audio');const media=card.querySelector('audio');let time=2;Object.defineProperty(media,'currentTime',{get:()=>time,set:v=>{time=v;}});card.querySelector('[data-media-loop="a"]').click();time=8;card.querySelector('[data-media-loop="b"]').click();assert(media.dataset.loopStart==='2'&&media.dataset.loopEnd==='8','Не заданы границы');card.querySelector('[data-media-loop="clear"]').click();assert(!media.dataset.loopStart&&!media.dataset.loopEnd,'Повтор не сброшен');});
         await run('Домашняя работа и возврат',async()=>{qaReset();pageContent.querySelector('[data-student-select-section][data-student-section-tab="homework"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='homework','Домашняя работа не открылась');pageContent.querySelector('[data-student-select-section][data-student-section-tab="lesson"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='lesson','Нет возврата');});
-        await run('Вид кабинета ученика выбирается в профиле и запоминается',async()=>{
-  const root=document.documentElement,before={theme:root.dataset.theme,light:root.dataset.light,saved:['slovasofiTeacherTheme','slovasofiLightStyle'].map(key=>[key,localStorage.getItem(key)])};
+        await run('Тему меняет только кнопка с луной и солнцем, выбор действует до 7:00 или 18:00',()=>{
+  const root=document.documentElement,button=document.getElementById('studentThemeToggle'),key='slovasofiTeacherTheme',saved=localStorage.getItem(key);
+  const dark=()=>root.dataset.theme==='dark',page=()=>getComputedStyle(document.body).backgroundColor,bar=()=>document.querySelector('meta[name="theme-color"]').content;
+  const clock=()=>{const hour=new Date().getHours();return hour<7||hour>=18;};
   try{
    closePopover();showUserMenu(document.querySelector('.profile-trigger'));
-   const pick=look=>{document.querySelector('.popover-panel [data-look="'+look+'"]').click();return new Promise(resolve=>setTimeout(resolve,20));};
-   const state=()=>[...document.querySelectorAll('.popover-panel [data-look]')].filter(button=>button.getAttribute('aria-pressed')==='true').map(button=>button.dataset.look).join();
-   const page=()=>getComputedStyle(document.body).backgroundColor;const seen=[];
-   for(const look of ['menu','sage','dark']){await pick(look);seen.push(page());assert(state()===look,'Не отмечен вид: '+look+' / '+state());}
-   assert(new Set(seen).size===3,'Виды не отличаются: '+seen);assert(root.dataset.theme==='dark'&&localStorage.getItem('slovasofiTeacherTheme')==='dark','Тёмная тема не сохранена');
-   document.getElementById('studentThemeToggle').click();await new Promise(resolve=>setTimeout(resolve,20));
-   assert(page()===seen[1]&&localStorage.getItem('slovasofiLightStyle')==='sage','Кнопка с солнцем не вернула выбранный светлый вид');
-   assert(document.querySelector('meta[name="theme-color"]').content==='#cfdfd8','Не обновлён цвет строки браузера');
-  }finally{
-   closePopover();
-   for(const [key,value] of before.saved)value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
-   root.dataset.light=before.light;if(before.theme)root.dataset.theme=before.theme;else root.removeAttribute('data-theme');
-  }
+   assert(document.querySelector('.popover-panel')&&!document.querySelector('.popover-panel [data-look]'),'В профиле остался выбор темы');closePopover();
+   setTheme('light');const menu=getComputedStyle(document.querySelector('.sidebar')).backgroundColor;
+   assert(page()==='rgb(207, 223, 216)'&&menu==='rgb(20, 60, 54)'&&bar()==='#cfdfd8','Светлая тема — не тёмное меню с шалфеем: '+[page(),menu,bar()]);
+   button.click();assert(dark()&&page()==='rgb(11, 22, 19)'&&bar()==='#0b1613','Кнопка не включила тёмную тему');
+   const until=Number(localStorage.getItem(key).split(':')[1]);assert(until>Date.now()&&until<=Date.now()+86400000&&[7,18].includes(new Date(until).getHours()),'Неверный срок выбора: '+until);
+   button.click();assert(!dark(),'Кнопка не вернула светлую тему');
+   for(const old of [clock()?'light':'dark',(clock()?'light':'dark')+':'+(Date.now()-1000)]){localStorage.setItem(key,old);document.dispatchEvent(new Event('visibilitychange'));assert(dark()===clock(),'Тема не вернулась к времени суток: '+old);}
+  }finally{closePopover();saved===null?localStorage.removeItem(key):localStorage.setItem(key,saved);document.dispatchEvent(new Event('visibilitychange'));}
         });
         await run('В уроке нет меню сайта, выход возвращает к списку и меню',async()=>{
             qaReset();
@@ -140,6 +137,18 @@
             (mobile?tabs:sidebar).querySelector('[data-view="calendar"]').click();for(let i=0;i<10;i++)await Promise.resolve();
             assert(activeView==='calendar','Меню не переключает раздел');
             qaReset();
+        });
+        await run('Подсказки, расшифровка, кнопка записи и оценка карточек видны ученику',async()=>{
+            for(const type of ['table','open-answer','find-error']){
+                qaReset(type);openedLesson.sections[0].activities[0].settings={hints:['Подсказка QA']};render();
+                pageContent.querySelector('[data-show-hint]').click();assert(pageContent.querySelector('[data-hint-content]').offsetHeight>0,'Подсказка не открылась: '+type);
+            }
+            qaReset('audio');openedLesson.sections[0].activities[0].settings={transcript:'Текст аудио'};render();assert(!pageContent.querySelector('.student-listening-transcript'),'Скрытая расшифровка показана');
+            openedLesson.sections[0].activities[0].settings.hideTranscript=false;render();assert(pageContent.querySelector('.student-listening-transcript').textContent.includes('Текст аудио'),'Нет расшифровки');
+            qaReset('pronunciation-recording');openedLesson.sections[0].activities[0].reviewRequired=true;render();
+            const send=pageContent.querySelector('[data-submit-answer]').textContent;assert(send===shellText('sendRecording')&&send!==text('save'),'Неверная надпись: '+send);
+            const cards=qaReset('flashcards');cards.querySelector('[data-flashcard-rating="know"]').click();await flushDraftSaves();
+            assert(cards.querySelector('[data-answer-feedback]').textContent===text('progressSaved'),'Нет отметки о сохранении карточки');qaReset();
         });
         await run('Домашняя работа ученика: срок, открытие нужного класса и сдача',async()=>{
             const beforeClient=window.supabaseClient;let state='not_started';const calls=[];

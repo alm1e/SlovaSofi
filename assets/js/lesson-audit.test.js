@@ -17,7 +17,7 @@ test('sentence responses include locked tokens in DOM order',()=>{
 });
 test('student write identity uses the displayed block ID and revision rather than its array position',()=>{
     const ctx=vm.createContext({activitiesFor:lesson=>lesson.sections.flatMap(section=>section.activities),text:()=> 'reload'});
-    vm.runInContext(fn('lessonWriteIdentity'),ctx);
+    vm.runInContext(fn('activityAt')+fn('lessonWriteIdentity'),ctx);
     const lesson={id:'lesson',revision:'v2',sections:[{activities:[{id:'first',index:0},{id:'third',index:2}]}]};
     const result=ctx.lessonWriteIdentity(lesson,2,'lesson');assert.equal(result.activityId,'third');assert.equal(result.lessonRevision,'v2');
     assert.throws(()=>ctx.lessonWriteIdentity(lesson,1,'lesson'),/reload/);
@@ -28,7 +28,7 @@ test('error-finding student items retain draft controls without offering a whole
     const ctx=vm.createContext({language:'en',escapeHtml:value=>String(value??''),text:key=>key,questionItemLabel:index=>`Question ${index+1}`,window:{SlovaActivityUI:{renderMetadata:()=>''}}});
     ctx.window.SlovaExerciseFormat=require('./exercise-format.js');
     vm.runInContext(fs.readFileSync(`${__dirname}/find-error-ui.js`,'utf8'),ctx);
-    vm.runInContext(fn('renderActivityItem'),ctx);
+    vm.runInContext(fn('hintsMarkup')+fn('renderActivityItem'),ctx);
     for(const questionIndex of [null,0]){
         const html=ctx.renderActivityItem({type:'find-error',prompt:'Read',content:'Ja bad tu.',errorCount:1,gradable:true},2,questionIndex);
         assert.match(html,/data-find-errors/);assert.match(html,/data-answer-kind="find-error-v2"/);
@@ -49,7 +49,7 @@ test('independent word checks share the draft queue and capture the displayed le
         invokeLessonApi:payload=>{calls.push(payload);return new Promise(resolve=>resolvers.push(resolve));},
         updateLessonProgress:(...args)=>updates.push(args)
     });
-    vm.runInContext(fn('lessonWriteIdentity')+fn('saveFindErrorEvent'),ctx);
+    vm.runInContext(fn('activityAt')+fn('lessonWriteIdentity')+fn('saveFindErrorEvent'),ctx);
     const root={closest:()=>({dataset:{activityIndex:'2',questionId:'q2'}})};
     const first=ctx.saveFindErrorEvent(root,{id:'one',kind:'select',index:1});
     const second=ctx.saveFindErrorEvent(root,{id:'two',kind:'correction',index:1,value:'good'});

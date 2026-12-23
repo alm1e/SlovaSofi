@@ -6,8 +6,6 @@ const permissionLabels = [
 const roleLabels = { director: SlovaI18n.locales({ ua: "Директор", ru: "Директор", en: "Director" }), admin: SlovaI18n.locales({ ua: "Адміністратор", ru: "Администратор", en: "Administrator" }) };
 const ownerPermissions = Object.fromEntries(permissionLabels.map(([key]) => [key, true]));
 let currentLanguage = ["ua", "ru", "en", "sk", "kk"].includes(localStorage.getItem("siteLanguage")) ? localStorage.getItem("siteLanguage") : "ua";
-let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-let themeUpdateTimer = null;
 let currentUser = null;
 let workspaceAccess = { workspaceOwnerId: null, permissions: ownerPermissions, staff: [] };
 let calendarEvents = [];
@@ -1086,7 +1084,7 @@ function showUserMenu(button) {
     const action = currentUser
         ? `<button class="popover-action danger" type="button" data-popover-action="logout"><span aria-hidden="true">↪</span>${t("profile.logout")}</button>`
         : `<button class="popover-action" type="button" data-popover-action="login"><span aria-hidden="true">→</span>${t("profile.login")}</button>`;
-    openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${t("teacher.role")}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(t("language.label"))}">${[["ua", "UA"], ["ru", "RU"], ["en", "EN"], ["sk", "SK"], ["kk", "ҚАЗ"]].map(([code, label]) => `<button type="button" class="language-button ${code === currentLanguage ? "active" : ""}" data-lang="${code}" aria-pressed="${code === currentLanguage}">${label}</button>`).join("")}</div>${SlovaAppearance.choices({ look: shellText("look"), menu: shellText("lookMenu"), sage: shellText("lookSage"), dark: shellText("lookDark") })}<div class="popover-divider"></div>${action}`, "profile");
+    openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${t("teacher.role")}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(t("language.label"))}">${[["ua", "UA"], ["ru", "RU"], ["en", "EN"], ["sk", "SK"], ["kk", "ҚАЗ"]].map(([code, label]) => `<button type="button" class="language-button ${code === currentLanguage ? "active" : ""}" data-lang="${code}" aria-pressed="${code === currentLanguage}">${label}</button>`).join("")}</div><div class="popover-divider"></div>${action}`, "profile");
 }
 
 function initialsFor(name) {
@@ -1512,74 +1510,6 @@ function setLanguage(language) {
     }
 }
 
-function syncThemeToggle() {
-    const button = document.getElementById("themeToggle");
-    const label = t(currentTheme === "dark" ? "theme.switchToLight" : "theme.switchToDark");
-    button.setAttribute("aria-label", label);
-    button.title = label;
-    button.setAttribute("aria-pressed", String(currentTheme === "dark"));
-}
-
-function timeBasedTheme(date = new Date()) {
-    const hour = date.getHours();
-    return hour < 7 || hour >= 18 ? "dark" : "light";
-}
-
-function updateThemeFromTime() {
-    let savedTheme;
-    try {
-        savedTheme = localStorage.getItem("slovasofiTeacherTheme");
-    } catch (error) {
-        console.error("Could not read the teacher theme preference.", error);
-        return;
-    }
-    if (savedTheme === "light" || savedTheme === "dark") return;
-
-    const theme = timeBasedTheme();
-    if (theme !== currentTheme) applyTheme(theme);
-}
-
-function scheduleThemeUpdate() {
-    if (themeUpdateTimer !== null) window.clearTimeout(themeUpdateTimer);
-    if (document.hidden) return;
-
-    const now = new Date();
-    const nextChange = new Date(now);
-    if (now.getHours() < 7) {
-        nextChange.setHours(7, 0, 0, 0);
-    } else if (now.getHours() < 18) {
-        nextChange.setHours(18, 0, 0, 0);
-    } else {
-        nextChange.setDate(nextChange.getDate() + 1);
-        nextChange.setHours(7, 0, 0, 0);
-    }
-    themeUpdateTimer = window.setTimeout(() => {
-        updateThemeFromTime();
-        scheduleThemeUpdate();
-    }, Math.max(1000, nextChange.getTime() - now.getTime()));
-}
-
-function applyTheme(theme) {
-    currentTheme = theme;
-    if (theme === "dark") document.documentElement.dataset.theme = "dark";
-    else document.documentElement.removeAttribute("data-theme");
-    syncThemeToggle();
-}
-
-function setTheme(theme) {
-    if (theme !== "light" && theme !== "dark") return;
-    try {
-        localStorage.setItem("slovasofiTeacherTheme", theme);
-    } catch (error) {
-        console.error("Could not save the teacher theme preference.", error);
-        showToast(t("theme.saveError"));
-        return;
-    }
-    applyTheme(theme);
-    if (themeUpdateTimer !== null) window.clearTimeout(themeUpdateTimer);
-    themeUpdateTimer = null;
-}
-
 function setNavHidden(view, hidden) {
     document.querySelectorAll(`.nav-item[data-view="${view}"]`).forEach((button) => { button.hidden = hidden; });
 }
@@ -1595,7 +1525,6 @@ function translateStaticUI() {
         button.classList.toggle("active", button.dataset.lang === currentLanguage);
         button.setAttribute("aria-pressed", button.dataset.lang === currentLanguage ? "true" : "false");
     });
-    syncThemeToggle();
     document.getElementById("breadcrumb").textContent = activeView === "staff" ? staffText("title") : t(`page.${activeView}`);
     const staffNav = document.querySelector(".staff-nav-item");
     staffNav.hidden = !hasPermission("manage_teachers");
@@ -2875,7 +2804,7 @@ function renderSupplementaryPreview(activity) {
     if (activity.type === "listening-questions") {
         const source = previewMediaUrl(content);
         const transcript = typeof settings.transcript === "string" ? settings.transcript : "";
-        return `${source ? `<audio class="preview-media" controls preload="none" src="${escapeHtml(source)}" data-preview-media></audio>` : empty(text.empty)}${transcript && settings.transcriptAfterSubmit !== true ? `<details><summary>${text.transcript}</summary><p>${escapeHtml(transcript)}</p></details>` : ""}`;
+        return `${source ? `<audio class="preview-media" controls preload="none" src="${escapeHtml(source)}" data-preview-media></audio>` : empty(text.empty)}${transcript && settings.hideTranscript === false && settings.transcriptAfterSubmit !== true ? `<details><summary>${text.transcript}</summary><p>${escapeHtml(transcript)}</p></details>` : ""}`;
     }
     if (activity.type === "find-error") {
         const normalized=window.SlovaExerciseFormat.prepare(activity);
@@ -2937,9 +2866,11 @@ function checkPreviewActivity(card) {
         correct = actual.length === normalizedExpected.length && actual.every((value, index) => value === normalizedExpected[index]);
     } else if (type === "match") {
         const selects = Array.from(card.querySelectorAll("[data-match-index]"));
-        selects.forEach((select,index) => {const row=select.closest('[data-pair-row]');if(select.value)row.dataset.pairResult=String(select.value===String(index));else delete row.dataset.pairResult;});
+        // Different words can share one translation, so compare the text and not the position.
+        const matched = (select, index) => Boolean(select.value) && select.selectedOptions[0].textContent === select.querySelector(`option[value="${index}"]`)?.textContent;
+        selects.forEach((select,index) => {const row=select.closest('[data-pair-row]');if(select.value)row.dataset.pairResult=String(matched(select,index));else delete row.dataset.pairResult;});
         card.querySelector('[data-pair-board]')?.dispatchEvent(new Event('pair-refresh'));
-        correct = selects.length > 0 && selects.every((select, index) => select.value === String(index));
+        correct = selects.length > 0 && selects.every(matched);
     } else if (type === "columns") {
         const settings=JSON.parse(card.dataset.previewSettings||"{}"),cards=settings.cards?.length?settings.cards:window.SlovaExerciseFormat.parseColumns(card.dataset.previewContent).cards;
         const expectedCategories=cards.map(card=>card.category);
@@ -4208,8 +4139,11 @@ function liveStudentAnswerProgress(lesson, studentId, progressIndexes) {
     let answered = 0;
     let total = 0;
     const sections = [...normalizeLessonSections(lesson), ...normalizeHomeworkSections(lesson)];
-    sections.forEach((section) => section.activities.forEach((activity, activityIndex) => {
-        if (activity.type !== "image" && !acceptsLiveAnswer(activity)) return;
+    // Counts the same items as the student's own progress, including separate words and card ratings.
+    const counts = (activity, response) => activity.type === "flashcards" || acceptsLiveAnswer(activity, response);
+    sections.forEach((section) => section.activities.forEach((source, activityIndex) => {
+        const activity = window.SlovaExerciseFormat?.prepare?.(source) || source;
+        if (activity.type !== "image" && !counts(activity)) return;
         const progressIndex = progressIndexes.get(`${section.id}:${activityIndex}`);
         if (progressIndex === undefined) return;
         const questionEntries = Array.isArray(activity.questions) && activity.questions.length
@@ -4221,7 +4155,7 @@ function liveStudentAnswerProgress(lesson, studentId, progressIndexes) {
         questionEntries.forEach(({ questionId, questionIndex }) => {
             const answer = liveAnswerFor(activity, progressIndex, answers, questionId, questionIndex);
             const response = answer?.response;
-            if (!acceptsLiveAnswer(activity, response)) return;
+            if (!counts(activity, response)) return;
             total += 1;
             const hasResponse = activity.type==='image'
                 ? Boolean(window.SlovaPhotoAnnotations?.hasContent(response))
@@ -5875,24 +5809,8 @@ document.addEventListener("click", (event) => {
         if (!menu.contains(event.target) || event.target.closest(".more-menu-list button")) menu.open = false;
     });
 });
-document.getElementById("themeToggle").addEventListener("click", () => setTheme(currentTheme === "dark" ? "light" : "dark"));
 document.addEventListener("pointerdown", unlockCalendarSound, { once: true });
 document.addEventListener("keydown", unlockCalendarSound, { once: true });
-document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) updateThemeFromTime();
-    scheduleThemeUpdate();
-});
-window.addEventListener("storage", (event) => {
-    if (event.key !== "slovasofiTeacherTheme") return;
-    if (event.newValue === "light" || event.newValue === "dark") {
-        if (themeUpdateTimer !== null) window.clearTimeout(themeUpdateTimer);
-        themeUpdateTimer = null;
-        applyTheme(event.newValue);
-    } else {
-        updateThemeFromTime();
-        scheduleThemeUpdate();
-    }
-});
 document.getElementById("notificationButton").addEventListener("click", (event) => showNotifications(event.currentTarget));
 document.querySelectorAll(".profile-trigger").forEach((button) => button.addEventListener("click", () => showUserMenu(button)));
 document.addEventListener("click", (event) => {
@@ -5932,9 +5850,6 @@ window.setInterval(() => {
 calendarReminderTimer = window.setInterval(checkCalendarReminders, 60_000);
 
 translateStaticUI();
-syncThemeToggle();
-updateThemeFromTime();
-scheduleThemeUpdate();
 loadCurrentUser().catch((error) => {
     console.error("Failed to load current user:", error);
 });

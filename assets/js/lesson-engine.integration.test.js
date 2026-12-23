@@ -427,3 +427,14 @@ test('gaps with a word bank take cards only, an open answer is typed',async()=>{
     assert.notEqual(open.bankOnly,true);assert.doesNotMatch(JSON.stringify(open),/som/);
     assert.equal((await e.write(1,['SOM'])).body.correct,true);
 });
+test('the student receives hints for every type that has them and a transcript only when the teacher shows it',async()=>{
+    const listening=settings=>({type:'listening-questions',content:'https://school.example/a.mp3',answer:'',settings:{transcript:'secret text',...settings},questions:[{id:id(50),prompt:'Q',content:'[a]\nb',answer:''}]});
+    const audio=settings=>({type:'audio',content:'https://school.example/a.mp3',answer:'',settings:{transcript:'secret text',...settings}});
+    const e=engine([
+        {type:'open-answer',content:'Q',answer:'',settings:{hints:['h1']}},{type:'find-error',content:'Ja [bývať/bývam].',answer:'',settings:{hints:['h2']}},{type:'table',content:'a / [b]',answer:'',settings:{hints:['h3']}},
+        listening({}),listening({hideTranscript:false}),listening({transcriptAfterSubmit:true}),audio({}),audio({hideTranscript:false})
+    ].map((activity,index)=>({...activity,id:id(index+1),prompt:'Task'})));
+    const {body}=await e.request({action:'load'}),sent=body.lesson.sections[0].activities;
+    assert.deepEqual(sent.slice(0,3).map(activity=>activity.settings.hints[0]),['h1','h2','h3']);
+    assert.deepEqual(sent.slice(3).map(activity=>JSON.stringify(activity).includes('secret text')),[false,true,true,false,true]);
+});

@@ -1,16 +1,33 @@
+// Light or dark theme of every page. Loaded in <head>, so the page is painted in the right theme at once.
+// By default the theme follows the clock: light from 7:00 to 18:00, dark otherwise. The sun and moon
+// button changes it until the next of these two moments, then the clock decides again.
 (() => {
     const preferenceKey = "slovasofiTeacherTheme";
+    const dayStart = 7;
+    const nightStart = 18;
     const themeLabels = SlovaI18n.locales({
         ua: { light: "Увімкнути світлу тему", dark: "Увімкнути темну тему" },
         ru: { light: "Включить светлую тему", dark: "Включить тёмную тему" },
         en: { light: "Enable light theme", dark: "Enable dark theme" }
     });
+    const root = document.documentElement;
+    const browserBar = document.querySelector('meta[name="theme-color"]');
+    const lightBarColor = browserBar?.content;
     let themeTimer = null;
 
-    function savedTheme() {
+    function nextChange(now = new Date()) {
+        const moment = new Date(now);
+        const hour = now.getHours();
+        if (hour >= nightStart) moment.setDate(moment.getDate() + 1);
+        moment.setHours(hour >= dayStart && hour < nightStart ? nightStart : dayStart, 0, 0, 0);
+        return moment.getTime();
+    }
+
+    // Saved as "dark:<time in ms until which the choice holds>"
+    function chosenTheme() {
         try {
-            const preference = localStorage.getItem(preferenceKey);
-            return preference === "light" || preference === "dark" ? preference : null;
+            const [theme, until] = (localStorage.getItem(preferenceKey) || "").split(":");
+            return (theme === "light" || theme === "dark") && Number(until) > Date.now() ? theme : null;
         } catch (error) {
             console.error("Could not read the saved theme preference.", error);
             return null;
@@ -19,15 +36,14 @@
 
     function timeBasedTheme() {
         const hour = new Date().getHours();
-        return hour < 7 || hour >= 18 ? "dark" : "light";
+        return hour < dayStart || hour >= nightStart ? "dark" : "light";
     }
 
     function applyTheme(theme) {
-        if (theme === "dark") document.documentElement.dataset.theme = "dark";
-        else document.documentElement.removeAttribute("data-theme");
-
-        const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta && !document.documentElement.dataset.light) meta.content = theme === "dark" ? "#0d1519" : "#f2f7f6";
+        const dark = theme === "dark";
+        if (dark) root.dataset.theme = "dark";
+        else root.removeAttribute("data-theme");
+        if (browserBar) browserBar.content = dark ? browserBar.dataset.dark || "#0d1519" : lightBarColor;
 
         let language = "ua";
         try {
@@ -35,67 +51,39 @@
         } catch (error) {
             console.error("Could not read the selected language.", error);
         }
+        const label = (themeLabels[language] || themeLabels.ua)[dark ? "light" : "dark"];
         document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
-            button.setAttribute("aria-pressed", String(theme === "dark"));
-            button.setAttribute("aria-label", themeLabels[language]?.[theme === "dark" ? "light" : "dark"] || themeLabels.ua.dark);
-            button.title = button.getAttribute("aria-label");
+            button.setAttribute("aria-pressed", String(dark));
+            button.setAttribute("aria-label", label);
+            button.title = label;
         });
     }
 
     function setTheme(theme) {
         try {
-            localStorage.setItem(preferenceKey, theme);
+            localStorage.setItem(preferenceKey, `${theme}:${nextChange()}`);
         } catch (error) {
             console.error("Could not save the theme preference.", error);
-            return;
         }
         applyTheme(theme);
-        if (themeTimer !== null) window.clearTimeout(themeTimer);
-        themeTimer = null;
     }
 
-    function updateFromTime() {
-        if (savedTheme()) return;
-        applyTheme(timeBasedTheme());
+    function refresh() {
+        applyTheme(chosenTheme() || timeBasedTheme());
+        window.clearTimeout(themeTimer);
+        if (!document.hidden) themeTimer = window.setTimeout(refresh, Math.max(1000, nextChange() - Date.now()));
     }
 
-    function scheduleThemeUpdate() {
-        if (themeTimer !== null) window.clearTimeout(themeTimer);
-        if (document.hidden || savedTheme()) return;
-
-        const now = new Date();
-        const nextChange = new Date(now);
-        if (now.getHours() < 7) nextChange.setHours(7, 0, 0, 0);
-        else if (now.getHours() < 18) nextChange.setHours(18, 0, 0, 0);
-        else {
-            nextChange.setDate(nextChange.getDate() + 1);
-            nextChange.setHours(7, 0, 0, 0);
-        }
-        themeTimer = window.setTimeout(() => {
-            updateFromTime();
-            scheduleThemeUpdate();
-        }, Math.max(1000, nextChange.getTime() - now.getTime()));
-    }
-
-    applyTheme(savedTheme() || timeBasedTheme());
-    document.addEventListener("DOMContentLoaded", () => {
-        applyTheme(savedTheme() || timeBasedTheme());
-        scheduleThemeUpdate();
-    });
+    refresh();
+    document.addEventListener("DOMContentLoaded", refresh);
+    document.addEventListener("visibilitychange", refresh);
     document.addEventListener("click", (event) => {
-        if (event.target.closest("[data-theme-toggle]")) setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-    });
-    document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) updateFromTime();
-        scheduleThemeUpdate();
+        if (event.target.closest("[data-theme-toggle]")) setTheme(root.dataset.theme === "dark" ? "light" : "dark");
     });
     window.addEventListener("storage", (event) => {
-        if (event.key !== preferenceKey) return;
-        updateFromTime();
-        if (event.newValue === "light" || event.newValue === "dark") applyTheme(event.newValue);
-        scheduleThemeUpdate();
+        if (event.key === preferenceKey) refresh();
     });
-    new MutationObserver(() => applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light"))
-        .observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    new MutationObserver(() => applyTheme(root.dataset.theme === "dark" ? "dark" : "light"))
+        .observe(root, { attributes: true, attributeFilter: ["lang"] });
     globalThis.setTheme = setTheme;
 })();

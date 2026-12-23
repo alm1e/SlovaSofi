@@ -159,7 +159,7 @@
  });
  await run('Главная кнопка зелёная, второстепенные спокойные, в обеих темах',()=>{
   const container=document.createElement('section');container.innerHTML='<div class="toolbar"><button class="button">Основная</button><button class="button secondary">Категория</button><button class="button secondary small" aria-pressed="true">Активные</button><button class="button secondary small" aria-pressed="false">Архив</button><button class="button" disabled>Недоступно</button></div>';
-  document.body.append(container);const previous=currentTheme;
+  document.body.append(container);const previous=(document.documentElement.dataset.theme||'light');
   try {
    for(const theme of ['light','dark']){
     setTheme(theme);const buttons=[...container.querySelectorAll('button')];buttons.forEach(button=>{button.style.transition='none';});const styles=buttons.map(button=>getComputedStyle(button));
@@ -179,7 +179,7 @@
   try {for(const theme of ['light','dark']){frame.contentDocument.documentElement.dataset.theme=theme;for(const button of frame.contentDocument.querySelectorAll('a')){const style=frame.contentWindow.getComputedStyle(button);assert(style.backgroundImage.includes('19, 121, 79'),'Цвет публичной кнопки отличается: '+theme);assert(style.color==='rgb(255, 255, 255)','Нечитаемый текст публичной кнопки: '+theme);}}}finally{frame.remove();}
  });
  await run('Переключатель списков и меню «ещё» читаемы и работают с клавиатуры',()=>{
-  const before={data,view:activeView,theme:currentTheme};
+  const before={data,view:activeView,theme:(document.documentElement.dataset.theme||'light')};
   try{
    exitLessonWorkspace();activeView='classes';classArchiveView=false;searchQuery='';
    data={...data,classes:[{id:'menu-test',name:'Меню',course:'A1',students:['Ученик'],archivedAt:null}]};render();
@@ -191,23 +191,20 @@
    summary.click();document.body.click();assert(!menu.open,'Щелчок мимо не закрыл меню');
   }finally{data=before.data;activeView=before.view;setTheme(before.theme);render();}
  });
- await run('Вид кабинета выбирается в профиле и запоминается',async()=>{
-  const previous=currentTheme;const root=document.documentElement,before={theme:root.dataset.theme,light:root.dataset.light,saved:['slovasofiTeacherTheme','slovasofiLightStyle'].map(key=>[key,localStorage.getItem(key)])};
+ await run('Тему меняет только кнопка с луной и солнцем, выбор действует до 7:00 или 18:00',()=>{
+  const root=document.documentElement,button=document.getElementById('themeToggle'),key='slovasofiTeacherTheme',saved=localStorage.getItem(key);
+  const dark=()=>root.dataset.theme==='dark',page=()=>getComputedStyle(document.body).backgroundColor,bar=()=>document.querySelector('meta[name="theme-color"]').content;
+  const clock=()=>{const hour=new Date().getHours();return hour<7||hour>=18;};
   try{
    closePopover();showUserMenu(document.querySelector('.profile-trigger'));
-   const pick=look=>{document.querySelector('.popover-panel [data-look="'+look+'"]').click();return new Promise(resolve=>setTimeout(resolve,20));};
-   const state=()=>[...document.querySelectorAll('.popover-panel [data-look]')].filter(button=>button.getAttribute('aria-pressed')==='true').map(button=>button.dataset.look).join();
-   const page=()=>getComputedStyle(document.body).backgroundColor;const seen=[];
-   for(const look of ['menu','sage','dark']){await pick(look);seen.push(page());assert(state()===look,'Не отмечен вид: '+look+' / '+state());}
-   assert(new Set(seen).size===3,'Виды не отличаются: '+seen);assert(root.dataset.theme==='dark'&&localStorage.getItem('slovasofiTeacherTheme')==='dark','Тёмная тема не сохранена');
-   document.getElementById('themeToggle').click();await new Promise(resolve=>setTimeout(resolve,20));
-   assert(page()===seen[1]&&localStorage.getItem('slovasofiLightStyle')==='sage','Кнопка с солнцем не вернула выбранный светлый вид');
-   assert(document.querySelector('meta[name="theme-color"]').content==='#cfdfd8','Не обновлён цвет строки браузера');
-  }finally{
-   closePopover();applyTheme(previous);
-   for(const [key,value] of before.saved)value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
-   root.dataset.light=before.light;if(before.theme)root.dataset.theme=before.theme;else root.removeAttribute('data-theme');
-  }
+   assert(document.querySelector('.popover-panel')&&!document.querySelector('.popover-panel [data-look]'),'В профиле остался выбор темы');closePopover();
+   setTheme('light');const menu=getComputedStyle(document.querySelector('.sidebar')).backgroundColor;
+   assert(page()==='rgb(207, 223, 216)'&&menu==='rgb(20, 60, 54)'&&bar()==='#cfdfd8','Светлая тема — не тёмное меню с шалфеем: '+[page(),menu,bar()]);
+   button.click();assert(dark()&&page()==='rgb(11, 22, 19)'&&bar()==='#0b1613','Кнопка не включила тёмную тему');
+   const until=Number(localStorage.getItem(key).split(':')[1]);assert(until>Date.now()&&until<=Date.now()+86400000&&[7,18].includes(new Date(until).getHours()),'Неверный срок выбора: '+until);
+   button.click();assert(!dark(),'Кнопка не вернула светлую тему');
+   for(const old of [clock()?'light':'dark',(clock()?'light':'dark')+':'+(Date.now()-1000)]){localStorage.setItem(key,old);document.dispatchEvent(new Event('visibilitychange'));assert(dark()===clock(),'Тема не вернулась к времени суток: '+old);}
+  }finally{closePopover();saved===null?localStorage.removeItem(key):localStorage.setItem(key,saved);document.dispatchEvent(new Event('visibilitychange'));}
  });
  await run('Журнал действий: дата, автор и безопасное отображение',async()=>{
   const ctx={api:{listAuditLog:async()=>[{id:1,action:'class.archived',entity_label:'<img src=x onerror=bad()>',actor_name:'Автор',created_at:'2026-11-16T10:00:00Z'}]},client:{},language:'ru',openModal,modalCard};
@@ -287,6 +284,16 @@
    pageContent.querySelector('[data-live-student-id="qa-member2"]').click();assert(!pageContent.querySelector('[data-live-photo-answer] [data-photo-field-answer="gap"]'),'Ответ одного ученика показан другому');pageContent.querySelector('[data-live-student-id="qa-member"]').click();assert(pageContent.querySelector('[data-live-photo-answer] [data-photo-field-answer]').value==='áno','Ответ потерялся после переключения');
    onStatus('CHANNEL_ERROR');rows=[{...row,answers:{[key]:{response:response('nové slovo'),correct:null,draft:true}}}];onStatus('SUBSCRIBED');await new Promise(resolve=>setTimeout(resolve,10));assert(pageContent.querySelector('[data-live-photo-answer] [data-photo-field-answer]').value==='nové slovo','Пропущенные ответы не загрузились после переподключения');
   }finally{stopLiveProgressSubscription();teacherPhotoDrafts.clear();currentUser=before.user;window.teacherWorkspaceApi=before.api;window.supabaseClient=before.client;}
+ });
+ await run('Одинаковые переводы в парах взаимозаменяемы, а счётчик учителя считает слова и карточки',()=>{
+  reset();const lesson=data.lessons[0],ids=[1,2,3].map(n=>'00000000-0000-4000-8000-00000000007'+n);
+  lesson.sections=[{id:'qa-intro',title:'Pairs',activities:[{id:ids[0],type:'match',prompt:'',content:'pes [zviera]\nmačka [zviera]\nruža [kvet]',answer:''},{id:ids[1],type:'drag-words',prompt:'',content:'pes\ndom',answer:'',settings:{letters:true}},{id:ids[2],type:'flashcards',prompt:'',content:'dom [дом]',answer:''}]}];lesson.homeworkSections=[];lesson.classIds=[];openLessonPreview(lesson.id);
+  const card=pageContent.querySelector('[data-preview-activity="0"]');
+  for(const [picks,right] of [[['1','0','2'],true],[['2','0','1'],false]]){card.querySelectorAll('[data-match-index]').forEach((select,index)=>{select.value=picks[index];select.dispatchEvent(new Event('change',{bubbles:true}));});assert(card.querySelector('[data-preview-result]').classList.contains(right?'correct':'incorrect'),'Неверная оценка пар '+picks);}
+  const words=window.SlovaExerciseFormat.prepare(lesson.sections[0].activities[1]).questions;
+  liveProgressRows=new Map([['qa',{answers:{...Object.fromEntries(words.map(word=>['b'+ids[1]+'.q'+word.id,{response:['x'],correct:false}])),['b'+ids[2]]:{response:['know'],correct:null,draft:true}}}]]);
+  const progress=liveStudentAnswerProgress(lesson,'qa',lessonProgressIndexes(lesson));liveProgressRows=new Map();
+  assert(progress.answered===3&&progress.total===4,'Счётчик учителя '+JSON.stringify(progress));
  });
  await run('Промпт копируется, а ответ чата целиком превращается в задания',async()=>{
   try{
