@@ -1,5 +1,5 @@
 .activity-note.customizable-note { display: block; border: 1px solid color-mix(in srgb, var(--note-color) 48%, transparent); border-left: 4px solid var(--note-color); background: color-mix(in srgb, var(--note-color) 13%, #fff); color: #26332e; padding: 16px 20px; border-radius: 14px; margin: 16px 0; }
-:root[data-theme="dark"] .activity-note.customizable-note { background: color-mix(in srgb, var(--note-color) 14%, #172025); color: #ecf0ee; border-color: color-mix(in srgb, var(--note-color) 48%, transparent); border-left-color: var(--note-color); }
+:root[data-theme="dark"] .activity-note.customizable-note { background: color-mix(in srgb, var(--note-color) 14%, var(--card)); color: #ecf0ee; border-color: color-mix(in srgb, var(--note-color) 48%, transparent); border-left-color: var(--note-color); }
 .customizable-note > summary { cursor: pointer; font-weight: 650; padding: 2px 0; }
 .customizable-note > summary > span { color: var(--note-color); margin-right: 8px; }
 .customizable-note .activity-note-body { margin-top: 12px; }

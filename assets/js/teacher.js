@@ -1086,7 +1086,7 @@ function showUserMenu(button) {
     const action = currentUser
         ? `<button class="popover-action danger" type="button" data-popover-action="logout"><span aria-hidden="true">↪</span>${t("profile.logout")}</button>`
         : `<button class="popover-action" type="button" data-popover-action="login"><span aria-hidden="true">→</span>${t("profile.login")}</button>`;
-    openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${t("teacher.role")}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(t("language.label"))}">${[["ua", "UA"], ["ru", "RU"], ["en", "EN"], ["sk", "SK"], ["kk", "ҚАЗ"]].map(([code, label]) => `<button type="button" class="language-button ${code === currentLanguage ? "active" : ""}" data-lang="${code}" aria-pressed="${code === currentLanguage}">${label}</button>`).join("")}</div><div class="popover-divider"></div>${action}`, "profile");
+    openPopoverAt(button, `<div class="popover-user"><span class="avatar">${escapeHtml(initialsFor(name))}</span><div><strong>${escapeHtml(name)}</strong><small>${t("teacher.role")}</small></div></div>${identity}<div class="popover-languages" role="group" aria-label="${escapeHtml(t("language.label"))}">${[["ua", "UA"], ["ru", "RU"], ["en", "EN"], ["sk", "SK"], ["kk", "ҚАЗ"]].map(([code, label]) => `<button type="button" class="language-button ${code === currentLanguage ? "active" : ""}" data-lang="${code}" aria-pressed="${code === currentLanguage}">${label}</button>`).join("")}</div>${SlovaAppearance.choices({ look: shellText("look"), menu: shellText("lookMenu"), sage: shellText("lookSage"), dark: shellText("lookDark") })}<div class="popover-divider"></div>${action}`, "profile");
 }
 
 function initialsFor(name) {
@@ -1563,7 +1563,6 @@ function applyTheme(theme) {
     currentTheme = theme;
     if (theme === "dark") document.documentElement.dataset.theme = "dark";
     else document.documentElement.removeAttribute("data-theme");
-    document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#0d1519" : "#f2f7f6";
     syncThemeToggle();
 }
 

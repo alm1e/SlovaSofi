@@ -191,6 +191,24 @@
    summary.click();document.body.click();assert(!menu.open,'Щелчок мимо не закрыл меню');
   }finally{data=before.data;activeView=before.view;setTheme(before.theme);render();}
  });
+ await run('Вид кабинета выбирается в профиле и запоминается',async()=>{
+  const previous=currentTheme;const root=document.documentElement,before={theme:root.dataset.theme,light:root.dataset.light,saved:['slovasofiTeacherTheme','slovasofiLightStyle'].map(key=>[key,localStorage.getItem(key)])};
+  try{
+   closePopover();showUserMenu(document.querySelector('.profile-trigger'));
+   const pick=look=>{document.querySelector('.popover-panel [data-look="'+look+'"]').click();return new Promise(resolve=>setTimeout(resolve,20));};
+   const state=()=>[...document.querySelectorAll('.popover-panel [data-look]')].filter(button=>button.getAttribute('aria-pressed')==='true').map(button=>button.dataset.look).join();
+   const page=()=>getComputedStyle(document.body).backgroundColor;const seen=[];
+   for(const look of ['menu','sage','dark']){await pick(look);seen.push(page());assert(state()===look,'Не отмечен вид: '+look+' / '+state());}
+   assert(new Set(seen).size===3,'Виды не отличаются: '+seen);assert(root.dataset.theme==='dark'&&localStorage.getItem('slovasofiTeacherTheme')==='dark','Тёмная тема не сохранена');
+   document.getElementById('themeToggle').click();await new Promise(resolve=>setTimeout(resolve,20));
+   assert(page()===seen[1]&&localStorage.getItem('slovasofiLightStyle')==='sage','Кнопка с солнцем не вернула выбранный светлый вид');
+   assert(document.querySelector('meta[name="theme-color"]').content==='#cfdfd8','Не обновлён цвет строки браузера');
+  }finally{
+   closePopover();applyTheme(previous);
+   for(const [key,value] of before.saved)value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
+   root.dataset.light=before.light;if(before.theme)root.dataset.theme=before.theme;else root.removeAttribute('data-theme');
+  }
+ });
  await run('Журнал действий: дата, автор и безопасное отображение',async()=>{
   const ctx={api:{listAuditLog:async()=>[{id:1,action:'class.archived',entity_label:'<img src=x onerror=bad()>',actor_name:'Автор',created_at:'2026-11-16T10:00:00Z'}]},client:{},language:'ru',openModal,modalCard};
   await SlovaHistoryUI.openAudit(ctx);assert(modalCard.textContent.includes('Автор'),'Не показан автор');assert(modalCard.textContent.includes('архив'),'Нет названия действия');assert(!modalCard.querySelector('img'),'Журнал исполняет HTML');closeModal();

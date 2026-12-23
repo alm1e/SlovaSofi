@@ -6,6 +6,12 @@ test('detects short and long dotted gaps beside text and samples the actual colo
  rect(img,180,90,12,22);[205,213,221,229,237,245].forEach(x=>rect(img,x,109,3,3));
  const gaps=detect(img);assert.equal(gaps.length,2);assert.ok(gaps[0].x<115&&gaps[0].x+gaps[0].w>150);assert.equal(gaps[0].mask.color,'#cdcad2');assert.ok(gaps[1].w>gaps[0].w);assert.ok(gaps.every(g=>g.font>6));
 });
+test('leaves the dot of a question mark alone and measures lowercase and tall letters alike',()=>{
+ const img=image();rect(img,20,30,12,20);[44,52,60,68].forEach(x=>rect(img,x,47,3,3));rect(img,75,30,5,14);rect(img,76,47,3,3);
+ rect(img,180,97,12,15);rect(img,196,97,10,15);[215,223,231].forEach(x=>rect(img,x,109,3,3));
+ const [tall,small]=detect(img);assert.ok(tall.x+tall.w<187.5,'the gap reaches the question mark');assert.ok(tall.mask.x+tall.mask.w<185);
+ assert.ok(Math.abs(tall.font-small.font)<8,`${tall.font} and ${small.font}`);
+});
 test('ignores blank images, coloured artwork, isolated punctuation and dots above letter stems',()=>{
  assert.deepEqual(detect(image()),[]);let img=image();rect(img,20,30,12,20);rect(img,45,47,3,3);assert.deepEqual(detect(img),[]);
  img=image();[44,52,60].forEach(x=>rect(img,x,47,3,3,[20,70,200]));rect(img,20,30,12,20);assert.deepEqual(detect(img),[]);

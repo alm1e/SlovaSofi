@@ -27,7 +27,7 @@
         else document.documentElement.removeAttribute("data-theme");
 
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = theme === "dark" ? "#0d1519" : "#f2f7f6";
+        if (meta && !document.documentElement.dataset.light) meta.content = theme === "dark" ? "#0d1519" : "#f2f7f6";
 
         let language = "ua";
         try {
@@ -40,6 +40,18 @@
             button.setAttribute("aria-label", themeLabels[language]?.[theme === "dark" ? "light" : "dark"] || themeLabels.ua.dark);
             button.title = button.getAttribute("aria-label");
         });
+    }
+
+    function setTheme(theme) {
+        try {
+            localStorage.setItem(preferenceKey, theme);
+        } catch (error) {
+            console.error("Could not save the theme preference.", error);
+            return;
+        }
+        applyTheme(theme);
+        if (themeTimer !== null) window.clearTimeout(themeTimer);
+        themeTimer = null;
     }
 
     function updateFromTime() {
@@ -71,18 +83,7 @@
         scheduleThemeUpdate();
     });
     document.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-theme-toggle]");
-        if (!button) return;
-        const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        try {
-            localStorage.setItem(preferenceKey, theme);
-        } catch (error) {
-            console.error("Could not save the theme preference.", error);
-            return;
-        }
-        applyTheme(theme);
-        if (themeTimer !== null) window.clearTimeout(themeTimer);
-        themeTimer = null;
+        if (event.target.closest("[data-theme-toggle]")) setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
     });
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) updateFromTime();
@@ -96,4 +97,5 @@
     });
     new MutationObserver(() => applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light"))
         .observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    globalThis.setTheme = setTheme;
 })();

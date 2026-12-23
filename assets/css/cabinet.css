@@ -2,28 +2,78 @@
    the student lesson and the teacher lists for the light and the dark theme. */
 :root {
     font-family: "Onest", "Segoe UI", Arial, sans-serif;
-    --ink: #16302b;
-    --muted: #55706a;
-    --page: #f4f8f6;
-    --line: #dce8e3;
+    --ink: #112a24;
+    --muted: #486059;
+    --page: #e6eeea;
+    --line: #c9d8d1;
     --card: #fff;
-    --soft: #e6f4ec;
-    --on-soft: #0f5c3a;
-    --track: #e2ece8;
-    --field-line: #b9d0c7;
+    --soft: #d5ebdf;
+    --on-soft: #0b5133;
+    --track: #d3dfda;
+    --field-line: #93aea3;
     --hero: #143c36;
+    /* The frame around the page. The default light look has the dark green menu. */
+    --lift: 0 2px 0 #c3d3cb, 0 10px 24px #143c3614;
+    --top-line: #cddad4;
+    --side: #143c36;
+    --side-line: #143c36;
+    --side-ink: #d3e6de;
+    --side-brand: #7fe0ab;
+    --side-hover: #ffffff14;
+    --side-active: #ffffff1f;
+    --side-active-ink: #fff;
+    --side-mark: #f0bf5a;
+    --side-divider: #ffffff26;
 }
+:root[data-light="sage"] {
+    --ink: #0f2721;
+    --muted: #3d564e;
+    --page: #cfdfd8;
+    --line: #b4cbc1;
+    --card: #f7fbf9;
+    --white: #f7fbf9;
+    --soft: #c9e4d6;
+    --on-soft: #0a4c30;
+    --track: #bdd2c9;
+    --field-line: #86a598;
+    --hero: #0f4a3a;
+    --purple: #0f6b43;
+    --lift: none;
+    --top-line: #b7ccc3;
+    --side: #dfeae5;
+    --side-line: #b4cbc1;
+    --side-ink: #3d564e;
+    --side-brand: #0f6b43;
+    --side-hover: #cfe3d9;
+    --side-active: #c0ddcf;
+    --side-active-ink: #0a4c30;
+    --side-mark: #168653;
+    --side-divider: #b4cbc1;
+}
+/* Dark look: the same green family at night. Cards are lighter than the page, the menu lies between. */
 :root[data-theme="dark"] {
-    --ink: #edf3f4;
-    --muted: #a9bbc0;
-    --page: #0d1519;
-    --line: #2a3c43;
-    --card: #152126;
-    --soft: #18352a;
-    --on-soft: #8fe4b7;
-    --track: #283a40;
-    --field-line: #43585f;
-    --hero: #14372f;
+    --ink: #eaf3ee;
+    --muted: #a9c4ba;
+    --page: #0b1613;
+    --line: #2f4f45;
+    --card: #17302a;
+    --white: #17302a;
+    --surface-raised: #1d3a33;
+    --surface-soft: #132822;
+    --accent-soft: #1f4a39;
+    --purple-light: #1f4a39;
+    --soft: #1f4a39;
+    --on-soft: #a4ecc6;
+    --track: #25443b;
+    --field-line: #5a8073;
+    --hero: #1b5a45;
+    --lift: none;
+    --top-line: #1f3730;
+    --side: #10241f;
+    --side-line: #1f3730;
+    --side-ink: #c3d8cf;
+    --side-brand: #57e49e;
+    --side-divider: #1f3730;
 }
 body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height: 1.45; }
 .platform h1 { font-size: clamp(1.7rem, 2.6vw, 2.125rem); font-weight: 750; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
@@ -43,6 +93,48 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 :root .platform .sidebar .nav-item.active { background: var(--soft); color: var(--on-soft); }
 :root .platform .sidebar .nav-item .nav-icon,
 :root .platform .tab-bar .nav-icon { border: 0; background: none; box-shadow: none; color: inherit; transform: none; }
+
+/* Page, menu and cards are told apart by colour, not by thin lines */
+:root:root body.platform { background: var(--page); color: var(--ink); }
+:root:root .platform .topbar { border-color: var(--top-line); background: var(--page); }
+:root:root .platform :is(.sidebar, .tab-bar) { border-color: var(--side-line); background: var(--side); }
+:root:root .platform .sidebar :is(.nav-item, .brand, .brand small, .user-summary, .user-summary small, .profile-chevron, .home-link),
+:root:root .platform .tab-bar > button { color: var(--side-ink); }
+:root:root .platform .sidebar :is(.brand-mark, .brand-accent) { color: var(--side-brand); }
+:root:root .platform .sidebar .nav-item:hover { background: var(--side-hover); }
+:root:root .platform .sidebar .nav-item.active { background: var(--side-active); color: var(--side-active-ink); }
+:root:root .platform .tab-bar > button.active { background: var(--side-active); color: var(--side-active-ink); }
+:root:root .platform :is(.sidebar, .tab-bar) .nav-item .nav-icon { background: none; color: inherit; }
+:root:root .platform .nav-item.active::before { background: var(--side-mark); }
+:root:root .platform .sidebar .teacher-mini { border-color: var(--side-divider); }
+:root:root .platform :is(.panel, .class-card, .course-lesson-list, .stat-card, .unit-card, .student-activity-list > *) { border-color: var(--line); box-shadow: var(--lift); }
+:root:root .platform :is(.modal-card, .popover-panel) { border-color: var(--line); background-color: var(--card); }
+:root:root .platform .lang-switcher { border-color: transparent; background: var(--track); }
+:root:root .platform .lang-switcher .language-button:not(.active) { color: var(--ink); }
+:root:root .platform :is(.student-word-bank, .preview-word-bank, .gap-word-bank) { border-color: var(--line); background: var(--page); }
+:root:root .platform .avatar { border-color: var(--line); background: var(--soft); color: var(--on-soft); }
+:root:root .platform .topbar .avatar { background: var(--card); }
+:root:root .platform :is(.popover-email, .builder-block-drag) { color: var(--muted); }
+:root:root .platform .slova-select-trigger { border-color: var(--field-line); }
+@media (max-width: 700px) {
+    /* The greeting is wide on a phone, so the picture stays a soft background behind it. */
+    :root:not([data-theme="dark"]) .platform .profile-hero { background-image: linear-gradient(90deg, #fffffff5 0%, #ffffffe0 65%, #ffffffa6 100%), url("../images/teacher-profile-wave.jpg"); }
+}
+:root[data-theme="dark"] .platform .stat-card { background: var(--card); }
+:root[data-theme="dark"] .student-platform .student-fill-text { color: var(--ink); }
+:root[data-theme="dark"] .student-platform .student-inline-answer:not(.blank-correct, .blank-incorrect) { border-bottom: 2px solid var(--field-line); border-radius: 8px 8px 0 0; }
+
+/* Choice of look in the profile menu */
+.popover-looks { display: grid; gap: 4px; margin-top: 16px; }
+.popover-looks > span { margin-bottom: 2px; color: var(--muted); font-size: .875rem; }
+.popover-looks button { display: flex; align-items: center; gap: 12px; min-height: 44px; border: 0; border-radius: 10px; padding: 6px 10px; background: none; color: var(--ink); font-size: 1rem; text-align: left; }
+.popover-looks button:hover { background: var(--track); }
+.popover-looks button[aria-pressed="true"] { background: var(--soft); color: var(--on-soft); font-weight: 650; }
+.popover-looks button[aria-pressed="true"]::after { margin-left: auto; content: "✓"; }
+.popover-looks button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.popover-looks i { flex: none; width: 34px; height: 24px; border: 1px solid #7d938a; border-radius: 6px; background: linear-gradient(90deg, #143c36 34%, #e6eeea 34%); }
+.popover-looks [data-look="sage"] i { background: linear-gradient(90deg, #dfeae5 34%, #cfdfd8 34%); }
+.popover-looks [data-look="dark"] i { background: linear-gradient(90deg, #17302a 34%, #0b1613 34%); }
 
 /* Phone menu at the bottom edge */
 .tab-bar { display: none; }
@@ -233,8 +325,9 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 :root[data-theme="dark"] .more-menu-list .danger { color: #ffaaa5; }
 .more-menu-list .phone-only { display: none; }
 
-.class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); align-items: start; gap: 20px; }
-.class-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; border: 1px solid var(--line); border-radius: 20px; padding: 22px; background: var(--card); color: var(--ink); cursor: pointer; }
+.class-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 20px; }
+/* Every card shares the rows of its neighbours, so names, students and buttons stand on one level. */
+.class-card { position: relative; display: grid; grid-row: span 5; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; align-items: start; row-gap: 16px; border: 1px solid var(--line); border-radius: 20px; padding: 22px; background: var(--card); color: var(--ink); cursor: pointer; }
 .class-card:hover { border-color: var(--field-line); }
 .class-card:has(.more-menu[open]), .course-lesson-row:has(.more-menu[open]) { z-index: 4; }
 .class-card p { margin: 0; }
@@ -264,7 +357,8 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 .class-next { border-top: 1px solid var(--line); padding-top: 14px; font-size: .94rem; }
 .class-next strong { display: block; margin-top: 2px; color: var(--ink); font-size: 1.06rem; }
 .class-next strong::first-letter { text-transform: uppercase; }
-.class-card-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.class-grid > .empty-state { grid-column: 1 / -1; }
+.class-card-buttons { grid-row: 5; display: flex; flex-wrap: wrap; gap: 10px; }
 .class-card-buttons .button { flex: 1 1 auto; }
 
 .course-lesson-list { border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
@@ -279,8 +373,7 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 .course-lesson-list > .empty-state { margin: 0; border: 0; }
 
 /* Teacher lesson: text that was too faint to read */
-:root .platform .lesson-workspace-hero [data-open-lesson-history] { border-color: #ffffff80; background: #ffffff1f; color: #fff; }
-:root .platform .lesson-workspace-hero [data-open-lesson-history]:hover { background: #ffffff38; }
+.platform .lesson-workspace-hero [data-open-lesson-history] { --action-quiet: #fff; --action-quiet-line: #ffffff80; }
 :root .platform .lesson-workspace-section > h2 { color: var(--ink); }
 .platform .preview-correct-mark { color: var(--on-soft); }
 .platform .live-student-progress { color: var(--muted); }
@@ -300,7 +393,7 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 .platform :is(.calendar-toolbar h2, .calendar-agenda-day > h2)::first-letter { text-transform: uppercase; }
 
 .platform .breadcrumbs, .platform .breadcrumbs span, .platform .brand small { color: var(--muted); }
-.platform .language-button.active { background: var(--soft); color: var(--on-soft); }
+:root:root .platform .language-button.active { background: var(--soft); color: var(--on-soft); }
 @media (max-width: 700px) {
     .platform:not(.lesson-focus) .main-area { min-height: calc(100vh - 68px - env(safe-area-inset-bottom)); min-height: calc(100dvh - 68px - env(safe-area-inset-bottom)); }
     .platform .section-heading { flex-wrap: wrap; }
@@ -323,6 +416,7 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
     .platform .calendar-event-chip > span { display: none; }
 }
 .popover-panel:focus { outline: 0; }
+.popover-panel { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
 
 /* Without "both" the finished entrance animation stops being the frame for fixed menus. */
 .platform .page-content { animation-fill-mode: backwards; isolation: isolate; }

@@ -53,6 +53,14 @@
   check('answer has no white background or border',style.backgroundColor==='rgba(0, 0, 0, 0)'&&parseFloat(style.borderTopWidth)===0&&outline.outlineStyle==='none');
   check('dots use a patch matching the paper instead of white',note.mask.color==='#c7bddf');
   const size=host.querySelector('canvas'),context=size.getContext('2d'),pixel=context.getImageData(Math.round((note.mask.x+note.mask.w/2)*size.width/1000),Math.round((note.mask.y+note.mask.h/2)*size.height/1000),1,1).data;check('only the dotted area is covered with the sampled paper colour',pixel[0]===199&&pixel[1]===189&&pixel[2]===223&&pixel[3]===255);
+  {
+   const field=()=>host.querySelector('[data-photo-field-answer]'),image=host.querySelector('.photo-stage').getBoundingClientRect();
+   const type=text=>{field().value=text;field().dispatchEvent(new Event('input',{bubbles:true}));};
+   type('dobrú chuť');check('a long answer stays fully visible in a short gap',field().scrollWidth<=field().clientWidth+1);
+   const metrics=()=>{const style=getComputedStyle(field()),c=document.createElement('canvas').getContext('2d');c.font=style.fontSize+' '+style.fontFamily;const m=c.measureText('x'),size=parseFloat(style.fontSize),box=field().getBoundingClientRect();return box.top+(box.height-size)/2+(size-m.fontBoundingBoxAscent-m.fontBoundingBoxDescent)/2+m.fontBoundingBoxAscent;};
+   const printed=image.top+80/420*image.height;check('a shrunk answer stands on the printed line',Math.abs(metrics()-printed)<=2);
+   type('á');check('a short answer stands on the printed line',Math.abs(metrics()-printed)<=2);
+  }
   const savedGap=SlovaPhotoEditor.value(host);host.innerHTML=SlovaPhotoEditor.markup([{url}],{},savedGap,false,'ru');host.querySelector('img').src=sheet.toDataURL();await host.querySelector('img').decode();SlovaPhotoEditor.bind(host);check('saved gap answer keeps its transparent appearance after reopening',host.querySelector('[data-photo-field-answer]').value==='á'&&getComputedStyle(host.querySelector('[data-photo-field-answer]')).backgroundColor==='rgba(0, 0, 0, 0)');
  }
  check('mobile editor does not overflow the viewport',document.documentElement.scrollWidth<=innerWidth+1);

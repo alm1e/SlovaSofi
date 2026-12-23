@@ -108,6 +108,24 @@
         await run('Перемотка аудио',()=>{const card=qaReset('audio');const media=card.querySelector('audio');let time=10;Object.defineProperty(media,'currentTime',{get:()=>time,set:v=>{time=v;}});Object.defineProperty(media,'duration',{value:60});card.querySelector('[data-media-seek="5"]').click();assert(time===15,'Позиция '+time);});
         await run('Повтор аудио A/B и сброс',()=>{const card=qaReset('audio');const media=card.querySelector('audio');let time=2;Object.defineProperty(media,'currentTime',{get:()=>time,set:v=>{time=v;}});card.querySelector('[data-media-loop="a"]').click();time=8;card.querySelector('[data-media-loop="b"]').click();assert(media.dataset.loopStart==='2'&&media.dataset.loopEnd==='8','Не заданы границы');card.querySelector('[data-media-loop="clear"]').click();assert(!media.dataset.loopStart&&!media.dataset.loopEnd,'Повтор не сброшен');});
         await run('Домашняя работа и возврат',async()=>{qaReset();pageContent.querySelector('[data-student-select-section][data-student-section-tab="homework"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='homework','Домашняя работа не открылась');pageContent.querySelector('[data-student-select-section][data-student-section-tab="lesson"]').click();for(let i=0;i<10;i++)await Promise.resolve();assert(studentWorkspaceTab==='lesson','Нет возврата');});
+        await run('Вид кабинета ученика выбирается в профиле и запоминается',async()=>{
+  const root=document.documentElement,before={theme:root.dataset.theme,light:root.dataset.light,saved:['slovasofiTeacherTheme','slovasofiLightStyle'].map(key=>[key,localStorage.getItem(key)])};
+  try{
+   closePopover();showUserMenu(document.querySelector('.profile-trigger'));
+   const pick=look=>{document.querySelector('.popover-panel [data-look="'+look+'"]').click();return new Promise(resolve=>setTimeout(resolve,20));};
+   const state=()=>[...document.querySelectorAll('.popover-panel [data-look]')].filter(button=>button.getAttribute('aria-pressed')==='true').map(button=>button.dataset.look).join();
+   const page=()=>getComputedStyle(document.body).backgroundColor;const seen=[];
+   for(const look of ['menu','sage','dark']){await pick(look);seen.push(page());assert(state()===look,'Не отмечен вид: '+look+' / '+state());}
+   assert(new Set(seen).size===3,'Виды не отличаются: '+seen);assert(root.dataset.theme==='dark'&&localStorage.getItem('slovasofiTeacherTheme')==='dark','Тёмная тема не сохранена');
+   document.getElementById('studentThemeToggle').click();await new Promise(resolve=>setTimeout(resolve,20));
+   assert(page()===seen[1]&&localStorage.getItem('slovasofiLightStyle')==='sage','Кнопка с солнцем не вернула выбранный светлый вид');
+   assert(document.querySelector('meta[name="theme-color"]').content==='#cfdfd8','Не обновлён цвет строки браузера');
+  }finally{
+   closePopover();
+   for(const [key,value] of before.saved)value===null?localStorage.removeItem(key):localStorage.setItem(key,value);
+   root.dataset.light=before.light;if(before.theme)root.dataset.theme=before.theme;else root.removeAttribute('data-theme');
+  }
+        });
         await run('В уроке нет меню сайта, выход возвращает к списку и меню',async()=>{
             qaReset();
             const sidebar=document.getElementById('studentSidebar'),tabs=document.querySelector('.tab-bar');

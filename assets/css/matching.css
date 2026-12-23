@@ -11,7 +11,7 @@
 .matching-line { align-self:center; height:2px; background:transparent; }
 .matching-line.is-linked { background:#81a99a; }.matching-line.is-correct { background:#1aa16d; }.matching-line.is-incorrect { background:#b96969; }
 .matching-card:focus-visible { outline:2px solid var(--accent,#1a9975); outline-offset:3px; }
-:root[data-theme="dark"] .matching-card { background:#18272c; border-color:#44564e; color:#e8efeb; }
+:root[data-theme="dark"] .matching-card { background:var(--surface-raised); border-color:var(--line); color:#e8efeb; }
 :root[data-theme="dark"] .matching-card.is-correct { border-color:#30bc88; background:#19362d; }
 :root[data-theme="dark"] .matching-card.is-incorrect { border-color:#bc7777; background:#32272b; }
 @media(max-width:480px){.matching-grid{grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);row-gap:10px}.matching-card{padding:8px;font-size:14px;min-height:48px}}

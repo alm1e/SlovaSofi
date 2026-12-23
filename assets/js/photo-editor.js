@@ -5,6 +5,33 @@
     const words={ru:['Рисовать','Текст','Цвет','Толщина','Отменить','Очистить мои пометки','Подпись (до 200 символов)','Нажмите на фото, чтобы поставить подпись.','Достигнут предел рисунка. Отмените лишние линии.','Фото не загрузилось. Проверьте ссылку или подключение.'],ua:['Малювати','Текст','Колір','Товщина','Скасувати','Очистити мої позначки','Підпис (до 200 символів)','Натисніть на фото, щоб додати підпис.','Досягнуто межі малюнка. Скасуйте зайві лінії.','Фото не завантажилось. Перевірте посилання або з’єднання.'],en:['Draw','Text','Colour','Width','Undo','Clear my annotations','Caption (up to 200 characters)','Click the photo to place the caption.','Drawing limit reached. Undo unnecessary lines.','Image could not load. Check the link or connection.']};
     const fieldWords={ru:['＋ Поле ответа','Ширина, %','Высота, %','Нажмите на пропуск на фото. Поле можно передвинуть и растянуть за угол.','Ответ','Удалить поле','Переместить поле','Изменить размер'],ua:['＋ Поле відповіді','Ширина, %','Висота, %','Натисніть на пропуск на фото. Поле можна пересунути та розтягнути за кут.','Відповідь','Видалити поле','Пересунути поле','Змінити розмір'],en:['＋ Answer field','Width, %','Height, %','Click a gap on the photo. Drag a field or resize its corner.','Answer','Delete field','Move field','Resize field']};
     const inputLabels = { ru: 'Вписать', ua: 'Вписати', en: 'Type here', sk: 'Písať sem', kk: 'Осында жазу' };
+    // Answers use one known font so that their baseline can be put exactly on the printed line.
+    const answerFont='Arial, "Liberation Sans", Helvetica, sans-serif';
+    let ruler=null;
+    function textMetrics(text){
+        ruler||=document.createElement('canvas').getContext('2d');ruler.font='100px '+answerFont;
+        const size=ruler.measureText(text),up=size.fontBoundingBoxAscent/100,down=size.fontBoundingBoxDescent/100;
+        return {width:size.width/100+.16,baseline:(1-up-down)/2+up};
+    }
+    // Keeps the whole answer visible: a gap in the picture shrinks the text, a free note grows to the right first.
+    function fitAnswer(box,input,place){
+        const {width,baseline}=textMetrics(input.value),set=(name,value)=>input.style.setProperty(name,value,'important');
+        set('font-family',answerFont);
+        if(place.mask){
+            // The answer stays centred on its gap and moves aside only when a neighbouring word is in the way.
+            const [from,to]=place.room||[place.x,place.x+place.w],font=Math.max(place.font*.45,Math.min(place.font,(to-from)/width))/10;
+            const need=font*10*width,crowded=need>to-from+.5,[start,end]=crowded?[0,1000]:[from,to];
+            const wide=Math.min(end-start,Math.max(crowded?0:place.w,need)),left=Math.max(start,Math.min(end-wide,place.mask.x+place.mask.w/2-wide/2));
+            // Far too long for its gap: still show all of it, on a patch of paper over the neighbouring print.
+            set('background',crowded?place.mask.color:'transparent');
+            set('font-size',font+'cqw');
+            Object.assign(box.style,{left:left/10+'%',width:wide/10+'%',top:(place.mask.y+place.mask.h)/10+'%',height:font*1.2+'cqw',marginTop:-(baseline+.1)*font+'cqw'});
+            return;
+        }
+        const usual='clamp(10px,2.5cqw,28px)',grows=place.type==='input',room=(grows?1000-place.x:place.w)/10;
+        if(grows)box.style.width=`min(${room}%, max(${place.w/10}%, calc(${width} * ${usual})))`;
+        set('font-size',`max(7px, min(${usual}, calc((${room}cqw - ${grows?0:6}px) / ${width})))`);
+    }
     function markup(images,base={},value={},editable=false,language='ru',options={}){
         const t=words[language]||words.en,f=fieldWords[language]||fieldWords.en;
         const template=core.read(base),responses=core.read(value);
@@ -32,11 +59,13 @@
             let ops=JSON.parse(el.dataset.photoValue||'[]'),base=JSON.parse(el.dataset.photoBase||'[]'),tool=el.dataset.photoDirect==='true'?'input':'pen',active=null,selected=null;
             const author=el.dataset.photoAuthor==='true',editable=canvas.hasAttribute('data-photo-editable'),history=[];
             const fieldsLayer=el.querySelector('[data-photo-fields]');
-            let gaps=[],scanVersion=0;
+            let gaps=[],scanVersion=0,scanned=false;
+            const hasGapAnswers=()=>[...base,...ops].some(op=>op.type==='input'&&op.mask);
             const gapHint=language==='ru'?['Нажмите на точки, чтобы вписать ответ.','Пропуски не найдены. Можно нажать на фото и вписать ответ вручную.','Не удалось распознать фото. Доступен ручной ввод.']:language==='ua'?['Натисніть на крапки, щоб вписати відповідь.','Пропусків не знайдено. Доступне ручне введення.','Не вдалося розпізнати фото. Доступне ручне введення.']:['Click the dots to type an answer.','No gaps found. Click the photo to type manually.','Could not analyse this image. Manual typing is available.'];
             const overlaps=(a,b)=>Math.abs(a.x+a.w/2-b.x-b.w/2)<Math.max(a.w,b.w)*.65&&Math.abs(a.y+a.h/2-b.y-b.h/2)<Math.max(a.h,b.h)*.65;
             async function scan(){
-                if(!editable||el.dataset.photoDirect!=='true'||!root.SlovaPhotoGapDetector||!img.naturalWidth)return;
+                if(!root.SlovaPhotoGapDetector||!img.naturalWidth||(!(editable&&el.dataset.photoDirect==='true')&&!hasGapAnswers()))return;
+                scanned=true;
                 const version=++scanVersion;
                 const read=source=>{const scale=Math.min(1,1200/source.naturalWidth,1400/source.naturalHeight);const temp=document.createElement('canvas');temp.width=Math.max(1,Math.round(source.naturalWidth*scale));temp.height=Math.max(1,Math.round(source.naturalHeight*scale));const c=temp.getContext('2d',{willReadFrequently:true});c.drawImage(source,0,0,temp.width,temp.height);return c.getImageData(0,0,temp.width,temp.height);};
                 try{
@@ -49,10 +78,13 @@
                     gaps=found;el.dataset.photoDetection='ready';el.dataset.photoGapCount=String(gaps.length);renderFields();if(hint&&tool==='input')hint.textContent=gaps.length?gapHint[0]:gapHint[1];
                 }catch{if(version===scanVersion){el.dataset.photoDetection='unavailable';if(hint&&tool==='input')hint.textContent=gapHint[2];}}
             }
+            // Saved answers follow the current measurement of their gap, so older ones are corrected too.
+            const measuredGap=field=>gaps.filter(gap=>overlaps(gap,field)).sort((a,b)=>Math.abs(a.x+a.w/2-field.x-field.w/2)-Math.abs(b.x+b.w/2-field.x-field.w/2))[0]||field;
             function insertInput(x,y,gap=null){
                 const existing=gap?ops.find(op=>op.type==='input'&&overlaps(op,gap)):null;
                 if(existing){fieldsLayer.querySelector(`[data-photo-field-answer="${existing.id}"]`)?.focus({preventScroll:true});return;}
-                const {w,h}=fieldSize(),field={type:'input',id:crypto.randomUUID(),x:Math.max(0,Math.min(1000-w,x-w/2)),y:Math.max(0,Math.min(1000-h,y-h/2)),w,h,text:'',...(gap||{})};
+                const {room,...place}=gap||{};
+                const {w,h}=fieldSize(),field={type:'input',id:crypto.randomUUID(),x:Math.max(0,Math.min(1000-w,x-w/2)),y:Math.max(0,Math.min(1000-h,y-h/2)),w,h,text:'',...place};
                 selected=field.id;commit([...ops,field]);fieldsLayer.querySelector(`[data-photo-field-answer="${field.id}"]`)?.focus({preventScroll:true});
             }
             function fieldSize(){return {w:Math.max(20,Math.min(500,(Number(el.querySelector('[data-photo-field-width]')?.value)||8)*10)),h:Math.max(10,Math.min(200,(Number(el.querySelector('[data-photo-field-height]')?.value)||3.5)*10))};}
@@ -74,11 +106,11 @@
                     const input=document.createElement('input');input.type='text';input.maxLength=200;input.autocomplete='off';input.spellcheck=false;
                     input.setAttribute('aria-label',f[4]+' '+(index+1));input.dataset.photoFieldAnswer=field.id;
                     input.value=inline?field.text:author?'':(ops.find(op=>op.type==='field-answer'&&op.id===field.id)||base.find(op=>op.type==='field-answer'&&op.id===field.id))?.text||'';
-                    if(inline&&field.font)input.style.setProperty('font-size',`${field.font/10}cqw`,'important');
+                    const fit=()=>fitAnswer(box,input,field.mask&&field.font?measuredGap(field):field);fit();
                     input.readOnly=inline?(!owned||!editable):author||!editable;input.placeholder=author&&!inline?String(index+1):'';box.append(input);fieldsLayer.append(box);
                     if(editable&&(inline?owned:!author)){
                         const save=()=>{if(inline){commit(ops.map(op=>op.id===field.id?{...op,text:input.value}:op),false);return;}const next=ops.filter(op=>!(op.type==='field-answer'&&op.id===field.id));if(input.value)next.push({type:'field-answer',id:field.id,text:input.value});commit(next,false);};
-                        input.addEventListener('input',e=>{e.stopPropagation();if(!e.isComposing)save();});
+                        input.addEventListener('input',e=>{e.stopPropagation();fit();if(!e.isComposing)save();});
                         input.addEventListener('compositionend',save);
                         input.addEventListener('change',e=>e.stopPropagation());
                     }
@@ -116,7 +148,7 @@
                 const rect=img.getBoundingClientRect();if(!rect.width||!img.naturalWidth)return;
                 canvas.width=Math.round(rect.width*2);canvas.height=Math.round(rect.height*2);
                 const w=canvas.width,h=canvas.height;
-                for(const op of [...base,...ops])if(op.type==='input'&&op.text&&op.mask){const m=op.mask;ctx.fillStyle=m.color;ctx.fillRect(m.x*w/1000,m.y*h/1000,m.w*w/1000,m.h*h/1000);}
+                for(const op of [...base,...ops])if(op.type==='input'&&op.text&&op.mask){const m=measuredGap(op).mask;ctx.fillStyle=m.color;ctx.fillRect(m.x*w/1000,m.y*h/1000,m.w*w/1000,m.h*h/1000);}
                 for(const op of [...base,...ops,...(active?[active]:[])]){
                     if(op.type==='field'||op.type==='field-answer'||op.type==='input')continue;
                     ctx.strokeStyle=ctx.fillStyle=op.color;ctx.lineWidth=op.width*w/1000;ctx.lineCap=ctx.lineJoin='round';
@@ -129,7 +161,7 @@
                 if(remember){history.push(structuredClone(ops));if(history.length>20)history.shift();}
                 ops=next;el.dataset.photoValue=JSON.stringify(ops);if(hint)hint.textContent='';draw();if(refreshFields)renderFields();change(value(container));el.dispatchEvent(new CustomEvent('photo-change',{bubbles:true}));
             }
-            el.addEventListener('photo-base-update',()=>{base=JSON.parse(el.dataset.photoBase||'[]');draw();renderFields();});
+            el.addEventListener('photo-base-update',()=>{base=JSON.parse(el.dataset.photoBase||'[]');draw();renderFields();if(!scanned)scan();});
             img.addEventListener('load',()=>{draw();scan();});img.addEventListener('error',()=>{el.querySelector('[data-photo-error]').hidden=false;});draw();renderFields();scan();
             const observer=new ResizeObserver(()=>{if(!el.isConnected){observer.disconnect();return;}draw();});observer.observe(img);
             if(!canvas.hasAttribute('data-photo-editable'))return;
