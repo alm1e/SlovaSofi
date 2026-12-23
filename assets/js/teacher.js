@@ -5551,16 +5551,10 @@ function openLessonTextImport() {
     if (!hasPermission("edit_lessons") || !activeDraftSection()) return;
     const section = activeDraftSection();
     window.SlovaLessonImportUI.open({
-        language: currentLanguage, types: activityTypes, translate: t,
+        language: currentLanguage, types: [...activityTypes, ...activityVariants.filter(type => type.id === "word-letters")], translate: t,
         openModal, header: modalHeader, modal: modalCard,
         preview: (activity, index) => renderPreviewActivity(activity, index),
         enhance: root => { bindLessonPreviewActions(root); enhanceSelects(root); },
-        requestPdf: async (body, signal) => {
-            const { data, error } = await window.supabaseClient.functions.invoke("import-lesson-pdf", { body, signal });
-            if (!error && data instanceof Response) return data;
-            const details = error?.context instanceof Response ? await error.context.json().catch(() => null) : null;
-            throw Object.assign(new Error("PDF import failed"), { code: details?.code || "failed" });
-        },
         append: activities => {
             if (!hasPermission("edit_lessons") || activeDraftSection() !== section) return;
             section.activities.push(...activities);

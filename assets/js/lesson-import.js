@@ -6,7 +6,8 @@
         Table: 'table', Matching: 'match', Unscramble: 'drag-words', SortSentences: 'sentence-order',
         ColumnSort: 'columns', FlipCards: 'flashcards', Writing: 'open-answer',
         HiddenText: 'hidden-text', TeacherNote: 'teacher-note', Note: 'note',
-        Image: 'image', Audio: 'audio', Video: 'video'
+        Image: 'image', Audio: 'audio', Video: 'video',
+        WordLetters: 'word-letters', FindError: 'find-error', Link: 'link-button'
     };
     const key = value => String(value).normalize('NFC').trim().toLocaleLowerCase().replace(/[\s_–—-]+/g, '');
     const aliases = {
@@ -55,6 +56,18 @@
         result.push(cell.trim());
         return result;
     }
+    // Chat answers arrive in code blocks, often with a sentence around them. Lines are
+    // blanked, not removed, so that error messages point to the line the teacher sees.
+    function unwrap(input) {
+        const lines = input.split('\n'), isFence = line => /^\s*```/.test(line);
+        if (!lines.some(isFence)) return input;
+        let inside = false;
+        const places = lines.map(line => { if (isFence(line)) { inside = !inside; return 'fence'; } return inside ? 'inside' : 'outside'; });
+        const isHeader = line => /^#[^:#]+:/.test(line);
+        const chatter = lines.some((line, index) => places[index] === 'inside' && isHeader(line))
+            && !lines.some((line, index) => places[index] === 'outside' && isHeader(line));
+        return lines.map((line, index) => places[index] === 'fence' || (chatter && places[index] === 'outside') ? '' : line).join('\n');
+    }
     function parse(source, options = {}) {
         const errors = [], warnings = [], activities = [], locations = [];
         const registry = new Map();
@@ -64,7 +77,7 @@
         const makeId = options.makeId || (() => root.crypto.randomUUID());
         let input = String(source || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
         if (input.length > 200000) return { activities, errors: [issue('size', 1)], warnings, locations };
-        input = input.replace(/^\s*```[^\n]*\n/, '').replace(/\n```\s*$/, '');
+        input = unwrap(input);
         const blocks = [];
         let block;
         input.split('\n').forEach((line, index) => {
@@ -198,6 +211,21 @@
                         });
                         activity.content = '';
                     }
+                } else if (type === 'word-letters') {
+                    const words = root.SlovaExerciseFormat.letterWords(content);
+                    if (words.some(item => [...item.word.replace(/\s/g, '')].length < 2 || /[\[\]<>/]/.test(item.word))) throw Error('words');
+                    if (words.length > 100) throw Error('limit');
+                    activity.type = 'drag-words'; settings.letters = true;
+                } else if (type === 'find-error') {
+                    const marks = [...content.matchAll(/\[([^\[\]]*)\]/g)].map(match => match[1].split('/').map(word => word.trim()));
+                    if (!marks.length || marks.some(parts => parts.length !== 2 || parts.some(part => !part) || parts[0] === parts[1])) throw Error('mistakes');
+                    if (root.SlovaExerciseFormat.findErrors.spec(activity).expected.size !== marks.length) throw Error('mistakes');
+                } else if (type === 'link-button') {
+                    const [address, ...caption] = lines();
+                    if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(address)) throw Error('url');
+                    activity.content = address;
+                    activity.prompt = title[0].trim();
+                    if (caption.length) settings.buttonText = caption.join(' ');
                 } else if (type === 'sentence-order') {
                     if (lines().some(line => line.startsWith('~'))) throw Error('distractors');
                     if (lines().length < 2) throw Error('words');

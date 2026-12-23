@@ -15,7 +15,7 @@ test('generated prompt examples import all supported kinds in each interface lan
         const aliases = Object.fromEntries(Object.entries(names).map(([type,name]) => [name,type]));
         const result = importer.parse(ui.template(names), {aliases});
         assert.deepEqual(result.errors, [], language);
-        assert.equal(result.activities.length, 17);
+        assert.equal(result.activities.length, 20);
         const ids = result.activities.flatMap(activity => [activity.id, ...(activity.questions || []).map(q=>q.id)]);
         assert.equal(new Set(ids).size, ids.length);
         assert.equal(result.activities.find(a=>a.settings.studentVisible===false).type, 'text');
@@ -68,7 +68,7 @@ test('table slashes do not split bracket alternatives; CSV headers are compatibl
 test('invalid and unsupported syntax reports original block lines without inventing answers', () => {
     const result=importer.parse('```makefile\n#Text: Good\nHello\n#Unknown: Nope\nNo\n#GapFill: Missing\nI ___ here.\n#SortSentences: Order\nOne.\n~Two.\n#Image: Bad\njavascript:alert(1)\n```');
     assert.equal(result.activities.length,1);
-    assert.deepEqual(result.errors.map(e=>[e.code,e.line]),[['type',3],['gaps',5],['distractors',7],['url',10]]);
+    assert.deepEqual(result.errors.map(e=>[e.code,e.line]),[['type',4],['gaps',6],['distractors',8],['url',11]]);
     assert.ok(importer.parse('#GapFill: Missing\n[]').errors.length);
     assert.ok(importer.parse('#Table: Invalid\nA / B\nx / [y] / z').errors.length);
     assert.ok(importer.parse('#FlipCards: Bad\nQuestion <unfinished').errors.length);
@@ -114,4 +114,38 @@ test('import UI requires a current successful preview and appends only on explic
     check.fire('click');append.fire('click');assert.equal(appended.length,1);assert.equal(appended[0].prompt,'Two');
     source.value='#Unknown: Invalid\nX';source.fire('input');check.fire('click');append.fire('click');
     assert.equal(appended.length,1);assert.equal(append.disabled,true);
+});
+
+test('the prompt names every importable type, carries the request and its own example imports', () => {
+    const types = Object.keys(importer.kinds).map(kind => ({id:importer.kinds[kind],nameKey:kind}));
+    for (const language of ['ru','ua','en','sk','kk']) {
+        const names = ui.namesFor(language, types, name => name), text = ui.prompt(language, names, 'pages 1–5');
+        assert.doesNotMatch(text, /undefined/);
+        assert.match(text, /pages 1–5/);
+        const rules = text.slice(text.indexOf('STEP 2'), text.indexOf('EXAMPLE OF'));
+        for (const id of Object.values(importer.kinds)) assert.ok(rules.includes('#' + names[id]) , `${language} ${id}`);
+        const aliases = Object.fromEntries(Object.entries(names).map(([type,name]) => [name,type]));
+        const result = importer.parse(text.slice(text.indexOf('```')), {aliases});
+        assert.deepEqual(result.errors, []);
+        assert.equal(result.activities.length, 20);
+    }
+});
+test('a chat answer imports with sentences around it, in several parts and when it is cut off', () => {
+    const chat = importer.parse('Here is the lesson:\n\n```\n#Text: A\nAhoj\n```\n\nEnjoy!\n```text\n#Text: B\nDobrý deň\n```\nDone.');
+    assert.deepEqual(chat.errors, []);
+    assert.deepEqual(chat.activities.map(a=>[a.prompt,a.content]), [['A','Ahoj'],['B','Dobrý deň']]);
+    assert.deepEqual(importer.parse('```\n#Text: A\nAhoj').activities.map(a=>a.content), ['Ahoj']);
+    // Hand-written blocks next to a code block are never dropped.
+    assert.deepEqual(importer.parse('#Text: Mine\nX\n```\n#Text: Chat\nY\n```').activities.map(a=>[a.prompt,a.content]), [['Mine','X'],['Chat','Y']]);
+    assert.equal(importer.parse('Intro\n#Text: A\nB').errors[0].code, 'header');
+});
+test('letters, mistakes and link buttons become the matching blocks', () => {
+    const result = importer.parse('#WordLetters: L\njablko [ovocie]\nškola\n#FindError: E\nJa [bývať/bývam] tu.\nOna [ma/má] psa.\n#Link: Hra\nhttps://example.com/hra\nOtvoriť hru');
+    assert.deepEqual(result.errors, []);
+    const [letters, mistakes, link] = result.activities, format = globalThis.SlovaExerciseFormat;
+    assert.equal(format.kind(letters), 'word-letters');
+    assert.deepEqual(format.prepare(letters).questions.map(q=>[q.prompt,q.answer]), [['ovocie','j / a / b / l / k / o'],['','š / k / o / l / a']]);
+    assert.equal(format.findErrors.spec(mistakes).expected.size, 2);
+    assert.deepEqual([link.type,link.content,link.settings.buttonText], ['link-button','https://example.com/hra','Otvoriť hru']);
+    assert.deepEqual(importer.parse('#WordLetters: L\na\n#FindError: E\nJa [bývam] tu.\n#Link: X\njavascript:alert(1)').errors.map(e=>e.code), ['words','mistakes','url']);
 });

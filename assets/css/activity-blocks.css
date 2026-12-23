@@ -96,7 +96,6 @@
 
 /* A checked task without a message must not leave an empty badge. */
 .student-platform .student-activity-main > .student-answer-feedback:empty { display: none; }
-.lesson-import-pdf [hidden] { display: none !important; }
 
 @media (max-width: 700px) {
     /* The page title keeps the full width; its buttons go below. */
