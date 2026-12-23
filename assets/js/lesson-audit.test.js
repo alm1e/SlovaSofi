@@ -15,13 +15,6 @@ test('sentence responses include locked tokens in DOM order',()=>{
     assert.equal(Array.from(result).join(' '),'Ja bývam v Bratislave');assert.ok(selector.includes('data-locked-word'));
     assert.ok(source.includes('data-locked-word="${escapeHtml(word)}"'));
 });
-test('find-error draft restores the first word and correction without treating empty selection as zero',()=>{
-    const ctx=vm.createContext({});vm.runInContext(fn('restoreFindErrorDraft'),ctx);
-    assert.equal(ctx.restoreFindErrorDraft('{"index":"0","correction":"Ja"}').index,'0');
-    assert.equal(ctx.restoreFindErrorDraft('{"index":1,"correction":"bývam"}').correction,'bývam');
-    for(const response of ['invalid',null,'{"index":""}','{"index":-1}'])assert.equal(ctx.restoreFindErrorDraft(response).index,'');
-});
-
 test('student write identity uses the displayed block ID and revision rather than its array position',()=>{
     const ctx=vm.createContext({activitiesFor:lesson=>lesson.sections.flatMap(section=>section.activities),text:()=> 'reload'});
     vm.runInContext(fn('lessonWriteIdentity'),ctx);

@@ -93,3 +93,20 @@ test("aligned headings and lists keep their structure", () => {
     assert.match(html, /<ul><li>Item<\/li><\/ul>/);
     assert.ok(!html.includes('## '));
 });
+
+test('the image import server only works for lesson editors', async () => {
+    const source = fs.readFileSync(path.join(__dirname, '../../supabase/functions/import-lesson-image/index.ts'), 'utf8');
+    for (const [status, answer, expected] of [[401, null, 401], [200, false, 403], [200, true, 200]]) {
+        let handler, downloads = 0;
+        const fetch = async url => {
+            if (String(url).endsWith('/rpc/can_edit_lessons')) return new Response(JSON.stringify(answer), { status });
+            downloads += 1;
+            return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } });
+        };
+        vm.runInNewContext(source, { fetch, Request, Response, URL, AbortSignal, btoa,
+            Deno: { env: { get: name => name === 'SUPABASE_URL' ? 'https://db.example' : 'anon' }, serve: fn => { handler = fn; }, resolveDns: async (_, type) => type === 'A' ? ['93.184.216.34'] : [] } });
+        const response = await handler(new Request('https://db.example', { method: 'POST', headers: { authorization: 'Bearer t' }, body: JSON.stringify({ url: 'https://pictures.example/a.png' }) }));
+        assert.equal(response.status, expected);
+        assert.equal(downloads, expected === 200 ? 1 : 0);
+    }
+});

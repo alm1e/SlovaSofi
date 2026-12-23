@@ -3,7 +3,6 @@ Zadajte platnú e-mailovú adresu.	Жарамды электрондық пош�
 Nepodarilo sa pripojiť k Supabase. Skúste znova.	Supabase қызметіне қосылу мүмкін болмады. Қайталап көріңіз.
 E-mail na obnovenie hesla sa nepodarilo odoslať. Skontrolujte adresu alebo skúste neskôr.	Құпиясөзді қалпына келтіру хатын жіберу мүмкін болмады. Мекенжайды тексеріңіз немесе кейінірек көріңіз.
 Ak účet existuje, odkaz na obnovenie hesla bol odoslaný e-mailom. Skontrolujte aj spam.	Егер тіркелгі бар болса, құпиясөзді қалпына келтіру сілтемесі жіберілді. Спам қалтасын да тексеріңіз.
-ℹ️ Odkaz platí 24 hodín. Ak e-mail neprišiel, skontrolujte zadanú adresu.	ℹ️ Сілтеме 24 сағат жарамды. Хат келмесе, енгізілген мекенжайды тексеріңіз.
 Pripojenie zlyhalo. Skúste znova.	Қосылу мүмкін болмады. Қайталап көріңіз.
 Registrácia zlyhala. Skontrolujte údaje a skúste znova.	Тіркелу мүмкін болмады. Деректерді тексеріп, қайталап көріңіз.
 Zadajte meno a priezvisko.	Атыңыз бен тегіңізді енгізіңіз.
@@ -39,7 +38,6 @@ Odkaz na obnovenie nie je dostupný	Қалпына келтіру сілтеме
 Odkaz je neplatný alebo vypršal. Požiadajte o nový e-mail na obnovenie hesla.	Сілтеме жарамсыз немесе мерзімі өткен. Құпиясөзді қалпына келтіру хатын қайта сұратыңыз.
 Heslá sa nezhodujú.	Құпиясөздер сәйкес келмейді.
 Heslo sa nepodarilo zmeniť. Požiadajte o nový odkaz.	Құпиясөзді өзгерту мүмкін болмады. Жаңа сілтеме сұратыңыз.
-Heslo bolo zmenené. Otvárame pracovný priestor…	Құпиясөз өзгертілді. Жеке кабинет ашылуда…
 Kurzy	Курстар
 Učitelia	Мұғалімдер
 Platforma	Платформа
@@ -61,7 +59,6 @@ Objednať lekciu	Сабаққа жазылу
 Skupinové lekcie	Топтық сабақтар
 Skupina od 3 osôb	3 адамнан тұратын топ
 Nahrávky lekcií	Сабақ жазбалары
-Kúpiť teraz	Қазір сатып алу
 Lekcie vo dvojici	Жұптық сабақтар
 S priateľom alebo partnerom	Досыңызбен немесе серіктесіңізбен
 Viac praxe	Көбірек тәжірибе
@@ -206,7 +203,6 @@ Prejsť na prihlásenie	Кіру бетіне өту
 Pozvánka je neplatná alebo vypršala. Požiadajte správcu o novú pozvánku.	Шақыру сілтемесі жарамсыз немесе мерзімі өткен. Әкімшіден жаңа шақыру сұраңыз.
 Pozvánku sa nepodarilo overiť. Skontrolujte pripojenie a otvorte odkaz znova.	Шақыруды тексеру мүмкін болмады. Қосылымды тексеріп, сілтемені қайта ашыңыз.
 Profil sa nepodarilo uložiť. Skúste znova.	Профильді сақтау мүмкін болмады. Қайталап көріңіз.
-Otvára sa sekcia…	Бөлім ашылуда…
 Prehľad	Шолу
 Triedy	Сыныптар
 Lekcie	Сабақтар
@@ -216,22 +212,14 @@ Hlavná navigácia	Негізгі шарлау
 SlovaSofi — úvod	SlovaSofi — басты бет
 Otvoriť menu	Мәзірді ашу
 Učiteľ	Мұғалім
-Profil školy	Мектеп профилі
 Profil používateľa: {name}	Пайдаланушы профилі: {name}
 Profil používateľa	Пайдаланушы профилі
 Hosť	Қонақ
 Nie ste prihlásený	Жүйеге кірмегенсіз
-Profil používateľa sa nepodarilo načítať.	Пайдаланушы профилін жүктеу мүмкін болмады.
-Profil školy je spoločný priestor SlovaSofi s triedami, lekciami a vzdelávacími materiálmi školy.	Мектеп профилі — SlovaSofi ортақ кеңістігі. Мұнда мектептің сыныптары, сабақтары және оқу материалдары орналасқан.
-Vzdelávací priestor	Оқу кеңістігі
-Spoločné triedy, lekcie a materiály	Ортақ сыныптар, сабақтар және материалдар
 Zatiaľ žiadne oznámenia	Әзірге хабарландыру жоқ
-Tu sa zobrazia novinky o triedach, lekciách a žiakoch.	Мұнда сыныптар, сабақтар және оқушылар туралы жаңалықтар көрсетіледі.
 Bez triedy	Сыныпсыз
 Pracovný priestor učiteľa	Мұғалім кабинеті
 PRACOVNÝ PRIESTOR UČITEĽA · SLOVASOFI	МҰҒАЛІМ КАБИНЕТІ · SLOVASOFI
-Dobrý deň, {name} 👋	Қайырлы күн, {name} 👋
-Vaše lekcie a materiály na jednom mieste.	Сабақтарыңыз бен материалдарыңыз бір жерде.
 ✓ Ukážkové údaje sú uložené v tomto prehliadači	✓ Үлгі деректер осы браузерде сақталған
 ＋ Vytvoriť lekciu	＋ Сабақ жасау
 Vytvorené triedy	Құрылған сыныптар
@@ -249,7 +237,6 @@ Hľadať triedy…	Сыныптарды іздеу…
 Lekcie →	Сабақтар →
 Žiadne triedy sa nenašli	Сыныптар табылмады
 Zmeňte vyhľadávanie alebo vytvorte novú triedu.	Іздеуді өзгертіңіз немесе жаңа сынып құрыңыз.
-Vytvárajte interaktívne úlohy a priraďujte ich triedam.	Интерактивті тапсырмалар жасап, оларды сыныптарға тағайындаңыз.
 ＋ Pridať lekciu	＋ Сабақ қосу
 Všetky triedy	Барлық сынып
 Hľadať lekcie…	Сабақтарды іздеу…
@@ -258,14 +245,6 @@ Kliknite na „Pridať lekciu“ a vyberte typy úloh.	Тапсырма түрл
 blokov	блок
 blok	блок
 úloha	тапсырма
-Spoločná knižnica súborov, odkazov a vzdelávacích zdrojov.	Файлдар, сілтемелер және оқу ресурстарының ортақ кітапханасы.
-＋ Pridať materiál	＋ Материал қосу
-Materiálov spolu: {count}	Барлық материал: {count}
-Hľadať materiály…	Материалдарды іздеу…
-Otvoriť materiál ↗	Материалды ашу ↗
-Pridané do knižnice	Кітапханаға қосылды
-Žiadne materiály sa nenašli	Материалдар табылмады
-Pridajte prvý materiál alebo zmeňte vyhľadávanie.	Алғашқы материалды қосыңыз немесе іздеуді өзгертіңіз.
 Žiaci podľa vašich tried.	Сыныптарыңыз бойынша оқушылар.
 Spravovať triedy	Сыныптарды басқару
 Žiakov spolu: {count}	Барлық оқушы: {count}
@@ -294,7 +273,6 @@ Vytvoriť triedu	Сынып құру
 Odstrániť	Жою
 Kurz nie je uvedený	Курс көрсетілмеген
 Upraviť lekciu	Сабақты өңдеу
-Nová lekcia	Жаңа сабақ
 Názov lekcie	Сабақ атауы
 Napríklad Lekcia 5. Rodina	Мысалы, Lekcia 5. Rodina
 Vyberte triedu	Сыныпты таңдаңыз
@@ -309,22 +287,10 @@ Napríklad zostavte vetu	Мысалы, сөйлем құрастырыңыз
 Text úlohy	Тапсырма мәтіні
 Odkaz alebo obsah	Сілтеме немесе мазмұн
 Správna odpoveď	Дұрыс жауап
-Zadajte text alebo vložte odkaz	Мәтін енгізіңіз немесе сілтеме қойыңыз
 slová v správnom poradí	дұрыс реттегі сөздер
-na medzeru použite ___	бос орын үшін ___ қолданыңыз
 jedna možnosť na riadok	әр жолға бір нұсқа
 jedna položka na riadok	әр жолға бір тармақ
 jedna veta na riadok	әр жолға бір сөйлем
-páry slovo = preklad, jeden pár na riadok	сөз = аударма жұбы, әр жолға бір жұп
-kategória: položka, jedna na riadok	санат: тармақ, әр жолға біреу
-stĺpce oddeľte | a prázdne bunky označte ___	бағандарды | арқылы бөліп, бос ұяшықтарды ___ деп белгілеңіз
-1. riadok: veta s ___, potom možnosti (alebo iba možnosti)	1-жол: ___ бар сөйлем, содан кейін нұсқалар (немесе тек нұсқалар)
-tvrdenie na posúdenie	бағалауға арналған тұжырым
-kartička: preklad, jedna na riadok	карточка: аударма, әр жолға біреу
-slová oddeľte /	сөздерді / арқылы бөліңіз
-slovo alebo fráza	сөз немесе тіркес
-presný text správnej odpovede	дұрыс жауаптың нақты мәтіні
-správne poradie oddelené /	/ арқылы бөлінген дұрыс рет
 nepovinné	міндетті емес
 správna možnosť	дұрыс нұсқа
 Vyberte interaktívnu úlohu	Интерактивті тапсырманы таңдаңыз
@@ -341,8 +307,6 @@ Do medzery zadajte vhodné slovo.	Бос орынға тиісті сөзді е
 Vyberte jednu správnu odpoveď.	Бір дұрыс жауапты таңдаңыз.
 Zoraďte	Ретімен орналастырыңыз
 Zoraďte položky do správneho poradia.	Тармақтарды дұрыс ретпен орналастырыңыз.
-Zoraďte vety	Сөйлемдерді реттеңіз
-Zostavte súvislý text z viet.	Сөйлемдерден бірізді мәтін құрастырыңыз.
 Vyberte z možností	Нұсқалардан таңдаңыз
 Vyberte slovo zo zoznamu a doplňte medzeru.	Тізімнен сөз таңдап, бос орынды толтырыңыз.
 Pravda alebo nepravda	Шын немесе жалған
@@ -358,7 +322,6 @@ Pridajte otázku s voľnou odpoveďou.	Еркін жауап берілетін 
 Kartičky	Карточкалар
 Vytvorte kartičky so slovom a prekladom.	Сөз бен аудармасы бар карточкалар жасаңыз.
 Nadpis a text	Тақырып және мәтін
-Pridajte vysvetlenie alebo pokyny.	Түсіндірме немесе нұсқаулық қосыңыз.
 Video	Бейне
 Vložte odkaz na video.	Бейне сілтемесін қойыңыз.
 Zvuk	Аудио
@@ -366,13 +329,7 @@ Pridajte zvuk alebo odkaz na nahrávku.	Аудио немесе жазба сі�
 Obrázok	Сурет
 Pridajte obrázok do lekcie.	Сабаққа сурет қосыңыз.
 Názov	Атауы
-Napríklad Slovná zásoba: jedlo	Мысалы, тағам сөздігі
-Typ materiálu	Материал түрі
 Popis	Сипаттама
-Krátky popis	Қысқаша сипаттама
-Odkaz (nepovinný)	Сілтеме (міндетті емес)
-Pridať materiál	Материал қосу
-Bez popisu	Сипаттама жоқ
 Trieda vytvorená.	Сынып құрылды.
 Trieda aktualizovaná.	Сынып жаңартылды.
 Trieda odstránená.	Сынып жойылды.
@@ -380,22 +337,12 @@ Lekcia vytvorená.	Сабақ жасалды.
 Lekcia aktualizovaná.	Сабақ жаңартылды.
 Lekcia odstránená.	Сабақ жойылды.
 Úloha uložená.	Тапсырма сақталды.
-Úloha odstránená.	Тапсырма жойылды.
-Poradie úloh uložené.	Тапсырмалар реті сақталды.
-Materiál pridaný do knižnice.	Материал кітапханаға қосылды.
-Materiál odstránený.	Материал жойылды.
-Najprv vytvorte triedu a potom jej priraďte lekciu.	Сабақ тағайындау үшін алдымен сынып құрыңыз.
-Zadajte názov lekcie a vyberte triedu.	Сабақ атауын енгізіп, сыныпты таңдаңыз.
 Odkaz musí začínať http:// alebo https://.	Сілтеме http:// немесе https:// деп басталуы керек.
 Zmeny sa nepodarilo uložiť v prehliadači. Skontrolujte prístup k miestnemu úložisku.	Өзгерістерді браузерде сақтау мүмкін болмады. Жергілікті сақтау рұқсатын тексеріңіз.
-Odstrániť triedu „{name}“? Jej lekcie zostanú nepriradené.	«{name}» сыныбын жою керек пе? Оның сабақтары тағайындалмай қалады.
 Odstrániť lekciu „{name}“?	«{name}» сабағын жою керек пе?
-Odstrániť túto úlohu?	Бұл тапсырманы жою керек пе?
-Odstrániť materiál „{name}“?	«{name}» материалын жою керек пе?
 Slovenčina · A1	Словак тілі · A1
 Slovenčina · B1	Словак тілі · B1
 Slovník	Сөздік
-Dokument	Құжат
 Odkaz	Сілтеме
 ＋ Pozvať žiaka	＋ Оқушы шақыру
 Pozvať žiaka do triedy	Оқушыны сыныпқа шақыру
@@ -424,7 +371,6 @@ Zoznam učiteľov sa nepodarilo načítať:	Мұғалімдер тізімін 
 Profil	Профиль
 Môj profil	Менің профилім
 Váš osobný priestor učiteľa v SlovaSofi.	SlovaSofi платформасындағы жеке мұғалім кеңістігіңіз.
-Lekcie pre túto úroveň	Осы деңгейге арналған сабақтар
 Učiteľ triedy	Сынып мұғалімі
 Žiaci tejto triedy	Осы сыныптың оқушылары
 Zatiaľ žiadni žiaci	Әлі оқушы жоқ
@@ -536,7 +482,6 @@ Vyberte odpoveď	Жауапты таңдаңыз
 Tvrdenie	Тұжырым
 ＋ Pridať tvrdenie	＋ Тұжырым қосу
 Odstrániť tvrdenie	Тұжырымды жою
-Presunúť tvrdenie	Тұжырымды сүйреу
 Úprava	Өңдеу
 Odpoveď:	Жауап:
 Ukladá sa…	Сақталуда…
@@ -600,7 +545,6 @@ Vzorová odpoveď nie je nastavená	Үлгі жауап орнатылмаған
 Žiadne úlohy s odpoveďou	Жауап берілетін тапсырмалар жоқ
 Prehrať nahrávku	Жазбаны ойнату
 Vymazať odpovede	Жауаптарды тазарту
-Vymazať všetky odpovede tohto žiaka v lekcii?	Осы оқушының сабақтағы барлық жауабын тазарту керек пе?
 Odpovede žiaka boli vymazané.	Оқушының жауаптары тазартылды.
 Odpovede žiaka sa nepodarilo vymazať.	Оқушының жауаптарын тазарту мүмкін болмады.
 Hodnotenie učiteľa	Мұғалімнің бағалауы
@@ -623,16 +567,6 @@ Nahrať výslovnosť	Айтылымды жазу
 Nahrávanie je pre žiakov dostupné v lekcii. Toto je vizuálny náhľad.	Жазу оқушыларға сабақта қолжетімді. Бұл — алдын ала көрініс.
 Vyberte nesprávne slovo	Қате сөзді таңдаңыз
 Pridajte obsah úlohy vľavo.	Сол жақта тапсырма мазмұнын қосыңыз.
-Pridajte značky v rozšírených nastaveniach.	Қосымша баптауларда белгілер қосыңыз.
-Pridajte slová a preklady v rozšírených nastaveniach.	Қосымша баптауларда сөздер мен аудармалар қосыңыз.
-Aktuálna sekcia	Ағымдағы бөлім
-Použite ___ alebo [odpoveď], napr. širok[á]. Alternatívy: [bývam / žijem]. Pole odpovede je iba pre medzery ___, v poradí oddelené /.	___ немесе [жауап] қолданыңыз, мысалы širok[á]. Баламалар: [bývam / žijem]. Жауап өрісі тек ___ бос орындарына арналған, ретімен / арқылы бөліңіз.
-Jeden riadok na slovo: slovo / preklad / URL zvuku (nepovinné). Najviac 100 riadkov. Bez zvuku sa použije slovenská reč prehliadača.	Әр сөзге бір жол: сөз / аударма / аудио URL (міндетті емес). 100 жолға дейін. Аудиосыз браузердің словакша дыбыстауы қолданылады.
-Pokyny pre žiaka pred nahrávaním.	Жазу алдындағы оқушыға арналған нұсқаулық.
-Vložte URL zvuku. Nižšie pridajte otázky a možnosti.	Аудио URL мекенжайын қойыңыз. Төменде сұрақтар мен нұсқалар қосыңыз.
-Zadajte vetu; opravy nastavte v JSON nižšie.	Сөйлем енгізіңіз; түзетулерді төмендегі JSON ішінде баптаңыз.
-Vložte URL obrázka; súradnice značiek nastavte v JSON nižšie.	Сурет URL мекенжайын қойыңыз; белгі координаттарын төмендегі JSON ішінде баптаңыз.
-Pridajte slová a preklady do JSON nižšie.	Төмендегі JSON ішіне сөздер мен аудармалар қосыңыз.
 Formátovanie textu	Мәтінді пішімдеу
 Štýl	Стиль
 Bežný text	Қалыпты мәтін
@@ -651,14 +585,6 @@ Odrážkový zoznam	Таңбаланған тізім
 Citát	Дәйексөз
 Informačný blok	Ақпараттық блок
 Nadpis	Тақырып
-dom = dom\nškola = škola	dom = үй\nškola = мектеп
-Slovesá: ísť\nPodstatné mená: dom	Етістіктер: ísť\nЗат есімдер: dom
-https://example.com/listening.mp3	https://example.com/listening.mp3
-https://example.com/room.jpg	https://example.com/room.jpg
-Ja bývať v Bratislave.	Ja bývať v Bratislave.
-Rozšírené nastavenia	Қосымша баптаулар
-Technické nastavenia (JSON)	Техникалық баптаулар (JSON)
-JSON ukladá ďalšie možnosti odpovedí, pomôcky, médiá a pravidlá kontroly. Bežné úlohy nevyžadujú jeho úpravu. Tu sa nastavujú slová slovníka a značky obrázka. Existujúce nastavenia zachovajte.	JSON қосымша жауап нұсқаларын, кеңестерді, медианы және тексеру ережелерін сақтайды. Қарапайым тапсырмалар үшін оны өңдеу қажет емес. Сөздік сөздері мен сурет белгілері осында бапталады. Бар баптауларды сақтаңыз.
 Zapnúť svetlú tému	Ашық тақырыпты қосу
 Zapnúť tmavú tému	Қараңғы тақырыпты қосу
 Zadajte e-mail	Электрондық поштаңызды енгізіңіз

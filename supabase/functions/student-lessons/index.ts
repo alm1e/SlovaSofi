@@ -2,7 +2,7 @@ import "../../../assets/js/table.js";
 import "../../../assets/js/photo-annotations.js";
 import "../../../assets/js/fill-blanks.js";
 import "../../../assets/js/exercise-format.js";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 
 
 const fillBlanks = (globalThis as unknown as { SlovaFillBlanks: {

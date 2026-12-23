@@ -38,10 +38,10 @@ function createEditorContext() {
     vm.runInContext(fs.readFileSync(`${__dirname}/activity-authoring.js`, "utf8"), context);
     const liveTypesStart = source.indexOf("const liveAnswerActivityTypes =");
     vm.runInContext(source.slice(liveTypesStart, source.indexOf("\n]);", liveTypesStart) + 4), context);
-    for (const name of ["activityTypes", "activityVariants", "activityQuestionLabels", "previewLabels", "previewGroupCheckLabels"]) {
+    for (const name of ["activityTypes", "activityVariants", "activityQuestionLabels", "previewLabels"]) {
         const start = source.indexOf(`const ${name} =`);
-        const end = source.indexOf(["activityTypes", "activityVariants"].includes(name) ? "\n];" : name === "previewGroupCheckLabels" ? ";" : "\n});", start);
-        vm.runInContext(source.slice(start, end + (name === "previewGroupCheckLabels" ? 1 : ["activityTypes", "activityVariants"].includes(name) ? 3 : 4)), context);
+        const end = source.indexOf(["activityTypes", "activityVariants"].includes(name) ? "\n];" : "\n});", start);
+        vm.runInContext(source.slice(start, end + (["activityTypes", "activityVariants"].includes(name) ? 3 : 4)), context);
     }
     vm.runInContext("const MAX_ACTIVITY_QUESTIONS = 100; this.types = activityTypes;", context);
     for (const name of [

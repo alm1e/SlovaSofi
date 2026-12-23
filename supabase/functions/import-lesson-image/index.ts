@@ -60,11 +60,14 @@ Deno.serve(async (req) => {
     const authorization = req.headers.get("authorization") || "";
     if (!authorization.startsWith("Bearer ")) return reply(401, { error: "Sign in required" });
     try {
-        const user = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
-            headers: { authorization, apikey: Deno.env.get("SUPABASE_ANON_KEY") },
+        // The database checks the session and the role; students must not use the server as a proxy.
+        const access = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/can_edit_lessons`, {
+            method: "POST", body: "{}",
+            headers: { authorization, apikey: Deno.env.get("SUPABASE_ANON_KEY"), "Content-Type": "application/json" },
             signal: AbortSignal.timeout(10000)
         });
-        if (!user.ok || !(await user.json()).id) return reply(401, { error: "Invalid session" });
+        if (access.status === 401) return reply(401, { error: "Invalid session" });
+        if (!access.ok || await access.json() !== true) return reply(403, { error: "Lesson editors only" });
         const body = await req.json();
         const response = await fetchImage(String(body.url || ""));
         const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();

@@ -351,10 +351,6 @@
         });
     }
 
-    function progressFor(lesson, index) {
-        return lesson.progress?.[`a${index}`] || null;
-    }
-
     function activityProgressKey(activity, index) {
         const id = typeof activity.id === "string" ? activity.id : "";
         return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
@@ -771,14 +767,6 @@
         }
         if (data?.error) throw new Error(data.error);
         return data;
-    }
-
-    function restoreFindErrorDraft(response) {
-        let draft = response;
-        if (typeof draft === 'string') {try {draft = JSON.parse(draft);} catch {draft = null;}}
-        if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return {index:'',correction:''};
-        const index = draft.index !== '' && draft.index !== null && draft.index !== undefined ? Number(draft.index) : NaN;
-        return {index:Number.isInteger(index) && index >= 0 ? String(index) : '', correction:typeof draft.correction === 'string' ? draft.correction : ''};
     }
 
     function responseForActivity(element) {

@@ -649,7 +649,6 @@ let liveProgressStatus = "idle";
 let liveProgressError = "";
 const teacherPhotoDrafts=new Map();
 let activeSelectDropdown = null;
-let selectDropdownSequence = 0;
 const enhancedSelectRefreshers = new WeakMap();
 let toastTimer;
 let refreshModal = null;
@@ -1217,16 +1216,6 @@ function countLabel(count, entity) {
     if (lastTwo >= 11 && lastTwo <= 14) return `${count} ${forms[2]}`;
     const last = count % 10;
     return `${count} ${forms[last === 1 ? 0 : last >= 2 && last <= 4 ? 1 : 2]}`;
-}
-
-function safeHttpUrl(value) {
-    if (!value) return "";
-    try {
-        const url = new URL(value);
-        return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
-    } catch {
-        return "";
-    }
 }
 
 function formatCourse(course) {
@@ -2544,7 +2533,6 @@ const previewLabels = SlovaI18n.locales({
     ru: { open: "Открыть урок", practice: "Попробуйте выполнить задания. Результаты здесь не сохраняются.", check: "Проверить", correct: "Верно!", incorrect: "Попробуйте ещё раз.", noAnswer: "Для этого задания ещё не указан правильный ответ.", typeAnswer: "Введите ответ", choose: "Выберите ответ", drop: "Перетащите или нажмите слова сюда", bank: "Слова", answer: "Ваш ответ", up: "Выше", down: "Ниже", flip: "Перевернуть карточку", empty: "В этом уроке пока нет блоков.", imageError: "Не удалось загрузить изображение.", mediaError: "Проверьте ссылку на медиафайл.", readOnly: "Учебный материал", true: "Да", false: "Нет" },
     en: { open: "Open lesson", practice: "Try the activities. Your results are not saved here.", check: "Check answer", correct: "Correct!", incorrect: "Try again.", noAnswer: "No correct answer has been set for this activity.", typeAnswer: "Type your answer", choose: "Choose an answer", drop: "Drag or click words here", bank: "Words", answer: "Your answer", up: "Move up", down: "Move down", flip: "Flip card", empty: "This lesson has no activities yet.", imageError: "The image could not be loaded.", mediaError: "Check the media link.", readOnly: "Learning material", true: "True", false: "False" }
 });
-const previewGroupCheckLabels = SlovaI18n.locales({ ua: "Перевірити відповіді", ru: "Проверить ответы", en: "Check answers" });
 
 function previewText(key) {
     return previewLabels[currentLanguage][key];

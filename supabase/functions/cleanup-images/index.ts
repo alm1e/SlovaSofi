@@ -1,5 +1,5 @@
 import "./site-image-ids.js";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.121.0";
 const reply=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 Deno.serve(async(request:Request)=>{
     if(request.method!=='POST')return reply(405,{error:'POST required'});
