@@ -13,7 +13,7 @@ test('picture gaps keep Markdown images and external gap order, and build an opt
     assert.deepEqual(blanks.check(content,'Nemecko/Kanada',{},['USA','Nemecko','Kanada']),[true,true,true]);
     const inserted=blanks.insert('[] word','first',{},3,7);assert.equal(inserted.answer,'first / word');
 });
-for(const file of ['../../supabase/functions/student-lessons/index.ts','../../artifacts/student-lessons-gap-cards.ts']) {
+for(const file of ['../../supabase/functions/student-lessons/index.ts']) {
     test(`picture bank is public but does not reveal answer-to-image mapping: ${file}`,()=>{
         const ctx=vm.createContext({SlovaExerciseFormat:require("./exercise-format.js"),URL,crypto:require('node:crypto').webcrypto,Deno:{serve(){}},SlovaTable:require('./table.js'),SlovaFillBlanks:blanks});
         const code=fs.readFileSync(`${__dirname}/${file}`,'utf8').replace(/^import .*;\r?\n/gm,'');vm.runInContext(stripTypeScriptTypes(code),ctx);

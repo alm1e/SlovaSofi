@@ -22,8 +22,8 @@ test('both new dictionaries cover existing UI messages and preserve interpolatio
 });
 test('teacher catalog includes later-added editor and calendar labels in both languages', () => {
     const ctx = context();
-    const source = read('teacher.js');
-    vm.runInContext(source.slice(0, source.indexOf('let currentLanguage =')) + ';this.catalog = translations;', ctx);
+    const source = read('teacher-locales.js');
+    vm.runInContext(source + ';this.catalog = translations;', ctx);
     assert.equal(ctx.catalog.sk['nav.classes'], 'Triedy');
     assert.equal(ctx.catalog.kk['nav.classes'], 'Сыныптар');
     assert.equal(ctx.catalog.sk['activity.vocabulary'], 'Slovník lekcie');
@@ -35,15 +35,16 @@ test('all pages load shared locales before dependent scripts and expose five dis
     for (const file of ['index.html','login.html','register.html','teacher-setup.html','teacher.html','student.html','reset-password.html']) {
         const html = fs.readFileSync(path.join(root,file),'utf8');
         assert.ok(html.indexOf('assets/js/locales.js') >= 0, file);
-        for (const script of ['theme.js','teacher.js','student.js','auth.js','reset-password.js']) if (html.includes(`assets/js/${script}`)) assert.ok(html.indexOf('assets/js/locales.js') < html.indexOf(`assets/js/${script}`), `${file}: ${script}`);
+        for (const script of ['theme.js','teacher-locales.js','teacher.js','student-locales.js','student.js','auth.js','reset-password.js']) if (html.includes(`assets/js/${script}`)) assert.ok(html.indexOf('assets/js/locales.js') < html.indexOf(`assets/js/${script}`), `${file}: ${script}`);
+        for (const page of ['teacher','student']) if (html.includes(`assets/js/${page}.js`)) assert.ok(html.indexOf(`assets/js/${page}-locales.js`) >= 0 && html.indexOf(`assets/js/${page}-locales.js`) < html.indexOf(`assets/js/${page}.js`), `${file}: ${page}-locales.js`);
         if (html.includes('data-lang=')) for (const lang of ['ua','ru','en','sk','kk']) assert.match(html, new RegExp(`data-lang="${lang}"`), file);
         assert.doesNotMatch(html, /data-lang="(?:sk|kk)"[^>]*(?:aria-label="English"|changeLanguage\('en'\))/);
     }
 });
 test('student and authentication catalogs translate without touching authored lesson text', () => {
     const ctx = context();
-    const student = read('student.js');
-    vm.runInContext(student.slice(student.indexOf('const copy ='), student.indexOf('const languageChoices =')) + ';this.copy = copy;', ctx);
+    const student = read('student-locales.js');
+    vm.runInContext(student + ';this.copy = SlovaStudentCopy;', ctx);
     assert.equal(ctx.copy.sk.checkAnswers,'Skontrolovať odpovede');
     assert.equal(ctx.copy.kk.checkAnswers,'Жауаптарды тексеру');
     assert.equal(ctx.copy.kk.true,'Шын');

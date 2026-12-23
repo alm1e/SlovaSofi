@@ -32,7 +32,7 @@ test('table headers are semantic metadata and cell checks return independent res
     const renamed=table.parse(activity.content,'',activity.settings);assert.deepEqual(renamed.headers,['Name','City']);assert.equal(renamed.headerRow,false);assert.equal(renamed.blankCount,2);
     table.setHeaders(activity,'');assert.deepEqual(table.parse(activity.content,'',activity.settings).headers,[]);
 });
-for(const relative of ['../../supabase/functions/student-lessons/index.ts','../../artifacts/student-lessons-table.ts']) {
+for(const relative of ['../../supabase/functions/student-lessons/index.ts']) {
     test(`table API keeps embedded answers private and grades all formats: ${relative}`, () => {
         const source=fs.readFileSync(`${__dirname}/${relative}`,'utf8').replace(/^import .*;\r?\n/gm,'');
         const ctx=vm.createContext({SlovaExerciseFormat:require("./exercise-format.js"),URL,Deno:{serve(){}},SlovaTable:table,SlovaFillBlanks:blanks});

@@ -31,5 +31,5 @@ function makeLessons(){
  ];
  return groups.map(([title,activities])=>({id:randomUUID(),title:'Проверка · '+title,unit:'Проверка',activities:{format:'sections-v1',sections:[{id:randomUUID(),title:'Проверочные задания',activities}],homeworkSections:[{id:randomUUID(),title:'Домашняя работа · сохранение',activities:[activity('fill-blank',{content:'Dnes [čítam] knihu.'})]}]}}));
 }
-if(require.main===module){const lessons=makeLessons();fs.writeFileSync(process.argv[2]||'artifacts/qa-lessons.json',JSON.stringify(lessons,null,2));console.log('Prepared '+lessons.length+' QA lessons');}
+if(require.main===module){const lessons=makeLessons();fs.mkdirSync('artifacts',{recursive:true});fs.writeFileSync(process.argv[2]||'artifacts/qa-lessons.json',JSON.stringify(lessons,null,2));console.log('Prepared '+lessons.length+' QA lessons');}
 module.exports={makeLessons};

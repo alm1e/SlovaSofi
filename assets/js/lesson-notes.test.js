@@ -34,7 +34,7 @@ test('formatted blank exercises keep lists, bold text, inline endings and answer
     assert.deepEqual(blanks.check('1. [moderné]\n2. širok[á] ___','je',{},['moderné','á','je']),[true,true,true]);
     assert.equal(blanks.parse('**text** [u]word[/u] [answer]').groups.length,1);
 });
-for (const relative of ['../../supabase/functions/student-lessons/index.ts','../../artifacts/student-lessons-notes.ts']) {
+for (const relative of ['../../supabase/functions/student-lessons/index.ts']) {
     test(`student payload excludes private notes and preserves following answer indexes: ${relative}`, () => {
         let source = fs.readFileSync(`${__dirname}/${relative}`,'utf8').replace(/^import .*;\r?\n/gm,'');
         const context = vm.createContext({SlovaExerciseFormat:require("./exercise-format.js"),Deno:{serve(){}},URL,SlovaFillBlanks:blanks});

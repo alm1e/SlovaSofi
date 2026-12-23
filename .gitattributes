@@ -1,0 +1,4 @@
+# Одинаковые переводы строк на Windows, Mac и GitHub.
+* text=auto eol=lf
+*.jpg binary
+*.png binary

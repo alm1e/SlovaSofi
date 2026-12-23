@@ -92,6 +92,8 @@ const keepAlive=setInterval(()=>{},1000);
  ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
  ws.onmessage=e=>{const r=JSON.parse(e.data),p=pending.get(r.id);if(p){pending.delete(r.id);r.error?p.reject(Error(r.error.message)):p.resolve(r.result);}};
  await send('Page.enable');
+ // Without this a headless page has no focus and :focus-visible never matches.
+ await send('Emulation.setFocusEmulationEnabled',{enabled:true});
  const reports=[];
  const workspaceSizes=[[320,568],[360,800],[390,844],[768,1024],[820,1180],[1024,768],[1180,820],[1366,768],[1920,1080],[2560,1440]];
  const workspaces=['teacher-workspace','student-workspace'].flatMap(name=>workspaceSizes.map(([width,height])=>[name,width,height]));

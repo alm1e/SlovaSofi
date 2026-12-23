@@ -6,5 +6,4 @@
 .env.*
 !.env.example
 node_modules/
-/artifacts/private-backups/
-/artifacts/image-upload-qa/
+/artifacts/
