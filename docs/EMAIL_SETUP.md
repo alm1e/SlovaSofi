@@ -35,32 +35,14 @@
 
 ## Тексты писем
 
-Authentication → Emails → Templates. Вставьте тему и текст, сохраните. `{{ .ConfirmationURL }}` не меняйте: это личная ссылка получателя.
+Готовые письма лежат в `supabase/templates/`. Правка файла сама по себе письмо не меняет: текст нужно вставить в Supabase → Authentication → Emails (вид **Source**) и сохранить.
+`{{ .ConfirmationURL }}` не меняйте: это личная ссылка получателя.
 
-### Invite user
-
-Тема: `SlovaSofi: запрошення / приглашение / invitation`
-
-```html
-<h2>SlovaSofi</h2>
-<p>Вас запросили до кабінету школи SlovaSofi. Натисніть кнопку та створіть пароль.</p>
-<p>Вас пригласили в кабинет школы SlovaSofi. Нажмите кнопку и создайте пароль.</p>
-<p>You are invited to the SlovaSofi school. Press the button and create a password.</p>
-<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#116744;color:#ffffff;text-decoration:none;font-weight:bold">Відкрити / Открыть / Open</a></p>
-<p style="color:#666666;font-size:13px">Посилання діє обмежений час і лише один раз. / Ссылка действует ограниченное время и только один раз. / The link works once and for a limited time.</p>
-```
-
-### Reset password
-
-Тема: `SlovaSofi: новий пароль / новый пароль / new password`
-
-```html
-<h2>SlovaSofi</h2>
-<p>Натисніть кнопку, щоб створити новий пароль. Якщо ви цього не просили, нічого не робіть.</p>
-<p>Нажмите кнопку, чтобы создать новый пароль. Если вы этого не просили, ничего не делайте.</p>
-<p>Press the button to create a new password. If you did not ask for this, ignore this email.</p>
-<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#116744;color:#ffffff;text-decoration:none;font-weight:bold">Новий пароль / Новый пароль / New password</a></p>
-```
+| Письмо в Supabase | Файл | Тема |
+|---|---|---|
+| Invite user | `invite.html` | `SlovaSofi: запрошення / приглашение / invitation` |
+| Reset password | `recovery.html` | `SlovaSofi: новий пароль / новый пароль / new password` |
+| Password changed | `password_changed.html` | `SlovaSofi: пароль змінено / пароль изменён / password changed` |
 
 ## Проверка
 
@@ -71,5 +53,5 @@ Authentication → Emails → Templates. Вставьте тему и текст
 
 ## Если ссылка не открывается
 
-- Ссылка одноразовая и со временем перестаёт работать. Новую можно получить кнопкой «Забыли пароль?» на странице входа.
+- Ссылка одноразовая и работает 24 часа. Новую можно получить кнопкой «Забыли пароль?» на странице входа.
 - В Authentication → URL Configuration в Redirect URLs должно быть `https://alm1e.github.io/SlovaSofi/**`.
