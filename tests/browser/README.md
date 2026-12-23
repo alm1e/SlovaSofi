@@ -1,6 +1,6 @@
 # Browser UI checks
 
-On Windows with Brave installed, run `node tests/browser/run.cjs`. Set `QA_BROWSER` to another Chromium executable if needed. This launches a separate headless profile and checks the teacher, student and five public pages (including responsive layouts). Results and generated fixtures are written under the ignored `artifacts/private-backups/browser-qa/` directory. Exit status is nonzero on failure. It uses the built-in Node WebSocket API and does not require an npm install.
+On Windows with Brave installed, run `node tests/browser/run.cjs`. Set `QA_BROWSER` to another Chromium executable if needed. This launches a separate headless profile and checks the teacher, student and four public pages (including responsive layouts). Results and generated fixtures are written under the ignored `artifacts/private-backups/browser-qa/` directory. Exit status is nonzero on failure. It uses the built-in Node WebSocket API and does not require an npm install.
 
 Run `python3 tests/browser/build.py` from the repository root. Open the printed local file URLs in a browser. Click the QA button on the teacher and student pages; the public-page checks start automatically. Reports list every passed/failed scenario.
 

@@ -1,6 +1,8 @@
 (() => {
     const translations = SlovaI18n.locales({
         ua: {
+            same: "Це ваш поточний пароль. Придумайте інший.", weak: "Цей пароль занадто простий. Придумайте довший, з літерами й цифрами.", offline: "Не вдалося підключитися. Спробуйте ще раз.",
+            account: "Акаунт: {email}",
             title: "Створіть новий пароль", description: "Введіть новий пароль для свого облікового запису.",
             password: "Новий пароль (не менше 8 символів)", confirm: "Повторіть пароль",
             save: "Зберегти пароль", login: "Повернутися до входу", dashboard: "Відкрити кабінет",
@@ -10,6 +12,8 @@
             success: "Пароль змінено. Тепер можна відкрити кабінет."
         },
         ru: {
+            same: "Это ваш текущий пароль. Придумайте другой.", weak: "Этот пароль слишком простой. Придумайте длиннее, с буквами и цифрами.", offline: "Не удалось подключиться. Попробуйте ещё раз.",
+            account: "Аккаунт: {email}",
             title: "Создайте новый пароль", description: "Введите новый пароль для своей учётной записи.",
             password: "Новый пароль (не менее 8 символов)", confirm: "Повторите пароль",
             save: "Сохранить пароль", login: "Вернуться ко входу", dashboard: "Открыть кабинет",
@@ -19,6 +23,8 @@
             success: "Пароль изменён. Теперь можно открыть кабинет."
         },
         en: {
+            same: "This is your current password. Choose a different one.", weak: "This password is too simple. Choose a longer one with letters and numbers.", offline: "Could not connect. Please try again.",
+            account: "Account: {email}",
             title: "Create a new password", description: "Enter a new password for your account.",
             password: "New password (at least 8 characters)", confirm: "Confirm password",
             save: "Save password", login: "Back to sign in", dashboard: "Open dashboard",
@@ -31,6 +37,9 @@
     let copy;
     let state = "checking";
     let statusKey = "";
+    let email = "";
+    // Read before anything else: an expired link must not open the form for whoever is already signed in here.
+    const linkFailed = new URLSearchParams(location.hash.slice(1)).has("error") || new URLSearchParams(location.search).has("error");
     const form = document.getElementById("resetPasswordForm");
     const message = document.getElementById("resetMessage");
     const actions = document.getElementById("resetLinkActions");
@@ -40,6 +49,11 @@
         statusKey = key;
         message.textContent = copy[key] || "";
         message.className = "mb-3 text-danger";
+    };
+    const showAccount = () => {
+        const account = document.getElementById("resetAccount");
+        account.textContent = email ? copy.account.replace("{email}", () => email) : "";
+        account.hidden = !email || state !== "ready";
     };
     const showInvalidLink = () => {
         state = "invalid";
@@ -67,6 +81,7 @@
             button.setAttribute("aria-pressed", String(active));
         });
         showMessage(statusKey);
+        showAccount();
     }
 
     let savedLanguage;
@@ -78,7 +93,7 @@
     }));
 
     async function start() {
-        if (!window.supabaseClient) {
+        if (linkFailed || !window.supabaseClient) {
             showInvalidLink();
             return;
         }
@@ -93,6 +108,8 @@
             return;
         }
         state = "ready";
+        email = data.session.user?.email || "";
+        showAccount();
         form.hidden = false;
     }
 
@@ -112,6 +129,7 @@
             const { error } = await window.supabaseClient.auth.updateUser({ password });
             if (error) throw error;
             state = "done";
+            showAccount();
             history.replaceState(null, "", location.pathname);
             form.reset();
             form.hidden = true;
@@ -121,7 +139,7 @@
             document.getElementById("loginLink").focus();
         } catch (error) {
             console.error("Could not update the account password.", error);
-            showMessage("failed");
+            showMessage(error.code === "same_password" ? "same" : error.code === "weak_password" ? "weak" : error.name === "AuthRetryableFetchError" ? "offline" : "failed");
         } finally {
             button.disabled = false;
         }

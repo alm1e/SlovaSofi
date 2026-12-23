@@ -81,7 +81,6 @@
   "Sign in to view your courses and lessons.",
   "Email address",
   "Password",
-  "Don't have an account yet? Student registration will be added later.",
   "Back to home",
   "Loading…",
   "Create a password",
@@ -588,9 +587,9 @@
   "Enter your email",
   "Enter your password",
   "Forgot password?",
-  "Create a student account",
-  "Enter your details to register.",
   "Phone",
-  "Register",
+  "This is your current password. Choose a different one.",
+  "This password is too simple. Choose a longer one with letters and numbers.",
+  "Account: {email}",
   "Already have an account?"
 ]

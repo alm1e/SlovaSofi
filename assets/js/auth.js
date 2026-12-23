@@ -7,10 +7,35 @@ const loginMessages = SlovaI18n.locales({
     kk: { offline: "Қосылу мүмкін болмады. Қайталап көріңіз.", invalid: "Кіру мүмкін болмады. Электрондық пошта мен құпиясөзді тексеріңіз.", success: "Сіз кірдіңіз. Жеке кабинет ашылып жатыр…", session: "Сақталған сеансты тексеру мүмкін болмады. Қайта кіре аласыз." }
 });
 
+const authProblems = {
+    ua: { offline: loginMessages.ua.offline, wait: "Забагато спроб. Зачекайте хвилину й спробуйте ще раз. Якщо не допоможе, повторіть за годину.", unconfirmed: "Пошту ще не підтверджено. Відкрийте посилання з листа або натисніть «Забули пароль?», щоб отримати новий лист.", deadLink: "Посилання вже використане або застаріло. Спробуйте увійти. Якщо не виходить, натисніть «Забули пароль?»." },
+    ru: { offline: loginMessages.ru.offline, wait: "Слишком много попыток. Подождите минуту и попробуйте ещё раз. Если не поможет, повторите через час.", unconfirmed: "Почта ещё не подтверждена. Откройте ссылку из письма или нажмите «Забыли пароль?», чтобы получить новое письмо.", deadLink: "Ссылка уже использована или устарела. Попробуйте войти. Если не получается, нажмите «Забыли пароль?»." },
+    en: { offline: loginMessages.en.offline, wait: "Too many attempts. Wait a minute and try again. If that doesn't help, try again in an hour.", unconfirmed: "Your email is not confirmed yet. Open the link in the email, or choose “Forgot password?” to get a new one.", deadLink: "This link has already been used or has expired. Try signing in. If that doesn't work, choose “Forgot password?”." },
+    sk: { offline: loginMessages.sk.offline, wait: "Príliš veľa pokusov. Počkajte minútu a skúste to znova. Ak to nepomôže, skúste to o hodinu.", unconfirmed: "E-mail ešte nie je potvrdený. Otvorte odkaz z e-mailu alebo kliknite na „Zabudli ste heslo?“ a pošleme vám nový.", deadLink: "Odkaz už bol použitý alebo jeho platnosť vypršala. Skúste sa prihlásiť. Ak to nejde, kliknite na „Zabudli ste heslo?“." },
+    kk: { offline: loginMessages.kk.offline, wait: "Әрекет тым көп. Бір минут күтіп, қайталап көріңіз. Көмектеспесе, бір сағаттан кейін қайталаңыз.", unconfirmed: "Электрондық пошта әлі расталмаған. Хаттағы сілтемені ашыңыз немесе жаңа хат алу үшін «Құпиясөзді ұмыттыңыз ба?» түймесін басыңыз.", deadLink: "Сілтеме бұрын пайдаланылған немесе мерзімі өткен. Кіріп көріңіз. Болмаса, «Құпиясөзді ұмыттыңыз ба?» түймесін басыңыз." }
+};
+
+function authLanguage() {
+    const language = document.documentElement.lang === "uk" ? "ua" : document.documentElement.lang;
+    return authProblems[language] ? language : "ua";
+}
+
+// Supabase returns connection failures as errors instead of throwing them.
+function authProblem(error) {
+    if (error.name === "AuthRetryableFetchError") return "offline";
+    if (error.status === 429) return "wait";
+    if (error.code === "email_not_confirmed") return "unconfirmed";
+    return "";
+}
+
+function linkFailed() {
+    return new URLSearchParams(location.hash.slice(1)).has("error") || new URLSearchParams(location.search).has("error");
+}
+
 function showLoginMessage(key, success = false) {
     const message = document.getElementById("authMessage");
-    const copy = loginMessages[document.documentElement.lang] || loginMessages.ua;
-    message.textContent = copy[key];
+    const language = authLanguage();
+    message.textContent = loginMessages[language][key] || authProblems[language][key];
     message.className = `mb-3 ${success ? "text-success" : "text-danger"}`;
 }
 
@@ -31,6 +56,11 @@ async function restoreSavedSession() {
         console.error("Could not restore the saved sign-in session.", error);
         showLoginMessage("session");
     }
+}
+
+if (loginForm && linkFailed()) {
+    showLoginMessage("deadLink");
+    history.replaceState(null, "", location.pathname);
 }
 
 void restoreSavedSession();
@@ -62,7 +92,7 @@ loginForm?.addEventListener("submit", async (event) => {
         });
 
         if (error) {
-            showLoginMessage("invalid");
+            showLoginMessage(authProblem(error) || "invalid");
             return;
         }
 
@@ -86,7 +116,7 @@ document.getElementById("forgotPasswordButton")?.addEventListener("click", async
     const submit = loginForm.querySelector('button[type="submit"]');
     if (button.disabled || submit.disabled) return;
     const emailInput = document.getElementById("email");
-    const language = localStorage.getItem("siteLanguage") || "ua";
+    const language = authLanguage();
     const messages = SlovaI18n.locales({
         ua: {
             email: "Введіть коректну електронну пошту.",
@@ -127,7 +157,7 @@ document.getElementById("forgotPasswordButton")?.addEventListener("click", async
         const { error } = await window.supabaseClient.auth.resetPasswordForEmail(emailInput.value.trim(), { redirectTo });
         if (error) {
             console.error("Could not request password recovery.", error);
-            message.textContent = copy.error;
+            message.textContent = authProblems[language][authProblem(error)] || copy.error;
             message.className = "mb-3 text-danger";
             return;
         }
@@ -140,80 +170,5 @@ document.getElementById("forgotPasswordButton")?.addEventListener("click", async
     } finally {
         button.disabled = false;
         submit.disabled = false;
-    }
-});
-
-const registerForm = document.getElementById("registerForm");
-
-registerForm?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const message = document.getElementById("authMessage");
-    const button = registerForm.querySelector('button[type="submit"]');
-    if (button.disabled) return;
-
-    const messages = SlovaI18n.locales({
-        ua: {
-            connection: "Не вдалося підключитися. Спробуйте ще раз.",
-            error: "Не вдалося зареєструватися. Перевірте дані та спробуйте ще раз.",
-            names: "Введіть ім’я та прізвище.",
-            confirm: "Запит на реєстрацію прийнято. Перевірте пошту для підтвердження акаунта. Якщо акаунт уже існує, спробуйте увійти.",
-            success: "Реєстрацію завершено. Ви увійшли в акаунт."
-        },
-        ru: {
-            connection: "Не удалось подключиться. Попробуйте ещё раз.",
-            error: "Не удалось зарегистрироваться. Проверьте данные и попробуйте ещё раз.",
-            names: "Введите имя и фамилию.",
-            confirm: "Запрос на регистрацию принят. Проверьте почту для подтверждения аккаунта. Если аккаунт уже существует, попробуйте войти.",
-            success: "Регистрация завершена. Вы вошли в аккаунт."
-        },
-        en: {
-            connection: "Could not connect. Please try again.",
-            error: "Could not register. Check your details and try again.",
-            names: "Enter your first and last name.",
-            confirm: "Registration request received. Check your email to confirm your account. If you already have an account, try signing in.",
-            success: "Registration complete. You are signed in."
-        }
-    });
-    const copy = messages[localStorage.getItem("siteLanguage")] || messages.ua;
-    const showMessage = (text, success = false) => {
-        message.textContent = text;
-        message.className = `mt-3 ${success ? "text-success" : "text-danger"}`;
-    };
-    if (!window.supabaseClient) {
-        showMessage(copy.connection);
-        return;
-    }
-    const firstName = registerForm.elements.firstName.value.trim();
-    const lastName = registerForm.elements.lastName.value.trim();
-    if (!firstName || !lastName) {
-        showMessage(copy.names);
-        return;
-    }
-
-    button.disabled = true;
-    message.textContent = "";
-    try {
-        const { data, error } = await window.supabaseClient.auth.signUp({
-            email: registerForm.elements.email.value.trim(),
-            password: registerForm.elements.password.value,
-            options: {
-                emailRedirectTo: new URL("login.html", window.location.href).href,
-                data: {
-                    first_name: firstName,
-                    last_name: lastName,
-                    phone: registerForm.elements.phone.value.trim() || null
-                }
-            }
-        });
-        if (error) {
-            showMessage(copy.error);
-            return;
-        }
-        registerForm.elements.password.value = "";
-        showMessage(data.session ? copy.success : copy.confirm, true);
-    } catch {
-        showMessage(copy.connection);
-    } finally {
-        button.disabled = false;
     }
 });
