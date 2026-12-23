@@ -29,8 +29,8 @@ function setup(activity={type:'fill-blank',content:'',settings:{}}){
     return {ui,activity,editor,source,find,fire,changes,doc,objectUrls,revoked,get uploads(){return uploads;},failNextUpload(){failUpload=true;},uploadWith(callback){uploadHook=callback;}};
 }
 test('picture mode adds a visible URL card, types an answer without losing the field, and preserves the rest of the task',async()=>{
-    const s=setup({type:'fill-blank',content:'Ja [bývam] tu.',settings:{hints:['Keep']}});
-    await s.fire('click',s.find('[data-picture-layout="cards"]'));assert.equal(s.activity.settings.useWordBank,true);assert.equal(s.find('[data-picture-source]').hidden,true);
+    const s=setup({type:'fill-blank',content:'Ja [bývam] tu.',settings:{gapLayout:'cards',useWordBank:true,hints:['Keep']}});
+    assert.equal(s.find('[data-picture-source]').hidden,true);
     s.find('[data-picture-url]').value='https://test.invalid/flag.png';s.find('[data-picture-new-answer]').value='Nemecko/Germany';
     await s.fire('click',s.find('[data-picture-add]'));assert.equal(s.find('[data-picture-add]').disabled,false);assert.equal(s.ui.scan(s.source.value).cards.length,1);assert.match(s.source.value,/Ja \[bývam\] tu/);
     const input=s.find('[data-picture-answer]');input.focus();input.value='Nemecko/Deutschland';await s.fire('input',input,s.find('[data-picture-list]'));
@@ -41,7 +41,7 @@ test('picture mode adds a visible URL card, types an answer without losing the f
 });
 
 test('pasting a copied image previews it and adds a stored card while ordinary text keeps native paste',async()=>{
-    const s=setup();await s.fire('click',s.find('[data-picture-layout="cards"]'));
+    const s=setup({type:'fill-blank',content:'',settings:{gapLayout:'cards',useWordBank:true}});
     const file={name:'clipboard.png',type:'image/png'};let prevented=false;
     await s.fire('paste',s.find('[data-picture-drop]'),s.editor,{clipboardData:{items:[{kind:'file',getAsFile:()=>file}]},preventDefault(){prevented=true;}});
     assert.equal(prevented,true);assert.equal(s.objectUrls[0],file);assert.equal(s.uploads,0);
@@ -51,7 +51,7 @@ test('pasting a copied image previews it and adds a stored card while ordinary t
     assert.equal(prevented,false);
 });
 test('file selection previews locally, upload failures retain the draft, and a retry succeeds with normal DOM event lifetimes',async()=>{
-    const s=setup();await s.fire('click',s.find('[data-picture-layout="cards"]'));
+    const s=setup({type:'fill-blank',content:'',settings:{gapLayout:'cards',useWordBank:true}});
     const file={type:'image/png',name:'flag.png'},picker=s.find('[data-picture-file]');picker.files=[file];await s.fire('change',picker);
     assert.equal(s.find('[data-picture-new-preview]').src,'blob:local-preview');assert.equal(s.find('[data-picture-new-preview]').hidden,false);
     s.find('[data-picture-new-answer]').value='Slovensko';s.failNextUpload();await s.fire('click',s.find('[data-picture-add]'));
@@ -59,9 +59,10 @@ test('file selection previews locally, upload failures retain the draft, and a r
     await s.fire('click',s.find('[data-picture-add]'));assert.equal(s.uploads,2);assert.match(s.source.value,/uploaded.png/);assert.equal(s.find('[data-picture-new-answer]').value,'');assert.ok(s.revoked.includes('blob:local-preview'));
 });
 test('mode changes retain authored data, and remove/reorder target only the intended cards',async()=>{
-    const s=setup({type:'fill-blank',content:'Heading\n![A](https://test.invalid/a.png) [A]\n![B](https://test.invalid/b.png) [B]',settings:{useWordBank:false}});
-    const before=s.source.value;await s.fire('click',s.find('[data-picture-layout="text"]'));assert.equal(s.source.value,before);assert.equal(s.find('[data-picture-visual]').hidden,true);
-    await s.fire('click',s.find('[data-picture-layout="cards"]'));assert.equal(s.find('[data-picture-bank]').checked,false);assert.equal(s.activity.settings.useWordBank,false);
+    const s=setup({type:'fill-blank',content:'Heading\n![A](https://test.invalid/a.png) [A]\n![B](https://test.invalid/b.png) [B]',settings:{gapLayout:'cards',useWordBank:false}});
+    const before=s.source.value;assert.equal(s.find('[data-gap-mode="type"]').getAttribute('aria-pressed'),'true');
+    await s.fire('click',s.find('[data-gap-mode="bank"]'));assert.equal(s.source.value,before);assert.equal(s.activity.settings.useWordBank,true);
+    await s.fire('click',s.find('[data-gap-mode="type"]'));assert.equal(s.source.value,before);assert.equal(s.activity.settings.useWordBank,false);assert.equal(s.activity.settings.gapLayout,'cards');
     await s.fire('click',s.find('[data-picture-move="1"]'),s.find('[data-picture-list]'));assert.deepEqual(Array.from(s.ui.scan(s.source.value).cards,card=>card.answer),['B','A']);
     await s.fire('click',s.find('[data-picture-remove]'),s.find('[data-picture-list]'));assert.equal(s.ui.scan(s.source.value).cards[0].answer,'A');assert.ok(s.source.value.startsWith('Heading'));
 });

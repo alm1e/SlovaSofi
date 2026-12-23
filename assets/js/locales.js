@@ -67,8 +67,6 @@
     "Group of 3 or more": "Skupina od 3 osôb",
     "Lesson recordings": "Nahrávky lekcií",
     "Buy now": "Kúpiť teraz",
-    "Enrol in a group": "Prihlásiť sa do skupiny",
-    "Password changed. You can now open your dashboard.": "Heslo sa zmenilo. Teraz môžete otvoriť svoj účet.",
     "Pair lessons": "Lekcie vo dvojici",
     "With a friend or partner": "S priateľom alebo partnerom",
     "More practice": "Viac praxe",
@@ -602,8 +600,6 @@
     "Editor changes are not saved yet. Students see the last saved version.": "Zmeny v editore ešte nie sú uložené. Žiaci vidia poslednú uloženú verziu.",
     "Show answers for": "Zobraziť odpovede pre",
     "Student answer": "Odpoveď žiaka",
-    "The fields show the selected student's saved answers.": "Polia zobrazujú uložené odpovede vybraného žiaka.",
-    "Not stated": "Neuvedené",
     "No reference answer set": "Vzorová odpoveď nie je nastavená",
     "{answered}/{total} answers": "{answered}/{total} odpovedí",
     "No answer activities": "Žiadne úlohy s odpoveďou",
@@ -679,6 +675,8 @@
     "Register": "Registrovať sa",
     "Already have an account?": "Už máte účet?",
     "Preview": "Náhľad",
+    "The fields show the selected student's saved answers.": "Polia zobrazujú uložené odpovede vybraného žiaka.",
+    "Not stated": "Neuvedené",
     "How the block will look to a student": "Takto sa blok zobrazí žiakovi",
     "Practice answers here are not saved.": "Skúšobné odpovede sa tu neukladajú.",
     "Text block": "Textový blok",
@@ -701,7 +699,20 @@
     "Student hint or private teacher note.": "Pomôcka pre žiaka alebo súkromná poznámka učiteľa.",
     "Upload from computer": "Nahrať z počítača",
     "One image per line. With several, students get a slider; click an image to enlarge it.": "Jeden obrázok na riadok. Viac obrázkov sa zobrazí v posuvníku; kliknutím obrázok zväčšíte.",
-    "The site does not allow saving a copy, so the link is used. Upload the file from your computer to keep the image.": "Stránka neumožňuje uložiť kópiu, preto sa použije odkaz. Nahrajte súbor z počítača, aby sa obrázok zachoval."
+    "The site does not allow saving a copy, so the link is used. Upload the file from your computer to keep the image.": "Stránka neumožňuje uložiť kópiu, preto sa použije odkaz. Nahrajte súbor z počítača, aby sa obrázok zachoval.",
+    "Enrol in a group": "Prihlásiť sa do skupiny",
+    "Password changed. You can now open your dashboard.": "Heslo sa zmenilo. Teraz môžete otvoriť svoj účet.",
+    "Test": "Test",
+    "An explanation with a photo, or an essay the student writes.": "Vysvetlenie s fotkou alebo esej, ktorú píše žiak.",
+    "Build the word": "Zložiť slovo z písmen",
+    "Put shuffled letters together to make a word.": "Zložte slovo z premiešaných písmen.",
+    "Picture with answers": "Obrázok s odpoveďami",
+    "Label pictures: choose a word or type the answer.": "Pomenujte obrázky: vyberte slovo alebo napíšte odpoveď.",
+    "Link button": "Odkaz",
+    "A button that opens a page.": "Tlačidlo, ktoré otvorí stránku.",
+    "Essay": "Esej",
+    "Add markers to the picture.": "Pridajte značky na obrázok.",
+    "Add words and translations.": "Pridajte slová a preklady."
   },
   "kk": {
     "Could not verify the saved session. You can sign in again.": "Сақталған сеансты тексеру мүмкін болмады. Қайта кіріңіз.",
@@ -768,8 +779,6 @@
     "Group of 3 or more": "3 адамнан тұратын топ",
     "Lesson recordings": "Сабақ жазбалары",
     "Buy now": "Қазір сатып алу",
-    "Enrol in a group": "Топқа жазылу",
-    "Password changed. You can now open your dashboard.": "Құпиясөз өзгертілді. Енді жеке кабинетті аша аласыз.",
     "Pair lessons": "Жұптық сабақтар",
     "With a friend or partner": "Досыңызбен немесе серіктесіңізбен",
     "More practice": "Көбірек тәжірибе",
@@ -1303,8 +1312,6 @@
     "Editor changes are not saved yet. Students see the last saved version.": "Редактордағы өзгерістер әлі сақталмаған. Оқушылар соңғы сақталған нұсқаны көреді.",
     "Show answers for": "Жауаптарды көрсету",
     "Student answer": "Оқушы жауабы",
-    "The fields show the selected student's saved answers.": "Өрістерде таңдалған оқушының сақталған жауаптары көрсетіледі.",
-    "Not stated": "Айтылмаған",
     "No reference answer set": "Үлгі жауап орнатылмаған",
     "{answered}/{total} answers": "{answered}/{total} жауап",
     "No answer activities": "Жауап берілетін тапсырмалар жоқ",
@@ -1380,6 +1387,8 @@
     "Register": "Тіркелу",
     "Already have an account?": "Тіркелгіңіз бар ма?",
     "Preview": "Алдын ала қарау",
+    "The fields show the selected student's saved answers.": "Өрістерде таңдалған оқушының сақталған жауаптары көрсетіледі.",
+    "Not stated": "Айтылмаған",
     "How the block will look to a student": "Блок оқушыға осылай көрінеді",
     "Practice answers here are not saved.": "Сынақ жауаптары мұнда сақталмайды.",
     "Text block": "Мәтін блогы",
@@ -1402,7 +1411,20 @@
     "Student hint or private teacher note.": "Оқушыға кеңес немесе мұғалімнің жеке ескертпесі.",
     "Upload from computer": "Компьютерден жүктеу",
     "One image per line. With several, students get a slider; click an image to enlarge it.": "Әр жолға бір сурет. Бірнеше сурет слайдерде көрсетіледі; үлкейту үшін суретті басыңыз.",
-    "The site does not allow saving a copy, so the link is used. Upload the file from your computer to keep the image.": "Сайт көшірмені сақтауға рұқсат бермейді, сондықтан сілтеме қолданылады. Суретті сақтау үшін файлды компьютерден жүктеңіз."
+    "The site does not allow saving a copy, so the link is used. Upload the file from your computer to keep the image.": "Сайт көшірмені сақтауға рұқсат бермейді, сондықтан сілтеме қолданылады. Суретті сақтау үшін файлды компьютерден жүктеңіз.",
+    "Enrol in a group": "Топқа жазылу",
+    "Password changed. You can now open your dashboard.": "Құпиясөз өзгертілді. Енді жеке кабинетті аша аласыз.",
+    "Test": "Тест",
+    "An explanation with a photo, or an essay the student writes.": "Фотосы бар түсіндірме немесе оқушы жазатын эссе.",
+    "Build the word": "Сөзді әріптерден құрастыру",
+    "Put shuffled letters together to make a word.": "Араласқан әріптерден сөз құрастырыңыз.",
+    "Picture with answers": "Жауаптары бар сурет",
+    "Label pictures: choose a word or type the answer.": "Суреттерге атау беріңіз: сөзді таңдаңыз немесе жауабын жазыңыз.",
+    "Link button": "Сілтеме",
+    "A button that opens a page.": "Бетті ашатын батырма.",
+    "Essay": "Эссе",
+    "Add markers to the picture.": "Суретке белгілер қосыңыз.",
+    "Add words and translations.": "Сөздер мен аудармаларды қосыңыз."
   }
 };
     const cache = { sk: new WeakMap(), kk: new WeakMap() };
@@ -1434,7 +1456,7 @@
             if (names[saved]) document.documentElement.lang = saved === 'ua' ? 'uk' : saved;
             document.querySelectorAll('[data-lang]').forEach(button => {
                 if (names[button.dataset.lang]) {
-                    button.setAttribute('aria-label', `${button.textContent.trim()} — ${names[button.dataset.lang]}`);
+                    button.setAttribute('aria-label', names[button.dataset.lang]);
                     button.title = names[button.dataset.lang];
                 }
             });

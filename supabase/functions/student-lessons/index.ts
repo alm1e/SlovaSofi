@@ -8,7 +8,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const fillBlanks = (globalThis as unknown as { SlovaFillBlanks: {
     parse(content: string, answer?: string, settings?: unknown): {content: string; groups: string[][]; answers: string[]};
     check(content: string, answer: string, settings: unknown, response: unknown): boolean[];
-    presentation(content: string, answer?: string, settings?: unknown): {content:string;groups:string[][];gapLayout:string;wordBank:string[]};
+    presentation(content: string, answer?: string, settings?: unknown): {content:string;groups:string[][];gapLayout:string;wordBank:string[];bankOnly:boolean};
 } }).SlovaFillBlanks;
 
 const lessonTable = (globalThis as unknown as { SlovaTable: {
@@ -21,7 +21,7 @@ const exerciseFormat = (globalThis as unknown as {SlovaExerciseFormat:{
     cardsFor(activity: unknown): {front:string;back:string}[];
     sequenceAnswer(type:string,content:string): string;
     dragGaps(content: string): {parts: string[]; answers: string[]} | null;
-    checkDragGaps(gaps: {answers: string[]}, response: unknown, caseSensitive: boolean): boolean;
+    checkDragGaps(gaps: {answers: string[]}, response: unknown): boolean;
     shuffleSequence<T>(items: T[], label?: (item: T) => unknown): T[];
     dropdown(content:string): {content:string;choices:string[][];answers:string[]}|null;
     findErrors:{
@@ -50,7 +50,7 @@ const interactiveTypes = new Set([
     "drag-words", "fill-blank", "multiple-choice", "one-of-many", "order-items",
     "sentence-order", "true-false", "table", "match", "columns", "open-answer",
     "flashcards", "text", "image", "audio", "video", "pronunciation-recording",
-    "listening-questions", "find-error", "interactive-image", "vocabulary", "phrase-list"
+    "listening-questions", "find-error", "interactive-image", "vocabulary", "phrase-list", "link-button"
 ]);
 const answerableTypes = new Set([
     "drag-words", "fill-blank", "multiple-choice", "one-of-many", "order-items",
@@ -144,7 +144,7 @@ function publicActivitySettings(type: string, settings: JsonRecord | undefined):
     if (!settings) return undefined;
     const keysByType: Record<string, string[]> = {
         "drag-words": ["lockedWords"],
-        "fill-blank": ["hints", "wordBank", "caseSensitive"],
+        "fill-blank": ["hints", "wordBank"],
         "multiple-choice": ["multipleAnswers"],
         "one-of-many": ["multipleAnswers"],
         "order-items": ["items", "groups"],
@@ -152,9 +152,10 @@ function publicActivitySettings(type: string, settings: JsonRecord | undefined):
         "true-false": ["allowNotStated", "explanation", "choiceLabels"],
         table: ["cellOptions", "hints"],
         columns: ["categories"],
-        "open-answer": ["allowAttachments"],
+        "open-answer": ["allowAttachments", "essay"],
+        image: ["imageSize"],
+        "link-button": ["buttonText"],
         audio: ["transcript", "hideTranscript"],
-        video: ["transcript", "hideTranscript"],
         "interactive-image": [],
         vocabulary: [],
         text: ["note", "noteColor", "noteCollapsed"],
@@ -469,14 +470,14 @@ function safeActivity(activity: Activity): Record<string, unknown> {
             const expected = answerParts(settings?.answerFromContent === true || !activity.answer.trim() ? exerciseFormat.sequenceAnswer(activity.type,activity.content) : activity.answer);
             const words = expected.length ? [...expected, ...settingStrings(settings, "distractors")] : lines(activity.content).flatMap((line) => line.split(/\s+/)).filter(Boolean);
             const lockedWords = settingStrings(settings, "lockedWords");
-            return { type: activity.type, prompt, tokens: exerciseFormat.shuffleSequence(words), lockedWords, gradable: expected.length > 0 };
+            return { type: activity.type, prompt, letters: settings?.lettersReady === true, tokens: exerciseFormat.shuffleSequence(words), lockedWords, gradable: expected.length > 0 };
         }
         case "fill-blank": {
             const settings = (activity as Activity & {settings?: Record<string, unknown>}).settings || {};
             const view = fillBlanks.presentation(activity.content, activity.answer, settings);
             return { type: activity.type, prompt, content: view.content, blankCount: view.groups.length,
                 hints: Array.isArray(settings.hints) ? settings.hints.filter(value => typeof value === 'string') : [],
-                wordBank: shuffle(view.wordBank), gapLayout: view.gapLayout,
+                wordBank: shuffle(view.wordBank), gapLayout: view.gapLayout, bankOnly: view.bankOnly,
                 gradable: view.groups.length > 0 && view.groups.every(group => group.length > 0) };
         }
         case "multiple-choice":
@@ -634,6 +635,7 @@ function safeActivity(activity: Activity): Record<string, unknown> {
                 settings: { vocabularyFormat: settings?.vocabularyFormat } };
         }
         case "phrase-list":
+        case "link-button":
         case "audio":
         case "video":
         case "text":
@@ -670,7 +672,7 @@ function isCorrect(activity: Activity, response: unknown): boolean {
     const settings = activity.settings;
     const normalizeAnswer = (value: string) => {
         const collapsed = value.trim().replace(/\s+/g, " ");
-        return settings?.caseSensitive === true ? collapsed : collapsed.toLocaleLowerCase();
+        return collapsed.toLocaleLowerCase();
     };
     if (activity.type === "table") {
         return lessonTable.check(activity.content, activity.answer, (activity as Activity & {settings?: unknown}).settings, response);
@@ -718,7 +720,7 @@ function isCorrect(activity: Activity, response: unknown): boolean {
 
     if (activity.type === "drag-words") {
         const gaps = exerciseFormat.dragGaps(activity.content);
-        if (gaps) return exerciseFormat.checkDragGaps(gaps, response, settings?.caseSensitive === true);
+        if (gaps) return exerciseFormat.checkDragGaps(gaps, response);
         const expected = answerParts(settings?.answerFromContent === true || !activity.answer.trim() ? exerciseFormat.sequenceAnswer(activity.type,activity.content) : activity.answer);
         const actual = Array.isArray(response) ? response.map(stringValue) : [];
         const acceptedOrders = settingStringGroups(settings, "acceptedOrders");
@@ -802,7 +804,7 @@ function isGradable(activity: Activity): boolean {
         const blanks = fillBlanks.parse(activity.content, activity.answer, (activity as Activity & {settings?: unknown}).settings);
         return blanks.groups.length > 0 && blanks.groups.every(group => group.length > 0);
     }
-    if (["open-answer", "flashcards", "text", "image", "audio", "video", "pronunciation-recording", "interactive-image", "vocabulary", "phrase-list"].includes(activity.type)) return false;
+    if (["open-answer", "flashcards", "text", "image", "audio", "video", "pronunciation-recording", "interactive-image", "vocabulary", "phrase-list", "link-button"].includes(activity.type)) return false;
     if (activity.type === "find-error") return exerciseFormat.findErrors.spec(activity).expected.size>0;
     if (activity.answer.trim()) return true;
     if (activity.type === "fill-blank" && settingStringGroups(activity.settings, "acceptedAnswers").length) return true;

@@ -2,7 +2,7 @@ The shared `assets/js/locales.js` dictionary provides Slovak (`sk`) and Kazakh (
 
 `locale-source.json` and `locales.tsv` have matching row order. TSV columns contain Slovak and Kazakh. `locale-extras.tsv` contains English, Slovak and Kazakh for messages outside locale tables. Literal `\n` represents a newline.
 
-Regenerate the shared file with `node --expose-internals tools/build-locales.cjs`. The script also connects locale tables and adds the language choices to pages. It is safe to rerun. Add new UI messages to the translation sources before regenerating.
+Regenerate the shared file with `node --expose-internals tools/build-locales.cjs`. Only `assets/js/locales.js` is written. With `--wrap` the script also connects locale tables and adds the language choices to every page; review that diff, because some modules run without `locales.js`. Add new UI messages to the translation sources before regenerating.
 
 Run `node --test assets/js/*.test.js` to check coverage, interpolation tokens, page loading order and activity compatibility.
 

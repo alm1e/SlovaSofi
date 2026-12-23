@@ -47,7 +47,7 @@ test('drag words keep one shared bank for inline gaps and grade only their posit
     const reloaded = await e.request({ action: 'load' });
     assert.deepEqual(reloaded.body.lesson.progress['b' + activity.id].response, draft);
     assert.equal((await e.write(0, ['Ja', 'voláš', 'Volám sa', 'Ja'])).body.correct, false);
-    assert.equal((await e.write(0, ['ja', 'Volám sa', 'voláš', 'Ja'])).body.correct, false);
+    assert.equal((await e.write(0, ['ja', 'Volám sa', 'voláš', 'Ja'])).body.correct, true);
     const correct = await e.write(0, ['Ja', 'Volám sa', 'voláš', 'Ja']);
     assert.equal(correct.body.correct, true);
     assert.equal(correct.body.completed, true);
@@ -397,4 +397,33 @@ test('legacy combined sentence answers remain available as separate subitem answ
  e.seedProgress({['b'+block.id]:{response:['😊','Nech','sa','páči!','Dobrý','deň.'],correct:true,draft:false,submitted_at:'2026-11-19T10:00:00Z'}});
  const loaded=await e.request({action:'load'});assert.equal(loaded.status,200);const questions=loaded.body.lesson.sections[0].activities[0].questions;
  assert.deepEqual(loaded.body.lesson.progress['b'+block.id+'.q'+questions[0].questionId].response,['Nech','sa','páči!']);assert.deepEqual(loaded.body.lesson.progress['b'+block.id+'.q'+questions[1].questionId].response,['Dobrý','deň.']);
+});
+
+test('the letters block sends only shuffled letters and grades each word on its own',async()=>{
+    const e=engine([{id:id(1),type:'drag-words',prompt:'Zlož slovo',content:'škola [school]\nauto',answer:'',settings:{letters:true}}]);
+    const loaded=await e.request({action:'load'}),activity=loaded.body.lesson.sections[0].activities[0];
+    assert.equal(activity.questions.length,2);
+    assert.doesNotMatch(JSON.stringify(activity),/škola|"auto"/);
+    assert.deepEqual([...activity.questions[0].tokens].sort(),[...'škola'].sort());
+    const questionId=activity.questions[0].questionId;
+    assert.equal((await e.write(0,[...'škola'],'submit',{questionId})).body.correct,true);
+    assert.equal((await e.write(0,[...'alošk'],'submit',{questionId})).body.correct,false);
+});
+test('a link button and an essay reach the student without teacher-only settings',async()=>{
+    const e=engine([
+        {id:id(1),type:'link-button',prompt:'',content:'https://example.com/',settings:{buttonText:'Open',secret:'x'}},
+        {id:id(2),type:'open-answer',prompt:'Essay',content:'![Dom](https://test.invalid/dom.png)\nOpíš dom [2 body]',answer:'model answer',settings:{essay:true}}
+    ]);
+    const [link,essay]=(await e.request({action:'load'})).body.lesson.sections[0].activities;
+    assert.equal(link.content,'https://example.com/');assert.deepEqual(link.settings,{buttonText:'Open'});assert.notEqual(link.gradable,true);
+    assert.equal(essay.settings.essay,true);assert.match(essay.content,/dom\.png/);assert.match(essay.content,/\[2 body\]/);
+    assert.doesNotMatch(JSON.stringify([link,essay]),/secret|model answer/);
+    assert.equal((await e.write(1,{text:'Dom je veľký.',attachments:[]})).status,200);
+});
+test('gaps with a word bank take cards only, an open answer is typed',async()=>{
+    const e=engine([{id:id(1),type:'fill-blank',prompt:'A',content:'Ja [som] tu.',settings:{useWordBank:true}},{id:id(2),type:'fill-blank',prompt:'B',content:'Ja [som] tu.',settings:{useWordBank:false}}]);
+    const [bank,open]=(await e.request({action:'load'})).body.lesson.sections[0].activities;
+    assert.equal(bank.bankOnly,true);assert.deepEqual(bank.wordBank,['som']);
+    assert.notEqual(open.bankOnly,true);assert.doesNotMatch(JSON.stringify(open),/som/);
+    assert.equal((await e.write(1,['SOM'])).body.correct,true);
 });

@@ -50,7 +50,7 @@
         const values = Array.isArray(response) ? response : [response];
         const normalize = value => {
             const text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g,' ');
-            return settings?.caseSensitive ? text : text.toLocaleLowerCase();
+            return text.toLocaleLowerCase();
         };
         return groups.map((group,index)=>index<values.length&&group.some(value=>normalize(value)===normalize(values[index])));
     }

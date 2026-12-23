@@ -332,6 +332,10 @@ body {
     border: 2px solid var(--primary-green) !important;
     border-radius: 20px !important;
 }
+@media (max-width: 767.98px) {
+    .free-trial-wide .card-body { display: block; }
+    .free-trial-wide .btn { width: 100%; }
+}
 
 #teachers {
     padding-top: 76px !important;
@@ -467,7 +471,7 @@ body {
     background-color: #D9AE58;
     color: #1E3033;
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .teacher-card {
         margin-bottom: 20px;
     }
@@ -620,7 +624,7 @@ html {
 .auth-controls > .lang-switcher {
     margin: 0;
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
     .auth-controls .btn-lang-item { padding-inline: 7px; }
 }
 
@@ -673,8 +677,8 @@ html {
 }
 
 :root[data-theme="dark"] .auth-card {
-    border-color: #2b2e32;
-    background: #17191c;
+    border-color: #223136;
+    background: #131b1d;
     color: #eceef0;
     box-shadow: 0 18px 48px #0007;
 }
@@ -695,8 +699,8 @@ html {
 }
 
 :root[data-theme="dark"] .auth-card .form-control {
-    border-color: #3c4145;
-    background-color: #111315;
+    border-color: #30454b;
+    background-color: #0e1416;
     color: #eceef0;
 }
 
@@ -706,13 +710,13 @@ html {
 
 :root[data-theme="dark"] .auth-card .form-control:focus {
     border-color: #6b9d78;
-    background-color: #111315;
+    background-color: #0e1416;
     color: #eceef0;
     box-shadow: 0 0 0 0.25rem #6b9d7833;
 }
 
 :root[data-theme="dark"] .auth-card .form-control:read-only {
-    background-color: #202326;
+    background-color: #1a2529;
 }
 
 :root[data-theme="dark"] .auth-forgot-password {
@@ -740,8 +744,8 @@ html {
 }
 
 :root[data-theme="dark"] .auth-controls > .lang-switcher {
-    border: 1px solid #393c40;
-    background: #1a1c1f;
+    border: 1px solid #2d4046;
+    background: #151e21;
 }
 
 :root[data-theme="dark"] .auth-controls .btn-lang-item.active {
@@ -750,18 +754,18 @@ html {
 }
 
 :root[data-theme="dark"] .btn-lang-item:hover:not(.active) {
-    background-color: #2a2d30;
+    background-color: #213034;
 }
 
 :root[data-theme="dark"] .auth-theme-toggle {
-    border-color: #404348;
-    background: #222427;
+    border-color: #32484e;
+    background: #1b272a;
     color: #e3ca8e;
 }
 
 :root[data-theme="dark"] .auth-theme-toggle:hover {
     border-color: #596b5d;
-    background: #303731;
+    background: #25363b;
 }
 
 :root[data-theme="dark"] .auth-theme-toggle .theme-icon-moon {

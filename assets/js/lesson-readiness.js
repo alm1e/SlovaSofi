@@ -19,6 +19,7 @@
             const parsed=root.SlovaExerciseFormat?.parseColumns(content);return parsed?!parsed.cards.length||parsed.cards.length>100||!!parsed.invalidLines.length:!content;
         }
         if(activity.type==='match')return !content&&!settings.pairs?.length;
+        if(activity.type==='link-button')return !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(content);
         if(activity.type==='text')return !content&&!String(activity.prompt||'').trim();
         return !content&&activity.type!=='pronunciation-recording'&&activity.type!=='open-answer';
     }
@@ -47,7 +48,7 @@
         if(['vocabulary','phrase-list'].includes(type)&&Array.isArray(activity.settings?.words)&&(!activity.settings.words.length||activity.settings.words.some(word=>!String(word.word||'').trim()||!String(word.translation||'').trim())))result.push(t.words);
         if(type==='match'&&content&&content.split(/\r?\n/).some(line=>line.trim()&&!/^.+?\s*(?:=|\[).+/.test(line)))result.push(t.answer);
         if(incomplete(activity)&&!result.length){
-            result.push(['vocabulary','phrase-list'].includes(type)?t.words:['multiple-choice','one-of-many'].includes(type)?t.options:['fill-blank','table','find-error','true-false'].includes(type)?t.answer:type==='text'?t.content:t.empty);
+            result.push(['vocabulary','phrase-list'].includes(type)?t.words:['multiple-choice','one-of-many'].includes(type)?t.options:['fill-blank','table','find-error','true-false'].includes(type)?t.answer:type==='link-button'?t.url:type==='text'?t.content:t.empty);
         }
         return [...new Set(result)];
     }

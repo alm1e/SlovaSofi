@@ -13,7 +13,7 @@
     function enhanceMatching(board) {
         const rows = [...board.querySelectorAll('[data-pair-row]')], selects = rows.map(row=>row.querySelector('select'));
         if(!selects.length||selects.some(select=>!select))return;
-        const lang=typeof localStorage!=='undefined'?localStorage.getItem('siteLanguage'):'ru';
+        const lang=typeof localStorage!=='undefined'?localStorage.getItem('siteLanguage')||'ua':'ru';
         const hint=({ru:'Соедините пары перетаскиванием или нажатием на две карточки. Повторное нажатие отменяет выбор.',ua:'З’єднайте пари перетягуванням або натисканням на дві картки. Повторне натискання скасовує вибір.',en:'Match pairs by dragging or selecting two cards. Select again to undo.',sk:'Spojte dvojice presunutím alebo kliknutím na dve kartičky. Opätovným kliknutím výber zrušíte.',kk:'Карточкаларды сүйреп немесе екеуін басып жұптастырыңыз. Қайта басу таңдауды жояды.'})[lang]||'Match pairs';
         board.classList.add('matching-board'); rows.forEach(row=>{row.hidden=true;});
         const instruction=document.createElement('p');instruction.className='matching-instructions';instruction.textContent=hint;board.append(instruction);
@@ -60,7 +60,7 @@
         const rows = [...board.querySelectorAll('[data-pair-row]')];
         const selects = rows.map(row => row.querySelector('select'));
         if (!selects.length || selects.some(select => !select)) return;
-        const language = typeof localStorage !== 'undefined' ? localStorage.getItem('siteLanguage') : 'ru';
+        const language = typeof localStorage !== 'undefined' ? localStorage.getItem('siteLanguage') || 'ua' : 'ru';
         const words = ({
             ru: ['Слова', 'Перетащите слово сюда или выберите его и нажмите на категорию', 'Вернуть слова сюда', 'Выбрано слово', 'Выберите слово, затем категорию'],
             ua: ['Слова', 'Перетягніть слово сюди або виберіть його та натисніть категорію', 'Повернути слова сюди', 'Вибрано слово', 'Виберіть слово, потім категорію'],
@@ -233,7 +233,7 @@
         const kind = match ? match[1].toLowerCase() : 'info';
         const icon = kind === "info" ? "i" : "★";
         if (window.SlovaLessonNotes) {
-            const language = typeof localStorage !== 'undefined' ? localStorage.getItem('siteLanguage') : 'ru';
+            const language = typeof localStorage !== 'undefined' ? localStorage.getItem('siteLanguage') || 'ua' : 'ru';
             const words = window.SlovaLessonNotes.text(language);
             return `<details class="activity-note customizable-note" style="--note-color:${window.SlovaLessonNotes.color(settings)}" ${settings.noteCollapsed ? '' : 'open'}><summary><span aria-hidden="true">${icon}</span> ${noteInline(title || words[0])}${settings.studentVisible === false ? `<small class="note-private">◉ ${words[4]}</small>` : ''}</summary><div class="activity-note-body">${renderMetadata({settings})}${renderRichText(match ? match[2] : content)}</div></details>`;
         }
@@ -253,5 +253,41 @@
         const settings = activity.settings || {};
         return `${settings.description ? `<p class="activity-description">${escapeNote(settings.description).replace(/\n/g, '<br>')}</p>` : ''}${settings.helperText ? `<p class="activity-helper">${escapeNote(settings.helperText).replace(/\n/g, '<br>')}</p>` : ''}`;
     }
-    window.SlovaActivityUI = { enhancePairing, renderNote, renderRichText, renderBlankText, renderMetadata };
+    const interfaceWords = {
+        ru: { characters: 'Символов', words: 'Слов', open: 'Открыть ссылку', link: 'Добавьте ссылку http:// или https://.' },
+        ua: { characters: 'Символів', words: 'Слів', open: 'Відкрити посилання', link: 'Додайте посилання http:// або https://.' },
+        en: { characters: 'Characters', words: 'Words', open: 'Open the link', link: 'Add an http:// or https:// link.' },
+        sk: { characters: 'Znakov', words: 'Slov', open: 'Otvoriť odkaz', link: 'Pridajte odkaz http:// alebo https://.' },
+        kk: { characters: 'Таңба', words: 'Сөз', open: 'Сілтемені ашу', link: 'http:// немесе https:// сілтемесін қосыңыз.' }
+    };
+    // Photo blocks used to be titled with the block name; that caption says nothing to a student.
+    const photoNames = new Set(['картинка', 'изображение', 'зображення', 'image', 'obrázok', 'сурет', 'задание', 'завдання']);
+    function photoTitle(activity) {
+        const title = String(activity?.prompt || '').trim();
+        return photoNames.has(title.toLocaleLowerCase()) ? '' : title;
+    }
+    function photoFrame(html, settings) {
+        const size = ['medium', 'small'].includes(settings?.imageSize) ? settings.imageSize : 'full';
+        return `<div class="lesson-photo is-${size}">${html}</div>`;
+    }
+    function renderLinkButton(activity, language) {
+        const words = interfaceWords[language] || interfaceWords.en;
+        let address = '';
+        try { const url = new URL(String(activity.content || '').trim()); if (['http:', 'https:'].includes(url.protocol)) address = url.href; } catch { /* An unfinished address has no button. */ }
+        if (!address) return `<p class="lesson-link-empty">${words.link}</p>`;
+        return `<p class="lesson-link"><a class="button lesson-link-button" href="${escapeNote(address)}" target="_blank" rel="noopener noreferrer">${escapeNote(String(activity.settings?.buttonText || '').trim() || words.open)} <span aria-hidden="true">↗</span></a></p>`;
+    }
+    function countText(value, language) {
+        const words = interfaceWords[language] || interfaceWords.en, text = String(value || '');
+        return `${words.characters}: ${Array.from(text).length} · ${words.words}: ${(text.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu) || []).length}`;
+    }
+    function textCounter(value, language) {
+        return `<p class="lesson-text-counter" data-text-counter data-language="${escapeNote(language)}">${countText(value, language)}</p>`;
+    }
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('input', event => {
+        if (!event.target.matches?.('[data-open-answer]')) return;
+        const counter = event.target.parentElement?.querySelector('[data-text-counter]');
+        if (counter) counter.textContent = countText(event.target.value, counter.dataset.language);
+    });
+    window.SlovaActivityUI = { photoTitle, photoFrame, renderLinkButton, countText, textCounter, enhancePairing, renderNote, renderRichText, renderBlankText, renderMetadata };
 })();

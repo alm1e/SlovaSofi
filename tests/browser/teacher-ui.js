@@ -156,14 +156,14 @@
    workspaceAccess={role:'director',permissions:{view_classes_students:true,view_lessons:true,edit_lessons:true}};render();assert(!pageContent.querySelector('[data-action="archive-class"]'),'Директор видит действие архивирования');assert(calls===2,'Лишние запросы сохранения');
   } finally {data=before.data;currentUser=before.currentUser;workspaceAccess=before.workspaceAccess;window.teacherWorkspaceApi=before.api;window.supabaseClient=before.client;classArchiveView=false;activeClassFilter='';}
  });
- await run('Одинаковые зелёные кнопки в светлой и тёмной теме',()=>{
+ await run('Главная кнопка зелёная, второстепенные спокойные, в обеих темах',()=>{
   const container=document.createElement('section');container.innerHTML='<div class="toolbar"><button class="button">Основная</button><button class="button secondary">Категория</button><button class="button secondary small" aria-pressed="true">Активные</button><button class="button secondary small" aria-pressed="false">Архив</button><button class="button" disabled>Недоступно</button></div>';
   document.body.append(container);const previous=currentTheme;
   try {
    for(const theme of ['light','dark']){
-    setTheme(theme);const buttons=[...container.querySelectorAll('button')],styles=buttons.map(button=>getComputedStyle(button));
-    assert(styles.slice(0,4).every(style=>style.backgroundImage===styles[0].backgroundImage),'Цвета основных и вторичных кнопок различаются: '+theme);
-    assert(styles.slice(0,4).every(style=>style.color==='rgb(255, 255, 255)'),'Нечитаемый текст: '+theme);
+    setTheme(theme);const buttons=[...container.querySelectorAll('button')];buttons.forEach(button=>{button.style.transition='none';});const styles=buttons.map(button=>getComputedStyle(button));
+    assert([1,3].every(i=>styles[i].backgroundImage==='none')&&styles[2].backgroundImage===styles[0].backgroundImage,'Второстепенная кнопка не отличается от главной: '+theme);
+    assert([0,2].every(i=>styles[i].color==='rgb(255, 255, 255)')&&[1,3].every(i=>styles[i].color===(theme==='light'?'rgb(17, 103, 68)':'rgb(143, 228, 183)')),'Нечитаемый текст: '+theme);
     assert(styles[0].backgroundImage.includes('19, 121, 79'),'Нет единого зелёного цвета: '+theme);
     assert(styles[2].boxShadow!==styles[3].boxShadow,'Не видна выбранная вкладка: '+theme);
     assert(Number(styles[4].opacity)<1&&styles[4].cursor==='not-allowed','Не видна блокировка кнопки: '+theme);
@@ -259,6 +259,25 @@
    pageContent.querySelector('[data-live-student-id="qa-member2"]').click();assert(!pageContent.querySelector('[data-live-photo-answer] [data-photo-field-answer="gap"]'),'Ответ одного ученика показан другому');pageContent.querySelector('[data-live-student-id="qa-member"]').click();assert(pageContent.querySelector('[data-live-photo-answer] [data-photo-field-answer]').value==='áno','Ответ потерялся после переключения');
    onStatus('CHANNEL_ERROR');rows=[{...row,answers:{[key]:{response:response('nové slovo'),correct:null,draft:true}}}];onStatus('SUBSCRIBED');await new Promise(resolve=>setTimeout(resolve,10));assert(pageContent.querySelector('[data-live-photo-answer] [data-photo-field-answer]').value==='nové slovo','Пропущенные ответы не загрузились после переподключения');
   }finally{stopLiveProgressSubscription();teacherPhotoDrafts.clear();currentUser=before.user;window.teacherWorkspaceApi=before.api;window.supabaseClient=before.client;}
+ });
+ await run('PDF переносится в текст урока, проверяется и не стирает уже написанное',async()=>{
+  const client=window.supabaseClient;let body;
+  const answer=events=>new Response(events.map(event=>'data: '+JSON.stringify(event)+'\n\n').join(''));
+  try{
+   openLessonEditor(data.lessons[0],'qa-intro',0);openLessonTextImport();
+   const modal=modalCard,source=modal.querySelector('#lessonImportSource'),input=modal.querySelector('[data-import-pdf-file]');
+   const upload=async()=>{const files=new DataTransfer();files.items.add(new File(['%PDF-1.7'],'a.pdf',{type:'application/pdf'}));input.files=files.files;input.dispatchEvent(new Event('change'));await new Promise(resolve=>setTimeout(resolve,150));};
+   window.supabaseClient={...client,functions:{invoke:async(name,options)=>{assert(name==='import-lesson-pdf','Не та функция: '+name);body=options.body;return{data:answer([{wait:true},{text:'#GapFill: A\nJa [som]'},{text:' doma.'},{done:true}]),error:null};}}};
+   await upload();
+   assert(atob(body.pdf)==='%PDF-1.7'&&body.names.table,'Файл отправлен неверно');
+   assert(source.value.includes('Ja [som] doma.')&&!source.readOnly,'Текст из PDF не появился');
+   assert(!modal.querySelector('[data-import-append]').disabled&&modal.querySelector('[data-import-preview]').children.length,'Задание не прошло проверку');
+   window.supabaseClient={...client,functions:{invoke:async()=>({data:null,error:{context:new Response(JSON.stringify({code:'not_configured'}),{status:503})}})}};
+   await upload();
+   assert(modal.querySelector('[data-import-pdf-status]').textContent===SlovaLessonImportUI.pdfCopy[currentLanguage].not_configured,'Не объяснено, что ключ не добавлен');
+   assert(source.value.includes('Ja [som] doma.'),'Ошибка стёрла текст');
+   assert(!modal.querySelector('[data-import-pdf]').disabled&&modal.querySelector('[data-import-pdf-stop]').hidden,'Кнопка осталась заблокированной');
+  }finally{window.supabaseClient=client;closeModal();}
  });
  await run('Нет ошибок JavaScript при работе кнопок',()=>{assert(!window.qaErrors.length,window.qaErrors.join('; '));});
  clearTimeout(lessonDraftAutosaveTimer);

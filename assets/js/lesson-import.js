@@ -16,6 +16,10 @@
         'Слова в пропуски': 'word-bank', 'Слова у пропуски': 'word-bank',
         'Заметка учителя': 'teacher-note', 'Нотатка викладача': 'teacher-note',
         'Скрытый текст': 'hidden-text', 'Прихований текст': 'hidden-text',
+        // Names used before the types were renamed.
+        'Выбрать вариант': 'multiple-choice', 'Вибрати варіант': 'multiple-choice', 'Choose an answer': 'multiple-choice',
+        'Кнопки с ответами': 'multiple-choice', 'Кнопки з відповідями': 'multiple-choice',
+        'Правильный порядок': 'sentence-order', 'Правильний порядок': 'sentence-order',
         'Заметка': 'note', 'Нотатка': 'note',
         'Порядок предложений':'sentence-order','Порядок речень':'sentence-order','Sentence order':'sentence-order','Poradie viet':'sentence-order','Сөйлемдердің реті':'sentence-order'
     };

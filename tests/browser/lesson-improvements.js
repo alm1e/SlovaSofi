@@ -216,7 +216,7 @@ window.qaRunLessonImprovements=async function(){
    inputs[0].value='dom';inputs[0].dispatchEvent(new Event('input',{bubbles:true}));if(inputs[1]){inputs[1].value='house';inputs[1].dispatchEvent(new Event('input',{bubbles:true}));}
    const check=row.querySelector('[type="checkbox"]');if(check){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}
    assert(JSON.stringify(draftSections[0].activities[0]).includes('dom'),'Change not stored');assert(pageContent.querySelector('[data-tools-undo]')?.disabled===false,'Graphical edit missing from history');
-   row.querySelector('button').click();assert(!panel.querySelector('.visual-setting-row'),'Row not removed');
+   while(panel.querySelector('.row-remove'))panel.querySelector('.row-remove').click();assert(!panel.querySelector('.visual-setting-row'),'Row not removed');
  });
  await run('Image markers can be added and edited without JSON',()=>{
    reset({type:'interactive-image',content:new URL('wide.svg',document.baseURI).href,settings:{}});
@@ -348,8 +348,8 @@ window.qaRunLessonImprovements=async function(){
    assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Solutions widen the lesson');
  });
  await run('Graphical choices survive explicit lesson save and reopening',async()=>{
-   reset({type:'multiple-choice',content:'[dom]\nškola',answer:'dom'});const panel=pageContent.querySelector('[data-visual-settings]'),input=panel.querySelector('.visual-setting-row input');input.value='auto';input.dispatchEvent(new Event('input',{bubbles:true}));
-   const form=pageContent.querySelector('#lessonForm');await saveLesson({preventDefault(){},currentTarget:form});const saved=data.lessons[0];assert(saved.sections[0].activities[0].content.includes('auto'),'Saved choice missing');openLessonEditor(saved,'qa-intro',0);assert(pageContent.querySelector('[data-visual-settings] .visual-setting-row input').value==='auto','Saved choice not restored');
+   reset({type:'multiple-choice',content:'[dom]\nškola',answer:'dom'});const panel=pageContent.querySelector('[data-visual-settings]'),input=panel.querySelector('.visual-setting-row input:not([type=checkbox])');input.value='auto';input.dispatchEvent(new Event('input',{bubbles:true}));
+   const form=pageContent.querySelector('#lessonForm');await saveLesson({preventDefault(){},currentTarget:form});const saved=data.lessons[0];assert(saved.sections[0].activities[0].content.includes('auto'),'Saved choice missing');openLessonEditor(saved,'qa-intro',0);assert(pageContent.querySelector('[data-visual-settings] .visual-setting-row input:not([type=checkbox])').value==='auto','Saved choice not restored');
  });
  await run('No horizontal overflow or controls outside viewport',()=>{
    reset();const width=document.documentElement.clientWidth;assert(document.documentElement.scrollWidth<=width+1,'Document overflows '+document.documentElement.scrollWidth+'/'+width);

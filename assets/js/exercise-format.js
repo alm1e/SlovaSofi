@@ -63,6 +63,32 @@
             return {...part,id:`sentence-${base}-${occurrence}`,answer:sequenceAnswer('drag-words',part.content)};
         });
     }
+    // "Build the word" block: one word per line, an optional clue in brackets.
+    function letterWords(content) {
+        return String(content || '').split(/\r?\n/).map(line => {
+            const match = line.trim().match(/^(.*?)\s*\[([^\[\]]*)\]$/);
+            return { word: (match ? match[1] : line).trim(), clue: match ? match[2].trim() : '' };
+        }).filter(item => item.word);
+    }
+    function letterQuestions(content) {
+        const graphemes = new Intl.Segmenter('sk', { granularity: 'grapheme' }), seen = new Map();
+        return letterWords(content).slice(0, 100).map(({ word, clue }) => {
+            const letters = [...graphemes.segment(word.normalize('NFC'))].map(part => part.segment).filter(letter => letter.trim());
+            let hash = 2166136261;
+            for (const letter of letters) hash = Math.imul(hash ^ letter.codePointAt(0), 16777619);
+            const base = (hash >>> 0).toString(36), occurrence = seen.get(base) || 0;
+            seen.set(base, occurrence + 1);
+            return { id: `letters-${base}-${occurrence}`, prompt: clue, content: letters.join(' '), answer: letters.join(' / ') };
+        });
+    }
+    // Blocks that share a stored type but are created and named separately.
+    function kind(activity) {
+        const settings = activity?.settings || {};
+        if (activity?.type === 'drag-words' && (settings.letters === true || settings.lettersReady === true)) return 'word-letters';
+        if (activity?.type === 'fill-blank' && settings.gapLayout === 'cards') return 'picture-gaps';
+        if (activity?.type === 'open-answer' && settings.essay === true) return 'essay';
+        return activity?.type;
+    }
     function dragGaps(content) {
         const source = String(content || '');
         const brackets = /\[([^\[\]\r\n]+)\]/g;
@@ -90,10 +116,10 @@
         parts.push(source.slice(cursor));
         return { parts, answers };
     }
-    function checkDragGaps(gaps, response, caseSensitive) {
+    function checkDragGaps(gaps, response) {
         const normalize = value => {
             const text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
-            return caseSensitive ? text : text.toLocaleLowerCase();
+            return text.toLocaleLowerCase();
         };
         return Array.isArray(response) && response.length === gaps.answers.length
             && gaps.answers.every((answer, index) => normalize(answer) === normalize(response[index]));
@@ -153,6 +179,13 @@
         const result={...activity,settings:{...activity.settings}},type=activity.type;
         let content=String(activity.content||'');
         if(type==='drag-words'){
+            if(result.settings.lettersReady)return result;
+            if(result.settings.letters===true){
+                const {letters,...rest}=result.settings;
+                result.questions=letterQuestions(content);result.content='';result.answer='';result.settings={...rest,lettersReady:true};
+                if(!result.questions.length)delete result.questions;
+                return result;
+            }
             if(Array.isArray(activity.questions)&&activity.questions.length){
                 result.questions = activity.questions.map(question => {
                     const gaps = dragGaps(question.content);
@@ -207,7 +240,7 @@
             const errors=[];let output='',last=0;
             for(const match of content.matchAll(/\[([^\[\]\/\n]+)\/([^\[\]\n]+)\]/g)){output+=content.slice(last,match.index);errors.push({index:(output.match(/\S+/g)||[]).length,correction:match[2].trim()});output+=match[1].trim();last=match.index+match[0].length;}
             if(errors.length){result.content=output+content.slice(last);result.settings.errors=errors;}
-        } else if(type==='open-answer'){
+        } else if(type==='open-answer'&&result.settings.essay!==true){
             const match=content.match(/\s*\[([^\[\]]+)\]\s*$/);if(match){result.content=content.slice(0,match.index).trimEnd();result.answer=match[1].trim();}
         } else if(sequenceTypes.includes(type)&&/\[[^\[\]]+\]/.test(content)){
             result.content=content.replace(/\[([^\[\]]+)\]/g,'$1');result.answer=sequenceAnswer(type,result.content);result.settings.answerFromContent=true;
@@ -288,10 +321,10 @@
     function errorSpec(activity){
         const prepared=prepare(activity),tokens=String(prepared.content||'').match(/\S+/g)||[],expected=new Map();
         for(const error of Array.isArray(prepared.settings?.errors)?prepared.settings.errors:[]){if(!error||typeof error!=='object')continue;const index=Number(error.index),correction=String(error.correction||'').trim();if(Number.isInteger(index)&&index>=0&&index<tokens.length&&correction)expected.set(index,correction);}
-        return{tokens,expected,caseSensitive:prepared.settings?.caseSensitive===true};
+        return{tokens,expected};
     }
     function errorParse(value){if(typeof value==='string'){try{return JSON.parse(value);}catch{return null;}}return value&&typeof value==='object'&&!Array.isArray(value)?value:null;}
-    function errorNormalize(value,sensitive){const text=String(value||'').normalize('NFC').trim().replace(/\s+/g,' ');return sensitive?text:text.toLocaleLowerCase();}
+    function errorNormalize(value){return String(value||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase();}
     function errorState(activity,response,entry={}){
         const spec=errorSpec(activity),raw=errorParse(response)||{},state={version:2,total:spec.expected.size,selected:{},fixes:{},events:[]};
         const valid=index=>Number.isInteger(Number(index))&&Number(index)>=0&&Number(index)<spec.tokens.length;
@@ -299,13 +332,13 @@
             for(const index of Object.keys(raw.selected||{}))if(valid(index))state.selected[Number(index)]=spec.expected.has(Number(index));
             for(const [index,fix] of Object.entries(raw.fixes||{}))if(valid(index)&&state.selected[index]===true&&fix&&typeof fix==='object'){
                 const text=String(fix.text||'').slice(0,500),checkedText=typeof fix.checkedText==='string'?fix.checkedText.slice(0,500):undefined;
-                const checkedCorrect=checkedText!==undefined?errorNormalize(checkedText,spec.caseSensitive)===errorNormalize(spec.expected.get(Number(index)),spec.caseSensitive):null;
+                const checkedCorrect=checkedText!==undefined?errorNormalize(checkedText)===errorNormalize(spec.expected.get(Number(index))):null;
                 state.fixes[index]={text,attempts:Math.max(0,Math.min(1000000,Number(fix.attempts)||0)),wrongAttempts:Math.max(0,Math.min(1000000,Number(fix.wrongAttempts)||0)),...(checkedText!==undefined?{checkedText}:{}),checkedCorrect,correct:checkedText===text?checkedCorrect:null};
             }
             state.events=(Array.isArray(raw.events)?raw.events:[]).slice(-100).filter(event=>event&&typeof event.id==='string'&&valid(event.index)).map(event=>({id:event.id.slice(0,100),kind:event.kind==='correction'?'correction':'select',index:Number(event.index),correct:event.correct===true,...(event.kind==='correction'?{value:String(event.value||'').slice(0,500)}:{}),at:String(event.at||'').slice(0,40)}));
         }else if(raw.index!==''&&raw.index!==null&&raw.index!==undefined&&valid(raw.index)){
             const index=Number(raw.index);state.selected[index]=spec.expected.has(index);
-            if(state.selected[index]){const text=String(raw.correction||'').slice(0,500),checked=entry.draft!==true&&typeof entry.correct==='boolean';const correct=checked?errorNormalize(text,spec.caseSensitive)===errorNormalize(spec.expected.get(index),spec.caseSensitive):null;state.fixes[index]={text,...(checked?{checkedText:text}:{}),checkedCorrect:correct,correct,attempts:checked?1:0,wrongAttempts:correct===false?1:0};}
+            if(state.selected[index]){const text=String(raw.correction||'').slice(0,500),checked=entry.draft!==true&&typeof entry.correct==='boolean';const correct=checked?errorNormalize(text)===errorNormalize(spec.expected.get(index)):null;state.fixes[index]={text,...(checked?{checkedText:text}:{}),checkedCorrect:correct,correct,attempts:checked?1:0,wrongAttempts:correct===false?1:0};}
         }
         for(const index of Object.keys(state.selected))if(state.selected[index]===true&&!state.fixes[index])state.fixes[index]={text:'',correct:null,attempts:0,wrongAttempts:0};
         state.complete=state.total>0&&[...spec.expected.keys()].every(index=>state.selected[index]===true&&state.fixes[index]?.correct===true);
@@ -322,7 +355,7 @@
         }else{
             if(state.selected[index]!==true)throw Error('Select an incorrect word first.');
             const value=String(event.value||'').trim();if(!value||value.length>500)throw Error('Enter a correction of up to 500 characters.');
-            const fix=state.fixes[index],correct=errorNormalize(value,spec.caseSensitive)===errorNormalize(spec.expected.get(index),spec.caseSensitive);
+            const fix=state.fixes[index],correct=errorNormalize(value)===errorNormalize(spec.expected.get(index));
             state.fixes[index]={text:value,checkedText:value,correct,attempts:fix.attempts+1,wrongAttempts:fix.wrongAttempts+(correct?0:1)};
             state.events.push({id,kind:'correction',index,value,correct,at:now});
         }
@@ -336,13 +369,13 @@
     function errorStats(state){return{corrected:Object.values(state.fixes||{}).filter(fix=>fix.correct===true).length,mistakes:Object.values(state.selected||{}).filter(value=>value===false).length+Object.values(state.fixes||{}).reduce((sum,fix)=>sum+(Number(fix.wrongAttempts)||0),0)};}
     const findErrors={spec:errorSpec,parse:errorParse,state:errorState,event:errorEvent,draft:errorDraft,stats:errorStats};
     const copy={
-        ru:['Например: Ja [bývam] v Bratislave. Вместо слова в скобках появится пропуск.','Напишите слова в правильном порядке: Ja bývam v Bratislave. Они перемешаются автоматически.','Напишите по одному элементу в строке в правильном порядке — они перемешаются автоматически.','Напишите предложения в правильном порядке, каждое с новой строки — они перемешаются автоматически.','Например: Anna / [Bratislava] / [slovenčina]. Ответы в скобках станут пропусками.','Например: auto [машина]. Каждая новая строка — новая карточка.','Кнопки с ответами','Пропуск со списком','Например: выберите столицу — Bratislava, Košice или Žilina.','Например: Ja [bývam/bývaš/býva] v Bratislave. Первый вариант правильный.'],
-        ua:['Наприклад: Ja [bývam] v Bratislave. Замість слова в дужках з’явиться пропуск.','Напишіть слова в правильному порядку: Ja bývam v Bratislave. Вони перемішаються автоматично.','Напишіть по одному елементу в рядку в правильному порядку — вони перемішаються автоматично.','Напишіть речення в правильному порядку, кожне з нового рядка — вони перемішаються автоматично.','Наприклад: Anna / [Bratislava] / [slovenčina]. Відповіді в дужках стануть пропусками.','Наприклад: auto [машина]. Кожен новий рядок — нова картка.','Кнопки з відповідями','Пропуск зі списком','Наприклад: оберіть столицю — Bratislava, Košice або Žilina.','Наприклад: Ja [bývam/bývaš/býva] v Bratislave. Перший варіант правильний.'],
-        en:['Example: Ja [bývam] v Bratislave. The bracketed word becomes a gap.','Write words in the correct order: Ja bývam v Bratislave. They will be shuffled automatically.','Write one item per line in the correct order. They will be shuffled automatically.','Write sentences in the correct order, one per line. They will be shuffled automatically.','Example: Anna / [Bratislava] / [slovenčina]. Bracketed answers become gaps.','Example: auto [car]. Each new line creates a new card.','Answer buttons','Gap with a dropdown','Example: choose the capital — Bratislava, Košice or Žilina.','Example: Ja [bývam/bývaš/býva] v Bratislave. The first option is correct.'],
-        sk:['Napríklad: Ja [bývam] v Bratislave. Slovo v zátvorkách sa zmení na medzeru.','Napíšte slová v správnom poradí: Ja bývam v Bratislave. Automaticky sa premiešajú.','Napíšte položky v správnom poradí, každú na nový riadok. Automaticky sa premiešajú.','Napíšte vety v správnom poradí, každú na nový riadok. Automaticky sa premiešajú.','Napríklad: Anna / [Bratislava] / [slovenčina]. Odpovede v zátvorkách sa zmenia na medzery.','Napríklad: auto [машина]. Každý nový riadok vytvorí novú kartičku.','Tlačidlá s odpoveďami','Medzera s výberom','Napríklad: vyberte hlavné mesto — Bratislava, Košice alebo Žilina.','Napríklad: Ja [bývam/bývaš/býva] v Bratislave. Prvá možnosť je správna.'],
-        kk:['Мысалы: Ja [bývam] v Bratislave. Жақшадағы сөз бос орынға айналады.','Сөздерді дұрыс ретпен жазыңыз: Ja bývam v Bratislave. Олар автоматты түрде араласады.','Элементтерді дұрыс ретпен, әрқайсын жаңа жолға жазыңыз. Олар автоматты түрде араласады.','Сөйлемдерді дұрыс ретпен, әрқайсын жаңа жолға жазыңыз. Олар автоматты түрде араласады.','Мысалы: Anna / [Bratislava] / [slovenčina]. Жақшадағы жауаптар бос орынға айналады.','Мысалы: auto [көлік]. Әр жаңа жол жаңа карточка жасайды.','Жауап батырмалары','Тізімі бар бос орын','Мысалы: астананы таңдаңыз — Bratislava, Košice немесе Žilina.','Мысалы: Ja [bývam/bývaš/býva] v Bratislave. Бірінші нұсқа дұрыс.']
+        ru:['Например: Ja [bývam] v Bratislave. Вместо слова в скобках появится пропуск.','Напишите слова в правильном порядке: Ja bývam v Bratislave. Они перемешаются автоматически.','Напишите по одному элементу в строке в правильном порядке — они перемешаются автоматически.','Напишите предложения в правильном порядке, каждое с новой строки — они перемешаются автоматически.','Например: Anna / [Bratislava] / [slovenčina]. Ответы в скобках станут пропусками.','Например: auto [машина]. Каждая новая строка — новая карточка.','Тест','Пропуск со списком','Например: выберите столицу — Bratislava, Košice или Žilina.','Например: Ja [bývam/bývaš/býva] v Bratislave. Первый вариант правильный.'],
+        ua:['Наприклад: Ja [bývam] v Bratislave. Замість слова в дужках з’явиться пропуск.','Напишіть слова в правильному порядку: Ja bývam v Bratislave. Вони перемішаються автоматично.','Напишіть по одному елементу в рядку в правильному порядку — вони перемішаються автоматично.','Напишіть речення в правильному порядку, кожне з нового рядка — вони перемішаються автоматично.','Наприклад: Anna / [Bratislava] / [slovenčina]. Відповіді в дужках стануть пропусками.','Наприклад: auto [машина]. Кожен новий рядок — нова картка.','Тест','Пропуск зі списком','Наприклад: оберіть столицю — Bratislava, Košice або Žilina.','Наприклад: Ja [bývam/bývaš/býva] v Bratislave. Перший варіант правильний.'],
+        en:['Example: Ja [bývam] v Bratislave. The bracketed word becomes a gap.','Write words in the correct order: Ja bývam v Bratislave. They will be shuffled automatically.','Write one item per line in the correct order. They will be shuffled automatically.','Write sentences in the correct order, one per line. They will be shuffled automatically.','Example: Anna / [Bratislava] / [slovenčina]. Bracketed answers become gaps.','Example: auto [car]. Each new line creates a new card.','Test','Gap with a dropdown','Example: choose the capital — Bratislava, Košice or Žilina.','Example: Ja [bývam/bývaš/býva] v Bratislave. The first option is correct.'],
+        sk:['Napríklad: Ja [bývam] v Bratislave. Slovo v zátvorkách sa zmení na medzeru.','Napíšte slová v správnom poradí: Ja bývam v Bratislave. Automaticky sa premiešajú.','Napíšte položky v správnom poradí, každú na nový riadok. Automaticky sa premiešajú.','Napíšte vety v správnom poradí, každú na nový riadok. Automaticky sa premiešajú.','Napríklad: Anna / [Bratislava] / [slovenčina]. Odpovede v zátvorkách sa zmenia na medzery.','Napríklad: auto [машина]. Každý nový riadok vytvorí novú kartičku.','Test','Medzera s výberom','Napríklad: vyberte hlavné mesto — Bratislava, Košice alebo Žilina.','Napríklad: Ja [bývam/bývaš/býva] v Bratislave. Prvá možnosť je správna.'],
+        kk:['Мысалы: Ja [bývam] v Bratislave. Жақшадағы сөз бос орынға айналады.','Сөздерді дұрыс ретпен жазыңыз: Ja bývam v Bratislave. Олар автоматты түрде араласады.','Элементтерді дұрыс ретпен, әрқайсын жаңа жолға жазыңыз. Олар автоматты түрде араласады.','Сөйлемдерді дұрыс ретпен, әрқайсын жаңа жолға жазыңыз. Олар автоматты түрде араласады.','Мысалы: Anna / [Bratislava] / [slovenčina]. Жақшадағы жауаптар бос орынға айналады.','Мысалы: auto [көлік]. Әр жаңа жол жаңа карточка жасайды.','Тест','Тізімі бар бос орын','Мысалы: астананы таңдаңыз — Bratislava, Košice немесе Žilina.','Мысалы: Ja [bývam/bývaš/býva] v Bratislave. Бірінші нұсқа дұрыс.']
     };
     function hint(type,language){const index={'fill-blank':0,'drag-words':1,'order-items':2,'sentence-order':3,table:4,flashcards:5,'multiple-choice':8,'one-of-many':9}[type];return index===undefined?'':(copy[language]||copy.en)[index];}
-    root.SlovaExerciseFormat={sentenceParts,sentenceQuestions,dragGaps,checkDragGaps,cards,cardsFor,cardsEditorContent,sequenceAnswer,sequenceTypes,answerFieldNeeded,contentEdited,dropdown,hint,copy,prepare,editorContent,applyContent,applyQuestionContent,shuffleChoices,shuffleSequence,parseColumns,findErrors};
+    root.SlovaExerciseFormat={kind,letterWords,letterQuestions,sentenceParts,sentenceQuestions,dragGaps,checkDragGaps,cards,cardsFor,cardsEditorContent,sequenceAnswer,sequenceTypes,answerFieldNeeded,contentEdited,dropdown,hint,copy,prepare,editorContent,applyContent,applyQuestionContent,shuffleChoices,shuffleSequence,parseColumns,findErrors};
     if(typeof module!=='undefined')module.exports=root.SlovaExerciseFormat;
 })(typeof window!=='undefined'?window:globalThis);

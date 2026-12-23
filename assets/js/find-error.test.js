@@ -55,7 +55,7 @@ test('normalization supports diacritics and case rules without exposing expected
     const a={type:'find-error',content:'Ona [ma/má].'};let state=errors.event(a,null,event('select',1));
     assert.doesNotMatch(JSON.stringify(state),/má/);
     state=errors.event(a,state,event('correction',1,'MA\u0301'));assert.equal(state.complete,true);
-    const sensitive={...a,settings:{caseSensitive:true}};let checked=errors.event(sensitive,null,event('select',1));checked=errors.event(sensitive,checked,event('correction',1,'MÁ'));assert.equal(checked.complete,false);
+    const sensitive={...a,settings:{caseSensitive:true}};let checked=errors.event(sensitive,null,event('select',1));checked=errors.event(sensitive,checked,event('correction',1,'MÁ'));assert.equal(checked.complete,true);
 });
 
 test('history is bounded while per-word mistake totals survive every retry and reload',()=>{

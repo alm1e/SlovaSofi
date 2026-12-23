@@ -22,7 +22,7 @@ globalThis.SlovaStudentCopy = (() => {
             checkAnswer: "Перевірити відповідь", checkAnswers: "Перевірити відповіді", correct: "Правильно!", incorrect: "Поки неправильно. Спробуйте ще раз.",
             submitted: "Відповідь збережено. Викладач зможе її перевірити.", saved: "Прогрес збережено.", draftSaveError: "Не вдалося зберегти чернетку:",
             completed: "Урок завершено!", homework: "Домашня робота", progress: "відповідей", progressSaved: "Чернетку збережено.",
-            choose: "Виберіть відповідь", true: "Так", false: "Ні",
+            choose: "Виберіть відповідь", true: "Так", false: "Ні", "not-stated": "Невідомо",
             addWords: "Перетягуйте слова або натискайте на них, щоб скласти відповідь", yourAnswer: "Ваша відповідь", emptyAnswer: "Спочатку введіть відповідь.",
             moveUp: "Вище", moveDown: "Нижче", flip: "Показати переклад", hint: "Підказка", locked: "Закріплене слово", loading: "Завантаження уроку…",
             seekBack: "−5 с", seekForward: "+5 с", loopA: "Точка A", loopB: "Точка B", clearLoop: "Скасувати повтор", speed: "Швидкість", transcript: "Транскрипція"
@@ -48,7 +48,7 @@ globalThis.SlovaStudentCopy = (() => {
             checkAnswer: "Проверить ответ", checkAnswers: "Проверить ответы", correct: "Правильно!", incorrect: "Пока неверно. Попробуйте ещё раз.",
             submitted: "Ответ сохранён. Преподаватель сможет его проверить.", saved: "Прогресс сохранён.", draftSaveError: "Не удалось сохранить черновик:",
             completed: "Урок завершён!", homework: "Домашняя работа", progress: "ответов", progressSaved: "Черновик сохранён.",
-            choose: "Выберите ответ", true: "Да", false: "Нет",
+            choose: "Выберите ответ", true: "Да", false: "Нет", "not-stated": "Неизвестно",
             addWords: "Перетаскивайте слова или нажимайте на них, чтобы составить ответ", yourAnswer: "Ваш ответ", emptyAnswer: "Сначала введите ответ.",
             moveUp: "Выше", moveDown: "Ниже", flip: "Показать перевод", hint: "Подсказка", locked: "Закреплённое слово", loading: "Загрузка урока…",
             seekBack: "−5 с", seekForward: "+5 с", loopA: "Точка A", loopB: "Точка B", clearLoop: "Сбросить повтор", speed: "Скорость", transcript: "Транскрипция"
@@ -74,7 +74,7 @@ globalThis.SlovaStudentCopy = (() => {
             checkAnswer: "Check answer", checkAnswers: "Check answers", correct: "Correct!", incorrect: "Not quite. Try again.",
             submitted: "Answer saved. Your teacher can review it.", saved: "Progress saved.", draftSaveError: "Could not save the draft:",
             completed: "Lesson completed!", homework: "Homework", progress: "answered", progressSaved: "Draft saved.",
-            choose: "Choose an answer", true: "True", false: "False",
+            choose: "Choose an answer", true: "True", false: "False", "not-stated": "Not stated",
             addWords: "Drag or click words to build your answer", yourAnswer: "Your answer", emptyAnswer: "Enter an answer first.",
             moveUp: "Move up", moveDown: "Move down", flip: "Show translation", hint: "Hint", locked: "Locked word", loading: "Loading lesson…",
             seekBack: "−5 sec", seekForward: "+5 sec", loopA: "Set A", loopB: "Set B", clearLoop: "Clear loop", speed: "Speed", transcript: "Transcript"

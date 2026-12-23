@@ -4,7 +4,7 @@ const format=require('./exercise-format.js'),help=require('./activity-authoring.
 const source=fs.readFileSync(`${__dirname}/teacher.js`,'utf8'),types=[...source.slice(source.indexOf('const activityTypes ='),source.indexOf('const MAX_ACTIVITY_QUESTIONS')).matchAll(/id: "([^"]+)"/g)].map(match=>match[1]);
 
 test('every supported creation type has native instructions, a practical example and student behavior in all five languages',()=>{
-    assert.equal(types.length,21);
+    assert.equal(types.length,25);
     for(const lang of ['ru','ua','en','sk','kk'])for(const type of [...types,'note']){
         const guide=help.get(type,lang);assert.ok(guide,`${type}/${lang}`);assert.equal(guide.steps.length,3);
         assert.ok(guide.steps.every(step=>step.length>15));assert.ok(guide.example&&guide.student&&guide.hint);
@@ -31,6 +31,6 @@ test('examples cannot replace authored, grouped, legacy or configured content',(
 });
 test('examples preserve grouped item identities and private note visibility',()=>{
     const activity={type:'fill-blank',questions:[{id:'existing',prompt:'My question',content:'',answer:''}]};
-    assert.equal(help.applyExample(activity,'en'),true);assert.equal(activity.questions[0].id,'existing');assert.equal(activity.questions[0].prompt,'My question');assert.match(activity.questions[0].content,/\[bývam\/žijem\]/);
+    assert.equal(help.applyExample(activity,'en'),true);assert.equal(activity.questions[0].id,'existing');assert.equal(activity.questions[0].prompt,'My question');assert.match(activity.questions[0].content,/\[bývam\]/);
     const note={type:'text',settings:{note:true,studentVisible:false,noteColor:'#123456'}};assert.equal(help.applyExample(note,'ru'),true);assert.equal(note.settings.studentVisible,false);assert.equal(note.settings.noteColor,'#123456');assert.match(help.render(note,'ru'),/data-authoring-help="note"/);
 });

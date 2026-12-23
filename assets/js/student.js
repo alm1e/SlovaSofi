@@ -539,7 +539,7 @@
             body = `<div class="student-activity-content student-fill-text lesson-fill-text">${window.SlovaActivityUI.renderBlankText(parts, Array.from({length:blankCount}, (_, partIndex) => {
                 const value = savedParts[partIndex] || "";
                 const result = !dragGapParts && !saved?.draft && value.trim() ? saved?.blankResults?.[partIndex] : undefined;
-                return `<input class="student-inline-answer ${result === true ? "blank-correct" : result === false ? "blank-incorrect" : ""}" data-blank-answer ${dragGapParts ? 'data-gap-card-only inputmode="none"' : ""} value="${escapeHtml(value)}" aria-invalid="${result === false}" aria-label="${escapeHtml(text("yourAnswer"))} ${partIndex + 1}" autocomplete="off">`;
+                return `<input class="student-inline-answer ${result === true ? "blank-correct" : result === false ? "blank-incorrect" : ""}" data-blank-answer ${dragGapParts || activity.bankOnly ? 'data-gap-card-only inputmode="none"' : ""} value="${escapeHtml(value)}" aria-invalid="${result === false}" aria-label="${escapeHtml(text("yourAnswer"))} ${partIndex + 1}" autocomplete="off">`;
             }))}</div>` + `${hints.map((hint, hintIndex) => `<div><button type="button" class="student-hint" data-show-hint="${hintIndex}">${escapeHtml(text("hint"))} ${hintIndex + 1}</button><span data-hint-content hidden>${escapeHtml(hint)}</span></div>`).join("")}`;
             body = window.SlovaBlankCards.render(body,activity.wordBank || [],activity.gapLayout || activity.settings?.gapLayout,language);
             controls = `<input type="hidden" data-answer-kind="blanks">`;
@@ -560,7 +560,7 @@
             }
         } else if (activity.type === "true-false") {
             const options = Array.isArray(activity.options) ? activity.options : [{ value: "true", label: text("true") }, { value: "false", label: text("false") }];
-            body = `<p class="student-activity-content">${escapeHtml(activity.content || "")}</p><div class="student-answer-options">${options.map(({ value, label }) => `<label class="student-answer-option"><input type="radio" name="${radioName}" value="${escapeHtml(value)}" ${savedResponse === value ? "checked" : ""}><span>${escapeHtml(activity.choiceLabels?.[value === "true" ? 0 : value === "false" ? 1 : 2] || activity.settings?.choiceLabels?.[value === "true" ? 0 : value === "false" ? 1 : 2] || (value === "true" ? text("true") : value === "false" ? text("false") : label))}</span></label>`).join("")}</div>`;
+            body = `<p class="student-activity-content">${escapeHtml(activity.content || "")}</p><div class="student-answer-options">${options.map(({ value, label }) => `<label class="student-answer-option"><input type="radio" name="${radioName}" value="${escapeHtml(value)}" ${savedResponse === value ? "checked" : ""}><span>${escapeHtml(activity.choiceLabels?.[value === "true" ? 0 : value === "false" ? 1 : 2] || activity.settings?.choiceLabels?.[value === "true" ? 0 : value === "false" ? 1 : 2] || (["true", "false", "not-stated"].includes(value) ? text(value) : label))}</span></label>`).join("")}</div>`;
             controls = `<input type="hidden" data-answer-kind="choice">`;
         } else if (activity.type === "order-items" || activity.type === "sentence-order") {
             const savedItems = Array.isArray(savedResponse) ? savedResponse.map(String) : [];
@@ -599,7 +599,8 @@
             const attachments = Array.isArray(openSaved.attachments)
                 ? openSaved.attachments.filter((item) => typeof item === "string").slice(0, 8)
                 : [];
-            body = `${activity.content ? `<div class="student-activity-content">${escapeHtml(activity.content).replace(/\n/g, "<br>")}</div>` : ""}<textarea class="student-open-answer" data-open-answer maxlength="10000" placeholder="${escapeHtml(text("yourAnswer"))}">${escapeHtml(openSaved.text || "")}</textarea><div class="student-open-attachments"><strong>${escapeHtml(openAnswerText("attachments"))}</strong><div data-open-attachments>${attachments.map((url) => `<div class="student-open-attachment"><input class="student-inline-answer" data-open-attachment value="${escapeHtml(url)}" placeholder="${escapeHtml(openAnswerText("attachmentUrl"))}" autocomplete="off"><button type="button" class="button secondary small" data-remove-open-attachment>${escapeHtml(openAnswerText("removeAttachment"))}</button></div>`).join("")}</div><button class="button secondary small" type="button" data-add-open-attachment>${escapeHtml(openAnswerText("addAttachment"))}</button></div>`;
+            const essayTask = activity.settings?.essay === true ? window.SlovaActivityUI.renderRichText(activity.content) : "";
+            body = `${essayTask || (activity.content ? `<div class="student-activity-content">${escapeHtml(activity.content).replace(/\n/g, "<br>")}</div>` : "")}<textarea class="student-open-answer" data-open-answer maxlength="10000" placeholder="${escapeHtml(text("yourAnswer"))}">${escapeHtml(openSaved.text || "")}</textarea>${window.SlovaActivityUI.textCounter(openSaved.text, language)}<div class="student-open-attachments"><strong>${escapeHtml(openAnswerText("attachments"))}</strong><div data-open-attachments>${attachments.map((url) => `<div class="student-open-attachment"><input class="student-inline-answer" data-open-attachment value="${escapeHtml(url)}" placeholder="${escapeHtml(openAnswerText("attachmentUrl"))}" autocomplete="off"><button type="button" class="button secondary small" data-remove-open-attachment>${escapeHtml(openAnswerText("removeAttachment"))}</button></div>`).join("")}</div><button class="button secondary small" type="button" data-add-open-attachment>${escapeHtml(openAnswerText("addAttachment"))}</button></div>`;
             controls = `<input type="hidden" data-answer-kind="open">`;
         } else if (activity.type === "flashcards") {
             const ratings = Array.isArray(savedResponse) ? savedResponse : [];
@@ -628,7 +629,8 @@
                     + '<input type="hidden" data-answer-kind="photo">';
             } else if (savedPhoto) body = window.SlovaPhotoEditor.markup(images, activity.imageAnnotations || {}, savedResponse, false, language);
             else if (Object.keys(annotations).length) body = window.SlovaPhotoEditor.markup(images, annotations, {}, false, language);
-            else body = window.slovaGallery.html(images, activity.alt || activity.prompt || text("imageAlt"), "student-activity-image");
+            else body = window.slovaGallery.html(images, activity.alt || window.SlovaActivityUI.photoTitle(activity) || text("imageAlt"), "student-activity-image");
+            if (images.length) body = window.SlovaActivityUI.photoFrame(body, activity.settings);
             if (savedPhoto) body += window.SlovaPhotoEditor.savedText(images, activity.imageAnnotations, savedResponse, language);
         } else if (activity.type === "audio" || activity.type === "video") {
             const embed = activity.type === "video" ? videoEmbedUrl(activity.content) : "";
@@ -636,9 +638,10 @@
             const mediaPlayer = embed
                 ? `<iframe class="student-activity-video" src="${escapeHtml(embed)}" title="${escapeHtml(activity.prompt || text("activity"))}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
                 : source ? `<${activity.type} class="student-activity-media" controls preload="metadata" data-enhanced-media data-media-position-key="${escapeHtml(`${user?.id || ""}:${openedLesson?.id || ""}:${index}`)}"><source src="${escapeHtml(source)}"></${activity.type}>` : `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`;
-            const transcript = typeof activity.settings?.transcript === "string" ? activity.settings.transcript.trim() : "";
             const mediaTools = source && !embed ? `<div class="student-activity-actions"><button class="button secondary small" type="button" data-media-seek="-5">${escapeHtml(text("seekBack"))}</button><button class="button secondary small" type="button" data-media-seek="5">${escapeHtml(text("seekForward"))}</button><label>${escapeHtml(text("speed"))} <select data-media-speed><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label><button class="button secondary small" type="button" data-media-loop="a">${escapeHtml(text("loopA"))}</button><button class="button secondary small" type="button" data-media-loop="b">${escapeHtml(text("loopB"))}</button><button class="button secondary small" type="button" data-media-loop="clear">${escapeHtml(text("clearLoop"))}</button></div>` : "";
-            body = `${mediaPlayer}${mediaTools}${transcript ? `<details class="student-media-transcript" ${activity.settings?.hideTranscript === false ? "open" : ""}><summary>${escapeHtml(text("transcript"))}</summary><p>${escapeHtml(transcript).replace(/\n/g, "<br>")}</p></details>` : ""}`;
+            body = mediaPlayer + mediaTools;
+        } else if (activity.type === "link-button") {
+            body = window.SlovaActivityUI.renderLinkButton(activity, language);
         } else {
             body = activity.content ? `<div class="student-activity-content">${escapeHtml(activity.content).replace(/\n/g, "<br>")}</div>` : `<p class="student-muted">${escapeHtml(text("noContent"))}</p>`;
         }
@@ -665,8 +668,9 @@
             ? `data-question-id="${escapeHtml(questionId)}" data-question-index="${questionIndex}" data-submittable="${canSubmit}"`
             : "";
         const itemNumber = isQuestion ? `${index + 1}.${questionIndex + 1}` : String(index + 1);
+        const hideTitle = !isQuestion && (activity.type === "image" ? !window.SlovaActivityUI.photoTitle(activity) : activity.type === "link-button" && !activity.prompt);
         const title = activity.prompt || (isQuestion ? questionItemLabel(questionIndex) : text("activity"));
-        return `<article class="student-activity" data-activity-index="${index}" ${questionAttributes} data-activity-type="${escapeHtml(activity.type)}"><span class="student-activity-number">${itemNumber}</span><div class="student-activity-main"><h3>${escapeHtml(title)}</h3>${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${isQuestion ? feedbackMarkup : ""}${body}${submitMarkup}</div></article>`;
+        return `<article class="student-activity" data-activity-index="${index}" ${questionAttributes} data-activity-type="${escapeHtml(activity.type)}"><span class="student-activity-number">${itemNumber}</span><div class="student-activity-main">${hideTitle ? "" : `<h3>${escapeHtml(title)}</h3>`}${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${isQuestion ? feedbackMarkup : ""}${body}${submitMarkup}</div></article>`;
     }
 
     function renderLessonDetail(lesson) {
@@ -1336,7 +1340,9 @@
             const replacement=pageContent.querySelectorAll('input,textarea')[focused];if(replacement){replacement.focus({preventScroll:true});try{replacement.setSelectionRange(start,end);}catch{}}
         }catch(error){console.warn('Could not refresh note visibility.',error);}finally{noteSyncBusy=false;}
     }
-    window.setInterval(syncLessonNotes,2500);
+    // Notes change rarely: check three times a minute and at once when the student returns to the tab.
+    window.setInterval(syncLessonNotes,20_000);
+    document.addEventListener('visibilitychange',syncLessonNotes);
     async function openStudentLesson(lessonId, classId = null) {
         if (openedLesson) {
             try { await flushDraftSaves(); }

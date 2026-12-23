@@ -7,10 +7,10 @@ test('legacy, bracket and mixed blanks preserve answer order and newlines', () =
     assert.deepEqual(parsed.answers, ['á','bývam','Bratislave','dnes']);
     assert.deepEqual(blanks.parse('___ ___', 'a / b').answers, ['a','b']);
 });
-test('alternatives, diacritics and case-sensitive settings are checked consistently', () => {
+test('alternatives and diacritics are checked, letter case never matters', () => {
     assert.deepEqual(blanks.check('[bývam / žijem] [á]', '', {}, ['ŽIJEM', 'a\u0301']), [true,true]);
     assert.deepEqual(blanks.check('[á]', '', {}, ['a']), [false]);
-    assert.deepEqual(blanks.check('[Dom]', '', {caseSensitive:true}, ['dom']), [false]);
+    assert.deepEqual(blanks.check('[Dom]', '', {caseSensitive:true}, ['dom']), [true]);
     assert.deepEqual(blanks.check('___ [á]', '', {acceptedAnswers:[['dom','byt']]}, ['byt','á']), [true,true]);
 });
 test('inserting before old blanks shifts external answers and configured alternatives', () => {

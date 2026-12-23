@@ -108,13 +108,13 @@ test('lesson modes use one toolbar and both modes show the sections in the same 
     assert.doesNotMatch(ctx.pageContent.innerHTML,/class="live-monitor-bar"/);
 });
 
-test('grouped live answers retain their block identity and correction settings when rendering the lesson',()=>{
-    const ctx=workspaceContext(),activity={id:'block',type:'find-error',settings:{caseSensitive:true},questions:[{id:'q1',content:'Ja [bad/good] tu.'}]};
+test('grouped live answers retain their block identity when rendering the lesson',()=>{
+    const ctx=workspaceContext(),activity={id:'block',type:'find-error',settings:{hints:['Keep']},questions:[{id:'q1',content:'Ja [bad/good] tu.'}]};
     ctx.data.lessons[0].sections[0].activities=[activity];ctx.data.classes=[{id:'class'}];ctx.monitorClassId='class';
     ctx.liveStudentsForGroup=()=>[];ctx.lessonProgressIndexes=()=>new Map([['section:0',0]]);
     ctx.liveAnswerActivityTypes=new Set(['find-error']);ctx.activityQuestionProgressId=question=>question.id;
     ctx.renderLiveAnswerPanel=(student,question,index,questionId)=>{ctx.liveQuestion={question,index,questionId};return '';};
     ctx.renderPreviewActivity=()=>'<article>Read</article>';ctx.renderLessonWorkspace();
     assert.equal(ctx.liveQuestion.question.id,'block');assert.equal(ctx.liveQuestion.questionId,'q1');
-    assert.equal(ctx.liveQuestion.question.content,'Ja [bad/good] tu.');assert.equal(ctx.liveQuestion.question.settings.caseSensitive,true);
+    assert.equal(ctx.liveQuestion.question.content,'Ja [bad/good] tu.');assert.equal(ctx.liveQuestion.question.settings.hints[0],'Keep');
 });

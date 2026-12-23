@@ -1,0 +1,104 @@
+/* Activity blocks shared by the lesson editor, its preview and the student page. */
+.lesson-photo { width: 100%; margin-inline: auto; }
+.lesson-photo.is-medium { max-width: 560px; }
+.lesson-photo.is-small { max-width: 320px; }
+.lesson-link { margin: 4px 0; }
+.lesson-link .lesson-link-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; max-width: 100%; padding: 10px 22px; border-radius: 12px; background: #168653; color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.lesson-link .lesson-link-button:hover { background: #10683f; }
+.lesson-link .lesson-link-button:focus-visible { outline: 3px solid #54b980; outline-offset: 3px; }
+.lesson-link-empty { color: var(--muted); }
+.lesson-text-counter { margin: 6px 0 12px; color: var(--muted); font-size: 13px; text-align: right; }
+
+/* Ordering: numbered cards, the arrows stay quiet until needed. */
+:root .preview-order-list, :root .student-order-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: order-step; }
+:root .preview-order-list > li, :root .student-order-list > li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px 6px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised, var(--white)); color: var(--ink); cursor: grab; counter-increment: order-step; }
+:root .preview-order-list > li::before, :root .student-order-list > li::before { content: counter(order-step); flex: 0 0 auto; min-width: 16px; color: var(--muted); font-size: 13px; font-weight: 700; }
+:root .preview-order-list > li > span:first-of-type, :root .student-order-list > li > span:first-of-type { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+:root .preview-order-list > li > span:last-of-type:not(:first-of-type), :root .student-order-list > li > span:last-of-type { display: flex; flex: 0 0 auto; gap: 2px; }
+:root .preview-order-list button, :root .student-order-list button { width: 40px; height: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 17px; }
+:root .preview-order-list button:hover:not(:disabled), :root .student-order-list button:hover:not(:disabled) { background: #54b98026; color: inherit; }
+:root .preview-order-list button:disabled, :root .student-order-list button:disabled { opacity: .25; }
+
+/* Compact rows of the activity editor. */
+.visual-activity-settings { min-width: 0; margin: 16px 0; }
+.visual-setting-rows { container-type: inline-size; display: grid; gap: 8px; }
+.visual-setting-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.visual-setting-row .form-field { flex: 1 1 0; min-width: 0; margin: 0; }
+.visual-setting-row .form-field.is-compact > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.visual-setting-rows.is-columns .form-field:first-of-type { flex-grow: .45; }
+.visual-setting-rows.is-columns .visual-setting-row { align-items: end; }
+.visual-setting-rows.is-columns .form-field, .visual-setting-rows.is-letters .form-field { flex-shrink: 1; }
+.visual-setting-row input:not([type=checkbox]), .visual-setting-row textarea { width: 100%; min-height: 42px; }
+.row-grip { display: grid; flex: 0 0 32px; place-items: center; width: 32px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 18px; cursor: grab; touch-action: none; }
+.row-grip:active { cursor: grabbing; }
+.row-grip:hover, .row-remove:hover { background: #54b98026; }
+.row-grip:focus-visible, .row-remove:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+:root .row-remove { display: grid; flex: 0 0 40px; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 20px; }
+.activity-hints-settings { margin-top: 14px; }
+.activity-hints-settings > summary { min-height: 40px; padding: 9px 0; cursor: pointer; color: var(--muted); font-size: 14px; }
+.gap-answer-mode { display: grid; gap: 8px; min-width: 0; }
+.gap-answer-mode > span { font-size: 13px; font-weight: 600; }
+.picture-gap-modes button { min-height: 42px; }
+@container (max-width: 430px) {
+    .visual-setting-rows:is(.is-pairs, .is-cards, .is-columns, .is-letters, .is-words) .visual-setting-row { flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    .visual-setting-rows:is(.is-pairs, .is-cards, .is-columns, .is-letters, .is-words) .form-field { flex: 1 1 calc(100% - 88px); }
+    .visual-setting-rows:is(.is-pairs, .is-cards, .is-columns, .is-letters, .is-words) .form-field ~ .form-field { margin-inline-start: 40px; }
+}
+
+/* Photo strip under the content field and the crop window. */
+.image-strip { display: grid; gap: 12px; margin: 12px 0; }
+.image-strip[hidden] { display: none; }
+.image-strip[aria-busy=true] { opacity: .6; }
+.image-strip-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.image-strip figure { display: grid; gap: 6px; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised, var(--white)); }
+.image-strip figure > img { width: 100%; height: 110px; border-radius: 8px; object-fit: contain; }
+.image-strip figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.image-strip figcaption .button { min-height: 40px; }
+.image-strip figcaption .mini-action { width: 40px; height: 40px; padding: 0; }
+.image-strip-size { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.image-strip-size select { min-height: 40px; }
+.image-crop { width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 1px solid var(--line); border-radius: 18px; padding: 20px; background: var(--surface-raised, var(--white)); color: var(--ink); }
+.image-crop::backdrop { background: rgb(7 15 19 / 72%); }
+.image-crop h3 { margin: 0 0 6px; }
+.image-crop-stage { position: relative; width: fit-content; max-width: 100%; margin: 14px auto; overflow: hidden; line-height: 0; user-select: none; }
+.image-crop-stage[hidden] { display: none; }
+.image-crop-stage > img { display: block; max-width: 100%; max-height: calc(100dvh - 270px); min-height: 120px; }
+.image-crop-frame { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(7 15 19 / 58%); cursor: move; touch-action: none; }
+.image-crop-frame:focus-visible { outline: 3px solid #54b980; }
+.image-crop-frame > span { position: absolute; width: 36px; height: 36px; touch-action: none; }
+.image-crop-frame > span::after { position: absolute; inset: 9px; border: 2px solid #168653; border-radius: 50%; background: #fff; content: ""; }
+.image-crop-frame > [data-crop-corner=nw] { top: -18px; left: -18px; cursor: nwse-resize; }
+.image-crop-frame > [data-crop-corner=ne] { top: -18px; right: -18px; cursor: nesw-resize; }
+.image-crop-frame > [data-crop-corner=sw] { bottom: -18px; left: -18px; cursor: nesw-resize; }
+.image-crop-frame > [data-crop-corner=se] { right: -18px; bottom: -18px; cursor: nwse-resize; }
+
+.visual-setting-rows + .button, .tf-rows + .tf-add { margin-top: 12px; }
+.visual-activity-settings > .button, .tf-add, .activity-question-add, .rich-text-actions .button, .image-upload-row .button { min-height: 42px; }
+.builder-block-editor summary { min-height: 40px; padding-block: 9px; }
+
+/* On a phone the formatting options take two columns instead of a tall single one. */
+@media (max-width: 700px) {
+    .builder-block.is-expanded .rich-text-toolbar .rich-toolbar-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr)); gap: 6px; }
+    .builder-block.is-expanded .rich-text-toolbar .rich-toolbar-options > .rich-toolbar-group { padding: 6px; }
+    .builder-block.is-expanded .rich-text-toolbar .rich-toolbar-options > .rich-toolbar-group:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .builder-block.is-expanded .rich-text-toolbar .rich-toolbar-main { gap: 5px; }
+    .picture-gap-modes button { flex: 1 1 120px; }
+}
+
+/* Fingers need bigger targets than a mouse. */
+@media (max-width: 700px) {
+    .platform .mini-action, .platform .button, .platform .icon-button { min-height: 40px; }
+    .platform .mini-action { min-width: 40px; }
+    :root .tf-add { min-height: 44px; }
+    .picture-gap-card-actions { gap: 8px; }
+    .builder-block.is-expanded .builder-block-drag { min-width: 32px; min-height: 40px; }
+}
+
+/* A checked task without a message must not leave an empty badge. */
+.student-platform .student-activity-main > .student-answer-feedback:empty { display: none; }
+.lesson-import-pdf [hidden] { display: none !important; }
+
+@media (max-width: 700px) {
+    /* The page title keeps the full width; its buttons go below. */
+    .section-heading:has(> .lesson-heading-actions) { flex-direction: column; align-items: stretch; }
+}

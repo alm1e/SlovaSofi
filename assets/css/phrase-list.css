@@ -19,4 +19,4 @@
 .phrase-list .phrase-saved { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--phrase-line); font-size: 14px; }
 .phrase-list summary { cursor: pointer; color: var(--phrase-accent); }
 .phrase-list .phrase-saved-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 0; overflow-wrap: anywhere; }
-@media (max-width: 500px) { .phrase-list .phrase-row { grid-template-columns: 32px 32px minmax(0, 1fr); gap: 6px; padding: 18px 0; } .phrase-list .phrase-icon { width: 32px; height: 36px; padding: 5px; } }
+@media (max-width: 480px) { .phrase-list .phrase-row { grid-template-columns: 32px 32px minmax(0, 1fr); gap: 6px; padding: 18px 0; } .phrase-list .phrase-icon { width: 32px; height: 36px; padding: 5px; } }

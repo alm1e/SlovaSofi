@@ -33,11 +33,12 @@
         const publicContent = parts.join('___').replace(/\]\(https?:\/\/[^\s)]+\)/gi, link => link.replace(/___/g, '%5F%5F%5F'));
         return { parts, content: publicContent, groups, answers: groups.map(group => group[0] || '') };
     }
+    // Letter case never matters: "ahoj" and "Ahoj" are the same answer.
     function check(content, answer, settings, response) {
         const { groups } = parse(content, answer, settings);
         const normalize = value => {
             const text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
-            return settings?.caseSensitive ? text : text.toLocaleLowerCase();
+            return text.toLocaleLowerCase();
         };
         const values = Array.isArray(response) ? response : [response];
         return groups.map((group, index) => group.some(value => normalize(value) === normalize(values[index])));
@@ -88,7 +89,9 @@
         const configured = Array.isArray(settings.wordBank) ? settings.wordBank.filter(word => typeof word === 'string' && word.trim()).slice(0,200) : [];
         const words = settings.useWordBank === false ? [] : useWordBank ? blanks.answers.filter(Boolean) : [...configured];
         if (useWordBank) configured.forEach(word => { if (!words.includes(word)) words.push(word); });
-        return { ...blanks, gapLayout: cards ? 'cards' : 'text', wordBank: words, legacyWordBank, useWordBank };
+        return { ...blanks, gapLayout: cards ? 'cards' : 'text', wordBank: words, legacyWordBank, useWordBank,
+            // The bank covers every answer, so gaps accept its words only.
+            bankOnly: settings.useWordBank === true && words.length > 0 };
     }
     const api = { parse, check, insert, presentation };
     globalThis.SlovaFillBlanks = api;

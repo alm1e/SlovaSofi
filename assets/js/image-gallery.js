@@ -156,6 +156,8 @@
     });
 
     document.addEventListener("load", (event) => {
+        // A photo fills the block, but a tiny picture is not stretched until it blurs.
+        if (event.target instanceof HTMLImageElement && event.target.matches(".slova-gallery:not(.is-multiple) .slova-gallery-image")) event.target.style.maxWidth = `min(100%, ${Math.max(160, Math.round(event.target.naturalWidth * 1.75))}px)`;
         const gallery = event.target instanceof Element && event.target.closest(".is-multiple[data-gallery]");
         if (gallery) layout(gallery);
     }, true);

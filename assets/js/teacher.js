@@ -328,8 +328,19 @@ const activityTypes = [
     { id: "listening-questions", nameKey: "activity.listeningQuiz", descKey: "activity.listeningQuizDesc", icon: "🎧", category: "tests" },
     { id: "find-error", nameKey: "activity.findError", descKey: "activity.findErrorDesc", icon: "✎", category: "tests" },
     { id: "interactive-image", nameKey: "activity.hotspots", descKey: "activity.hotspotsDesc", icon: "▧", category: "media" },
-    { id: "vocabulary", nameKey: "activity.vocabulary", descKey: "activity.vocabularyDesc", icon: "A", category: "other" }
+    { id: "vocabulary", nameKey: "activity.vocabulary", descKey: "activity.vocabularyDesc", icon: "A", category: "other" },
+    { id: "link-button", nameKey: "activity.link", descKey: "activity.linkDesc", icon: "↗", category: "other" }
 ];
+// Separate blocks for the teacher that share a stored type (see kind() in exercise-format.js).
+const activityVariants = [
+    { id: "word-letters", type: "drag-words", settings: { letters: true }, nameKey: "activity.letters", descKey: "activity.lettersDesc", category: "tests", after: "drag-words" },
+    { id: "picture-gaps", type: "fill-blank", settings: { gapLayout: "cards", useWordBank: true }, nameKey: "activity.pictureGaps", descKey: "activity.pictureGapsDesc", category: "tests", after: "fill-blank" },
+    { id: "essay", type: "open-answer", settings: { essay: true }, nameKey: "activity.essay", descKey: "activity.textDesc", category: "other" }
+];
+function activityTypeFor(activity) {
+    const kind = window.SlovaExerciseFormat?.kind?.(activity) || activity?.type;
+    return activityVariants.find((item) => item.id === kind) || activityTypes.find((item) => item.id === activity?.type);
+}
 const MAX_ACTIVITY_QUESTIONS = 100;
 const activityQuestionLabels = SlovaI18n.locales({
     ua: { item: "Пункт", commonPrompt: "Загальна інструкція", itemPrompt: "Питання або пункт (необов’язково)", add: "＋ Додати пункт", remove: "Видалити пункт", limit: "Можна додати до 100 пунктів" },
@@ -451,9 +462,12 @@ function addActivityQuestion(activity) {
 function renderActivityQuestionEditor(activity, preview = false) {
     if (activity.type === "true-false") {
         ensureActivityQuestionIds(activity);
-        return renderTrueFalseEditor(activity, preview);
+        return renderTrueFalseEditor(activity);
     }
-    if (["vocabulary", "phrase-list"].includes(activity.type)) return "";
+    // These editors add rows of their own, so a second "add item" button would only confuse.
+    if (["vocabulary", "phrase-list", "link-button"].includes(activity.type)) return "";
+    if (!activity.questions?.length && ["columns", "match", "flashcards", "order-items", "sentence-order", "image", "video", "audio", "interactive-image"].includes(activity.type)) return "";
+    if (["word-letters", "picture-gaps", "essay"].includes(window.SlovaExerciseFormat.kind(activity))) return "";
     const questionType=activity.type==="listening-questions"?"multiple-choice":activity.type;
     const questions = Array.isArray(activity.questions) ? activity.questions : [];
     if (activity.type === "text" && !questions.length) return "";
@@ -462,7 +476,7 @@ function renderActivityQuestionEditor(activity, preview = false) {
     const indexAttribute = preview ? "data-preview-question-index" : "data-question-index";
     const addAttribute = preview ? "data-add-preview-question" : "data-add-question";
     const removeAttribute = preview ? "data-preview-remove-question" : "data-remove-question";
-    const type = activityTypes.find((item) => item.id === activity.type);
+    const type = activityTypeFor(activity);
     const hasAnswer = !["text", "image", "video", "audio", "pronunciation-recording", "interactive-image", "vocabulary"].includes(activity.type);
     const items = questions.map((question, index) => `<section class="activity-question-editor-item" ${indexAttribute}="${index}">
         <header class="activity-question-editor-heading"><strong>${activityQuestionText("item")} ${index + 1}</strong><button type="button" class="mini-action activity-question-remove" ${removeAttribute} aria-label="${activityQuestionText("remove")}" title="${activityQuestionText("remove")}" ${questions.length <= 1 ? "disabled" : ""}>×</button></header>
@@ -473,27 +487,47 @@ function renderActivityQuestionEditor(activity, preview = false) {
     return `<div class="activity-question-editor">${items}<button type="button" class="button secondary small activity-question-add" ${addAttribute} ${questions.length >= MAX_ACTIVITY_QUESTIONS ? "disabled" : ""} title="${activityQuestionText("limit")}">${activityQuestionText("add")}</button></div>`;
 }
 
-function renderTrueFalseEditor(activity, preview = false) {
-    const text = (SlovaI18n.locales({
-        ru: { title: "Утверждения", yes: "Правда", no: "Неправда", choose: "Выберите ответ", statement: "Текст утверждения", add: "＋ Добавить утверждение", remove: "Удалить утверждение", up: "Выше", down: "Ниже", move: "Перетащить утверждение" },
-        ua: { title: "Твердження", yes: "Правда", no: "Неправда", choose: "Оберіть відповідь", statement: "Текст твердження", add: "＋ Додати твердження", remove: "Видалити твердження", up: "Вище", down: "Нижче", move: "Перетягнути твердження" },
-        en: { title: "Statements", yes: "True", no: "False", choose: "Choose answer", statement: "Statement", add: "＋ Add statement", remove: "Remove statement", up: "Move up", down: "Move down", move: "Drag statement" }
-    }))[currentLanguage];
+function trueFalseRow(activity, question) {
+    const prepared = window.SlovaExerciseFormat.prepare({ ...question, type: "true-false", settings: activity.settings });
+    const answer = String(prepared.answer || "").trim();
+    const value = /^(true|yes|так|да|правда|0)$/i.test(answer) ? "true" : /^(false|no|ні|нет|неправда|1)$/i.test(answer) ? "false"
+        : /^(not-stated|not stated|не указано|не зазначено)$/i.test(answer) ? "not-stated" : "";
+    // Older lessons kept the statement itself in the item title.
+    const fromTitle = !String(prepared.content || "").trim() && Boolean(value || question !== activity);
+    return { value, fromTitle, text: fromTitle ? String(prepared.prompt || "") : String(prepared.content || "") };
+}
+
+function trueFalseUnknown(activity) {
+    const rows = activity.questions?.length ? activity.questions : [activity];
+    return activity.settings?.allowNotStated === true || rows.some((question) => trueFalseRow(activity, question).value === "not-stated");
+}
+
+function trueFalseText() {
+    return {
+        ru: { title: "Утверждения", yes: "Правда", no: "Неправда", unknown: "Неизвестно", allow: "Добавить вариант «Неизвестно»", choose: "Выберите ответ", statement: "Текст утверждения", add: "＋ Добавить утверждение", remove: "Удалить утверждение", move: "Переместить утверждение: перетащите или нажмите ↑ ↓" },
+        ua: { title: "Твердження", yes: "Правда", no: "Неправда", unknown: "Невідомо", allow: "Додати варіант «Невідомо»", choose: "Оберіть відповідь", statement: "Текст твердження", add: "＋ Додати твердження", remove: "Видалити твердження", move: "Перемістити твердження: перетягніть або натисніть ↑ ↓" },
+        en: { title: "Statements", yes: "True", no: "False", unknown: "Not stated", allow: "Add a “Not stated” option", choose: "Choose answer", statement: "Statement", add: "＋ Add statement", remove: "Remove statement", move: "Move statement: drag it or press ↑ ↓" },
+        sk: { title: "Tvrdenia", yes: "Pravda", no: "Nepravda", unknown: "Neuvedené", allow: "Pridať možnosť „Neuvedené“", choose: "Vyberte odpoveď", statement: "Text tvrdenia", add: "＋ Pridať tvrdenie", remove: "Odstrániť tvrdenie", move: "Presunúť tvrdenie: potiahnite ho alebo stlačte ↑ ↓" },
+        kk: { title: "Тұжырымдар", yes: "Дұрыс", no: "Бұрыс", unknown: "Белгісіз", allow: "«Белгісіз» нұсқасын қосу", choose: "Жауапты таңдаңыз", statement: "Тұжырым мәтіні", add: "＋ Тұжырым қосу", remove: "Тұжырымды жою", move: "Тұжырымды жылжыту: сүйреңіз немесе ↑ ↓ басыңыз" }
+    }[currentLanguage];
+}
+
+function renderTrueFalseEditor(activity) {
+    const text = trueFalseText();
     const grouped = Boolean(activity.questions?.length);
     const rows = grouped ? activity.questions : [activity];
-    const field = preview ? grouped ? "data-preview-question-field" : "data-preview-field" : "data-field";
-    const indexAttr = preview ? "data-preview-question-index" : "data-question-index";
-    return `<div class="tf-editor" data-tf-editor data-tf-preview="${preview}"><strong class="tf-editor-heading">${text.title}</strong><div class="tf-rows">${rows.map((question, index) => {
-        const answer = String(question.answer || "").trim();
-        const value = /^(true|yes|так|да|правда|0)$/i.test(answer) ? "true" : /^(false|no|ні|нет|неправда|1)$/i.test(answer) ? "false" : answer;
-        const contentField = "content";
-        return `<div class="tf-row" data-tf-index="${index}" ${grouped ? `${indexAttr}="${index}"` : ""}>
-            <span class="tf-drag" data-tf-drag draggable="${grouped}" aria-hidden="true" title="${text.move}">⠿</span>
-
-            <div class="tf-statement"><input ${field}="${contentField}" value="${escapeHtml(window.SlovaExerciseFormat.editorContent({...question,type:"true-false",settings:activity.settings}))}" placeholder="${text.statement}" aria-label="${text.statement} ${index + 1}">${grouped && question.prompt && question.content ? `<small>${escapeHtml(question.prompt)}</small>` : ""}</div>
-            <div class="tf-row-actions"><button type="button" data-tf-move="-1" aria-label="${text.up}" title="${text.up}" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-tf-move="1" aria-label="${text.down}" title="${text.down}" ${index === rows.length - 1 ? "disabled" : ""}>↓</button><button type="button" ${preview ? "data-preview-remove-question" : "data-remove-question"} aria-label="${text.remove}" title="${text.remove}" ${!grouped || rows.length <= 1 ? "disabled" : ""}>×</button></div>
+    const unknown = trueFalseUnknown(activity);
+    const labels = activity.settings?.choiceLabels || [];
+    const options = [["", text.choose], ["true", labels[0] || text.yes], ["false", labels[1] || text.no], ...(unknown ? [["not-stated", labels[2] || text.unknown]] : [])];
+    return `<div class="tf-editor" data-tf-editor><strong class="tf-editor-heading">${text.title}</strong><label class="tf-unknown"><input type="checkbox" data-tf-unknown ${unknown ? "checked" : ""}> ${text.allow}</label><div class="tf-rows">${rows.map((question, index) => {
+        const row = trueFalseRow(activity, question);
+        return `<div class="tf-row" data-tf-index="${index}" ${grouped ? `data-question-index="${index}"` : ""}>
+            ${grouped && rows.length > 1 ? `<button type="button" class="row-grip tf-drag" data-tf-drag aria-label="${text.move} ${index + 1}" title="${text.move}">⠿</button>` : ""}
+            <select data-tf-answer aria-label="${text.choose} ${index + 1}">${options.map(([value, label]) => `<option value="${value}" ${row.value === value ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}</select>
+            <div class="tf-statement"><input data-tf-text value="${escapeHtml(row.text)}" placeholder="${text.statement}" aria-label="${text.statement} ${index + 1}">${grouped && question.prompt && !row.fromTitle ? `<small>${escapeHtml(question.prompt)}</small>` : ""}</div>
+            <button type="button" class="mini-action row-remove" data-remove-question aria-label="${text.remove}" title="${text.remove}" ${!grouped || rows.length <= 1 ? "disabled" : ""}>×</button>
         </div>`;
-    }).join("")}</div><button type="button" class="button secondary tf-add" ${preview ? "data-add-preview-question" : "data-add-question"} ${rows.length >= MAX_ACTIVITY_QUESTIONS ? "disabled" : ""}>${text.add}</button></div>`;
+    }).join("")}</div><button type="button" class="button secondary small tf-add" data-add-question ${rows.length >= MAX_ACTIVITY_QUESTIONS ? "disabled" : ""}>${text.add}</button></div>`;
 }
 
 function moveTrueFalseQuestion(activity, from, to) {
@@ -505,41 +539,48 @@ function moveTrueFalseQuestion(activity, from, to) {
     return true;
 }
 
+// Repaints one block after a structural change, both in the full editor and in the quick one.
+function rerenderActivityEditor(element) {
+    const { block, inline } = activityAuthoringContext(element);
+    if (inline) renderInlineActivityEditor(block);
+    else {
+        scheduleLessonDraftAutosave();
+        render();
+    }
+}
+
 function bindTrueFalseEditors(root) {
     root.querySelectorAll('[data-tf-editor]').forEach(editor => {
         if (editor.dataset.bound) return;
         editor.dataset.bound = 'true';
-        const move = (from, to) => {
-            const { activity, block, inline } = activityAuthoringContext(editor);
-            if (inline && previewActivityEdit.uploads) return;
-            if (!moveTrueFalseQuestion(activity, from, to)) return;
-            if (inline) renderInlineActivityEditor(block);
-            else {
-                scheduleLessonDraftAutosave();
-                render();
-            }
-        };
-        editor.querySelectorAll('[data-tf-answer]').forEach(select => select.addEventListener('change', () => select.dispatchEvent(new Event('input', { bubbles: true }))));
-        editor.querySelectorAll('[data-tf-move]').forEach(button => button.addEventListener('click', () => {
-            const from = Number(button.closest('[data-tf-index]').dataset.tfIndex);
-            move(from, from + Number(button.dataset.tfMove));
-        }));
-        let dragged = null;
-        editor.addEventListener('dragstart', event => {
-            if (!event.target.closest('[data-tf-drag]')) return;
-            dragged = Number(event.target.closest('[data-tf-index]').dataset.tfIndex);
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', String(dragged));
-            event.stopPropagation();
-        });
-        editor.addEventListener('dragover', event => { if (dragged !== null && event.target.closest('[data-tf-index]')) event.preventDefault(); });
-        editor.addEventListener('drop', event => {
+        editor.addEventListener('input', event => {
             const row = event.target.closest('[data-tf-index]');
-            if (dragged === null || !row) return;
-            event.preventDefault(); event.stopPropagation();
-            const from = dragged; dragged = null; move(from, Number(row.dataset.tfIndex));
+            if (!row || !event.target.matches('[data-tf-text], [data-tf-answer]')) return;
+            const context = activityAuthoringContext(editor), { activity } = context;
+            if (!activity) return;
+            const question = activity.questions?.length ? activity.questions[Number(row.dataset.tfIndex)] : activity;
+            if (question !== activity && trueFalseRow(activity, question).fromTitle) question.prompt = '';
+            question.content = row.querySelector('[data-tf-text]').value;
+            question.answer = row.querySelector('[data-tf-answer]').value;
+            refreshActivityAuthoring(editor, context);
         });
-        editor.addEventListener('dragend', () => { dragged = null; });
+        editor.querySelectorAll('[data-tf-answer]').forEach(select => select.addEventListener('change', () => select.dispatchEvent(new Event('input', { bubbles: true }))));
+        editor.querySelector('[data-tf-unknown]').addEventListener('change', event => {
+            const { activity } = activityAuthoringContext(editor);
+            if (!activity) return;
+            const allowed = event.target.checked;
+            if (!allowed) (activity.questions?.length ? activity.questions : [activity]).forEach(question => {
+                const row = trueFalseRow(activity, question);
+                if (row.value === 'not-stated') Object.assign(question, { content: row.text, answer: '' });
+            });
+            activity.settings = { ...activity.settings, allowNotStated: allowed };
+            rerenderActivityEditor(editor);
+        });
+        window.SlovaActivitySettingsUI.sortable(editor.querySelector('.tf-rows'), '.tf-row', '[data-tf-drag]', (from, to) => {
+            const { activity, inline } = activityAuthoringContext(editor);
+            if (inline && previewActivityEdit.uploads) return;
+            if (moveTrueFalseQuestion(activity, from, to)) rerenderActivityEditor(editor);
+        });
     });
 }
 
@@ -1320,7 +1361,7 @@ const liveStudentLabels = SlovaI18n.locales({
         answer: "Відповідь учня",
         viewHint: "У полях показано збережені відповіді вибраного учня.",
         correctAnswer: "Правильна відповідь",
-        notStated: "Не зазначено",
+        notStated: "Невідомо",
         noCorrectAnswer: "Еталонну відповідь не задано",
         count: "{answered}/{total} відповідей",
         noActivities: "Немає завдань із відповідями",
@@ -1332,7 +1373,7 @@ const liveStudentLabels = SlovaI18n.locales({
         answer: "Ответ ученика",
         viewHint: "В полях показаны сохранённые ответы выбранного ученика.",
         correctAnswer: "Правильный ответ",
-        notStated: "Не указано",
+        notStated: "Неизвестно",
         noCorrectAnswer: "Эталонный ответ не задан",
         count: "{answered}/{total} ответов",
         noActivities: "Нет заданий с ответами",
@@ -2197,11 +2238,11 @@ function renderLessons() {
     const deleteCategoryButton = canEditLessons && selectedLessonUnit && !LESSON_UNITS.includes(selectedLessonUnit.toUpperCase())
         && (data.categories || []).includes(selectedLessonUnit)
         ? `<button class="button secondary" type="button" data-action="delete-category" data-id="${escapeHtml(selectedLessonUnit)}">${categoryText("remove")}</button>` : "";
-    return `${sectionHeading}<div class="section-heading"><div><h1>${escapeHtml(selectedClass ? `${selectedClass.name}${selectedLessonUnit ? ` · ${selectedLessonUnit}` : ""}` : selectedLessonUnit || t("lessons.title"))}</h1><p>${escapeHtml(selectedLessonUnit ? lessonText("levelDescription", { level: selectedLessonUnit }) : lessonText("description"))}</p></div><div class="lesson-heading-actions">${selectedClass && canAssignLessons ? `<button class="button" type="button" data-action="add-class-lessons" data-id="${escapeHtml(selectedClass.id)}">${classLessonText("add")}</button>` : ""}${canEditLessons ? `${selectedLessonUnit ? `<button type="button" class="button secondary" data-category-cover="${escapeHtml(selectedLessonUnit)}">Обложка категории</button>` : ""}${deleteCategoryButton}<button class="button secondary" type="button" data-action="new-category">${categoryText("add")}</button><button class="button" data-action="new-lesson">${t("lessons.add")}</button>` : ""}</div></div>
+    return `${sectionHeading}<div class="section-heading"><div><h1>${escapeHtml(selectedClass ? `${selectedClass.name}${selectedLessonUnit ? ` · ${selectedLessonUnit}` : ""}` : selectedLessonUnit || t("lessons.title"))}</h1><p>${escapeHtml(selectedLessonUnit ? lessonText("levelDescription", { level: selectedLessonUnit }) : lessonText("description"))}</p></div><div class="lesson-heading-actions">${selectedClass && canAssignLessons ? `<button class="button" type="button" data-action="add-class-lessons" data-id="${escapeHtml(selectedClass.id)}">${classLessonText("add")}</button>` : ""}${canEditLessons ? `${selectedLessonUnit ? `<button type="button" class="button secondary" data-category-cover="${escapeHtml(selectedLessonUnit)}">${categoryText("cover")}</button>` : ""}${deleteCategoryButton}<button class="button secondary" type="button" data-action="new-category">${categoryText("add")}</button><button class="button" data-action="new-lesson">${t("lessons.add")}</button>` : ""}</div></div>
         <div class="toolbar"><select data-class-filter aria-label="${t("lessons.allClasses")}">${classSelect}</select><input type="search" data-search placeholder="${t("lessons.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("lessons.search")}"></div>
         ${selectedLessonUnit ? `<section class="course-hero course-hero-${LESSON_UNITS.includes(selectedLessonUnit) ? selectedLessonUnit.toLowerCase() : "custom"}"><div class="course-hero-art" aria-hidden="true">${data.categoryPresentation?.[selectedLessonUnit]?.cover_url ? `<img src="${escapeHtml(data.categoryPresentation[selectedLessonUnit].cover_url)}" alt="">` : `<span>${escapeHtml(selectedLessonUnit)}</span>`}</div><div class="course-hero-copy"><span class="course-hero-kicker">${lessonText("courseLabel")}</span><h2>${escapeHtml(selectedLessonUnit)}</h2><p>${escapeHtml(lessonText("levelDescription", { level: selectedLessonUnit }))}</p><span class="course-hero-count">${countLabel(selectedLevelLessons.length, "lesson")}</span></div></section>
             <div class="course-lessons-heading"><h2>${lessonText("levelLessons")}</h2><span>${selectedLevelLessons.length}</span></div>
-            <div class="course-lesson-list">${selectedLevelLessons.length ? selectedLevelLessons.map((item) => `<article class="course-lesson-row" data-sort-lesson="${escapeHtml(item.id)}" draggable="${canEditLessons && !searchQuery && !activeClassFilter}">${canEditLessons && !searchQuery && !activeClassFilter ? `<div class="lesson-sort-controls"><span aria-hidden="true" title="Перетащить урок">⠿</span><button type="button" class="mini-action" data-lesson-step="-1" data-id="${escapeHtml(item.id)}" aria-label="Переместить урок выше">↑</button><button type="button" class="mini-action" data-lesson-step="1" data-id="${escapeHtml(item.id)}" aria-label="Переместить урок ниже">↓</button></div>` : ""}${lessonIcon(item)}<div class="lesson-main"><button class="lesson-preview-link" data-action="preview-lesson" data-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button><small>${escapeHtml(lessonClassNames(item)) || lessonText("unassigned")} · ${countLabel(lessonActivities(item).length, "activity")}</small></div>
+            <div class="course-lesson-list">${selectedLevelLessons.length ? selectedLevelLessons.map((item) => `<article class="course-lesson-row" data-sort-lesson="${escapeHtml(item.id)}" draggable="${canEditLessons && !searchQuery && !activeClassFilter}">${canEditLessons && !searchQuery && !activeClassFilter ? `<div class="lesson-sort-controls"><span aria-hidden="true" title="${categoryText("drag")}">⠿</span><button type="button" class="mini-action" data-lesson-step="-1" data-id="${escapeHtml(item.id)}" aria-label="${categoryText("up")}">↑</button><button type="button" class="mini-action" data-lesson-step="1" data-id="${escapeHtml(item.id)}" aria-label="${categoryText("down")}">↓</button></div>` : ""}${lessonIcon(item)}<div class="lesson-main"><button class="lesson-preview-link" data-action="preview-lesson" data-id="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button><small>${escapeHtml(lessonClassNames(item)) || lessonText("unassigned")} · ${countLabel(lessonActivities(item).length, "activity")}</small></div>
               <div class="course-lesson-actions">
                 <button class="button secondary small" type="button" data-action="lesson-history" data-id="${escapeHtml(item.id)}">${historyText("versions")}</button><button class="mini-action course-action-preview" data-action="preview-lesson" data-id="${escapeHtml(item.id)}" aria-label="${previewText("open")}" title="${previewText("open")}">${lessonActionIcon("preview")}</button>
                 ${canEditLessons ? `<button class="mini-action course-action-edit" data-action="edit-lesson" data-id="${escapeHtml(item.id)}" aria-label="${t("modal.editLesson")}" title="${t("modal.editLesson")}">${lessonActionIcon("edit")}</button>` : ""}
@@ -2227,7 +2268,7 @@ async function moveCategoryLesson(id,targetId,step=0){
 function bindCategoryPresentation(){
  pageContent.querySelectorAll('[data-category-cover]').forEach(button=>button.addEventListener('click',()=>{
   const unit=button.dataset.categoryCover;
-  openModal(`${modalHeader('Обложка категории')}<form id="categoryCoverForm"><label>Изображение<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" name="cover"></label><div class="modal-actions"><button type="button" class="button secondary" data-close>Отмена</button><button type="button" class="button secondary" data-remove-cover>Убрать обложку</button><button type="submit" class="button">Загрузить</button></div></form>`);
+  openModal(`${modalHeader(categoryText('cover'))}<form id="categoryCoverForm"><label>${categoryText("image")}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" name="cover"></label><div class="modal-actions"><button type="button" class="button secondary" data-close>${t("action.cancel")}</button><button type="button" class="button secondary" data-remove-cover>${categoryText("removeCover")}</button><button type="submit" class="button">${categoryText("upload")}</button></div></form>`);
   const form=modalCard.querySelector('form');modalCard.querySelector('[data-close]').onclick=closeModal;
   async function save(remove=false){const file=form.elements.cover.files[0];if(!remove&&!file)return;form.querySelectorAll('button').forEach(b=>b.disabled=true);
    try{const url=remove?'':await uploadLessonImage(file);
@@ -2258,11 +2299,11 @@ function lessonCategories() {
 
 function categoryText(key) {
     const labels = {
-        ru: { add: "+ Категория", title: "Новая категория", name: "Название категории", duplicate: "Такая категория уже существует.", saved: "Категория создана", hint: "Например: Разговорная практика или Подготовка к экзамену." },
-        ua: { add: "+ Категорія", title: "Нова категорія", name: "Назва категорії", duplicate: "Така категорія вже існує.", saved: "Категорію створено", hint: "Наприклад: Розмовна практика або Підготовка до іспиту." },
-        en: { add: "+ Category", title: "New category", name: "Category name", duplicate: "This category already exists.", saved: "Category created", hint: "For example: Conversation practice or Exam preparation." },
-        sk: { add: "+ Kategória", title: "Nová kategória", name: "Názov kategórie", duplicate: "Táto kategória už existuje.", saved: "Kategória bola vytvorená", hint: "Napríklad: Konverzácia alebo Príprava na skúšku." },
-        kk: { add: "+ Санат", title: "Жаңа санат", name: "Санат атауы", duplicate: "Бұл санат бар.", saved: "Санат құрылды", hint: "Мысалы: Сөйлесу тәжірибесі немесе Емтиханға дайындық." }
+        ru: { cover: "Обложка категории", image: "Изображение", removeCover: "Убрать обложку", upload: "Загрузить", drag: "Перетащить урок", up: "Переместить урок выше", down: "Переместить урок ниже", add: "+ Категория", title: "Новая категория", name: "Название категории", duplicate: "Такая категория уже существует.", saved: "Категория создана", hint: "Например: Разговорная практика или Подготовка к экзамену." },
+        ua: { cover: "Обкладинка категорії", image: "Зображення", removeCover: "Прибрати обкладинку", upload: "Завантажити", drag: "Перетягнути урок", up: "Перемістити урок вище", down: "Перемістити урок нижче", add: "+ Категорія", title: "Нова категорія", name: "Назва категорії", duplicate: "Така категорія вже існує.", saved: "Категорію створено", hint: "Наприклад: Розмовна практика або Підготовка до іспиту." },
+        en: { cover: "Category cover", image: "Image", removeCover: "Remove cover", upload: "Upload", drag: "Drag the lesson", up: "Move the lesson up", down: "Move the lesson down", add: "+ Category", title: "New category", name: "Category name", duplicate: "This category already exists.", saved: "Category created", hint: "For example: Conversation practice or Exam preparation." },
+        sk: { cover: "Obálka kategórie", image: "Obrázok", removeCover: "Odstrániť obálku", upload: "Nahrať", drag: "Presunúť lekciu", up: "Posunúť lekciu vyššie", down: "Posunúť lekciu nižšie", add: "+ Kategória", title: "Nová kategória", name: "Názov kategórie", duplicate: "Táto kategória už existuje.", saved: "Kategória bola vytvorená", hint: "Napríklad: Konverzácia alebo Príprava na skúšku." },
+        kk: { cover: "Санат мұқабасы", image: "Сурет", removeCover: "Мұқабаны алып тастау", upload: "Жүктеу", drag: "Сабақты сүйреу", up: "Сабақты жоғары жылжыту", down: "Сабақты төмен жылжыту", add: "+ Санат", title: "Жаңа санат", name: "Санат атауы", duplicate: "Бұл санат бар.", saved: "Санат құрылды", hint: "Мысалы: Сөйлесу тәжірибесі немесе Емтиханға дайындық." }
     };
     const deletionLabels = {
         ru: { remove: "Удалить категорию", confirm: "Удалить категорию «{name}»? Это действие нельзя отменить.", notEmpty: "Нельзя удалить категорию, пока в ней есть уроки. Сначала перенесите или удалите их.", deleted: "Категория удалена" },
@@ -2585,9 +2626,10 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     activity=window.SlovaExerciseFormat.prepare(activity);
     const type = activity.type;
     const isQuestion = Number.isInteger(questionIndex);
-    const prompt = escapeHtml(activity.prompt || (isQuestion
+    const untitledPhoto = type === "image" && !window.SlovaActivityUI.photoTitle(activity);
+    const prompt = untitledPhoto ? "" : escapeHtml(activity.prompt || (isQuestion
         ? `${activityQuestionText("item")} ${questionIndex + 1}`
-        : t(activityTypes.find((item) => item.id === type)?.nameKey || "activity.task")));
+        : t(activityTypeFor(activity)?.nameKey || "activity.task")));
     const content = String(activity.content || "");
     const contentMatchesPrompt = Boolean(activity.prompt?.trim())
         && content.trim().replace(/\s+/g, " ").toLocaleLowerCase() === activity.prompt.trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -2612,7 +2654,7 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
             previewQuestionActivity(activity, question), index, false, false, questionAnswers[itemIndex] || "", itemIndex, builder
         )).join("");
         return `<article class="preview-activity preview-activity-group ${canEdit ? "preview-activity-editable" : ""}" data-preview-activity="${index}">
-            <header class="preview-activity-header"><h3>${index + 1}. ${escapeHtml(activity.prompt || t(activityTypes.find((item) => item.id === type)?.nameKey || "activity.task"))}</h3>${editButton}</header>
+            <header class="preview-activity-header"><h3>${index + 1}. ${escapeHtml(activity.prompt || t(activityTypeFor(activity)?.nameKey || "activity.task"))}</h3>${editButton}</header>
             ${window.SlovaActivityUI.renderMetadata(activity)}${type === "listening-questions" ? renderSupplementaryPreview(activity) : ""}
             <div class="preview-question-list">${questionsMarkup}</div>
         </article>`;
@@ -2630,7 +2672,7 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     } else if (type === "fill-blank" || dragGaps) {
         const view = dragGaps || window.SlovaFillBlanks.presentation(content, answer, activity.settings);
         const fields = view.answers.map((value, partIndex) => {
-            const attributes = dragGaps ? 'data-gap-card-only inputmode="none"' : `placeholder="..." data-correct-placeholder="${escapeHtml(value)}"`;
+            const attributes = dragGaps ? 'data-gap-card-only inputmode="none"' : view.bankOnly ? `data-gap-card-only inputmode="none" placeholder="..." data-correct-placeholder="${escapeHtml(value)}"` : `placeholder="..." data-correct-placeholder="${escapeHtml(value)}"`;
             const label = previewText(dragGaps ? "answer" : "typeAnswer");
             const input = `<input class="preview-inline-input" data-answer-index="${partIndex}" ${attributes} aria-label="${label} ${partIndex + 1}" autocomplete="off">`;
             return withSolution(input, dragGaps ? value : view.groups[partIndex].join(" / "));
@@ -2702,7 +2744,8 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         body = `${pairs.length ? `<div class="preview-match-list" data-pair-board>${pairs.map(([left, correct], pairIndex) => `<div class="preview-match-row" data-pair-row data-pair-correct="${escapeHtml(correct)}"><span>${escapeHtml(left)}</span><select data-match-index="${pairIndex}" aria-label="${previewText("choose")}"><option value="">${previewText("choose")}</option>${pairs.map(([, right], rightIndex) => `<option value="${rightIndex}">${escapeHtml(right)}</option>`).join("")}</select></div>`).join("")}</div>` : displayContent ? `<p class="preview-material">${escapeHtml(displayContent)}</p>` : ""}`;
         if (!pairs.length) checkable = false;
     } else if (type === "open-answer") {
-        body = `${displayContent ? `<p class="preview-material">${escapeHtml(displayContent)}</p>` : ""}<textarea class="preview-text-answer" data-open-answer placeholder="${previewText("typeAnswer")}"></textarea>`;
+        const material = activity.settings?.essay === true ? window.SlovaActivityUI.renderRichText(content) : displayContent ? `<p class="preview-material">${escapeHtml(displayContent)}</p>` : "";
+        body = `${material}<textarea class="preview-text-answer" data-open-answer placeholder="${previewText("typeAnswer")}"></textarea>${window.SlovaActivityUI.textCounter("", currentLanguage)}`;
         if (!answer) checkable = false;
     } else if (type === "flashcards") {
         body = window.SlovaFlashcardDeck.render(`<div class="preview-flashcards">${window.SlovaExerciseFormat.cardsFor(activity).map(card=>`<div class="preview-flashcard" data-front="${escapeHtml(card.front)}" data-back="${escapeHtml(card.back)}"><strong>${previewFlashcardSideMarkup(card.front)}</strong><button type="button" class="preview-flashcard-flip" aria-pressed="false">${previewText("flip")}</button></div>`).join('')}</div>`,currentLanguage);
@@ -2712,18 +2755,21 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         const interactive = window.SlovaPhotoAnnotations.isInteractive(activity);
         const teacherCanWrite = !builder && lessonWorkspaceMode === "preview" && hasPermission("edit_lessons") && window.SlovaPhotoEditor;
         if (interactive && liveAnswerMarkup.includes("data-live-photo-answer")) {
-            body = liveAnswerMarkup;
+            body = window.SlovaActivityUI.photoFrame(liveAnswerMarkup, activity.settings);
             liveAnswerMarkup = "";
         } else if (images.length && teacherCanWrite && interactive) {
-            body = renderTeacherPhotoSurface(activity, index);
+            body = window.SlovaActivityUI.photoFrame(renderTeacherPhotoSurface(activity, index), activity.settings);
         } else {
-            body = images.length ? renderPreviewPhotoMaterial(activity, images) : `<p class="preview-material">${escapeHtml(displayContent || previewText("imageError"))}</p>`;
+            body = images.length ? window.SlovaActivityUI.photoFrame(renderPreviewPhotoMaterial(activity, images), activity.settings) : `<p class="preview-material">${escapeHtml(displayContent || previewText("imageError"))}</p>`;
             if (!builder && !interactive && lessonWorkspaceMode === "preview") {
                 const tools = teacherCanWrite && images.length ? `<details class="teacher-photo-writing" data-teacher-photo-writing="${index}"><summary class="button secondary small">${teacherPhotoText("write")}</summary><div data-teacher-photo-editor></div></details>` : "";
                 body = `${tools}<div data-teacher-photo-material>${body}</div><div data-photo-history-index="${index}">${liveAnswerMarkup}</div>`;
                 liveAnswerMarkup = "";
             }
         }
+        checkable = false;
+    } else if (type === "link-button") {
+        body = window.SlovaActivityUI.renderLinkButton(activity, currentLanguage);
         checkable = false;
     } else if (type === "audio" || type === "video") {
         const embed = type === "video" ? previewVideoEmbedUrl(content) : "";
@@ -2776,16 +2822,16 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         : body.includes('data-correct-placeholder') ? `<button type="button" class="button secondary small" data-preview-reveal aria-pressed="false">${escapeHtml(hintLabels[currentLanguage]||hintLabels.en)}</button>` : "";
     const heading = isQuestion
         ? `<span class="preview-q-badge">${previewItemNumber}</span>${activity.prompt?.trim() ? `<h4 class="preview-q-prompt">${prompt}</h4>` : ""}`
-        : `<header class="preview-activity-header"><h3>${previewItemNumber}. ${prompt}</h3>${editButton}</header>`;
+        : `<header class="preview-activity-header"><h3>${previewItemNumber}.${prompt ? ` ${prompt}` : ""}</h3>${editButton}</header>`;
     return `<article class="${previewItemClass}" data-preview-activity="${index}" ${questionAttribute} data-preview-type="${escapeHtml(type)}" data-preview-answer="${escapeHtml(answer)}" data-preview-content="${escapeHtml(content)}" ${(dragGaps || ["fill-blank", "table", "columns", "find-error"].includes(type)) ? `data-preview-settings="${escapeHtml(JSON.stringify(activity.settings || {}))}"` : ""}>${heading}${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${liveAnswerMarkup}${resultMarkup}${body}${correctMarkup}</article>`;
 }
 
 function renderSupplementaryPreview(activity) {
     const settings = activity.settings || {};
     const text = SlovaI18n.locales({
-        ru: { record: "Записать произношение", demo: "Запись доступна ученику в уроке. Здесь показан вид задания.", correction: "Исправление", choose: "Нажмите на ошибочное слово", empty: "Добавьте содержимое задания слева.", markers: "Добавьте метки в расширенных настройках.", words: "Добавьте слова и переводы в расширенных настройках.", transcript: "Текст аудио" },
-        ua: { record: "Записати вимову", demo: "Запис доступний учню в уроці. Тут показано вигляд завдання.", correction: "Виправлення", choose: "Натисніть на помилкове слово", empty: "Додайте вміст завдання ліворуч.", markers: "Додайте мітки в розширених налаштуваннях.", words: "Додайте слова й переклади в розширених налаштуваннях.", transcript: "Текст аудіо" },
-        en: { record: "Record pronunciation", demo: "Recording is available to students in the lesson. This is a visual preview.", correction: "Correction", choose: "Select the incorrect word", empty: "Add activity content on the left.", markers: "Add markers in advanced settings.", words: "Add words and translations in advanced settings.", transcript: "Transcript" }
+        ru: { record: "Записать произношение", demo: "Запись доступна ученику в уроке. Здесь показан вид задания.", correction: "Исправление", choose: "Нажмите на ошибочное слово", empty: "Добавьте содержимое задания слева.", markers: "Добавьте метки на картинку.", words: "Добавьте слова и переводы.", transcript: "Текст аудио" },
+        ua: { record: "Записати вимову", demo: "Запис доступний учню в уроці. Тут показано вигляд завдання.", correction: "Виправлення", choose: "Натисніть на помилкове слово", empty: "Додайте вміст завдання ліворуч.", markers: "Додайте мітки на малюнок.", words: "Додайте слова й переклади.", transcript: "Текст аудіо" },
+        en: { record: "Record pronunciation", demo: "Recording is available to students in the lesson. This is a visual preview.", correction: "Correction", choose: "Select the incorrect word", empty: "Add activity content on the left.", markers: "Add markers to the picture.", words: "Add words and translations.", transcript: "Transcript" }
     })[currentLanguage];
     const content = String(activity.content || "");
     const empty = (message) => `<p class="builder-preview-empty">${escapeHtml(message)}</p>`;
@@ -2824,8 +2870,7 @@ function checkPreviewActivity(card) {
         const gaps = window.SlovaExerciseFormat.dragGaps(card.dataset.previewContent);
         if (gaps) {
             const values = Array.from(card.querySelectorAll("[data-answer-index]"), input => input.value);
-            const settings = JSON.parse(card.dataset.previewSettings || "{}");
-            correct = window.SlovaExerciseFormat.checkDragGaps(gaps, values, settings.caseSensitive === true);
+            correct = window.SlovaExerciseFormat.checkDragGaps(gaps, values);
         } else {
             const actual = Array.from(card.querySelectorAll("[data-dropzone] .preview-word"), (word) => word.textContent.trim());
             const expected = answer ? previewTokens(answer) : card.dataset.previewContent.trim().split(/\s+/).filter(Boolean);
@@ -4181,7 +4226,7 @@ function renderPreviewPhotoMaterial(activity, images) {
     if (window.SlovaPhotoEditor && Object.keys(annotations).length) {
         return window.SlovaPhotoEditor.markup(images, annotations, {}, false, currentLanguage);
     }
-    return window.slovaGallery.html(images, activity.prompt || "", "preview-image");
+    return window.slovaGallery.html(images, window.SlovaActivityUI.photoTitle(activity), "preview-image");
 }
 
 function teacherPhotoText(key) {
@@ -4548,7 +4593,7 @@ function renderLessonWorkspace() {
         <div class="form-field"><label for="homeworkSourceLesson">${lessonSectionText("copyFromLesson")}</label><select id="homeworkSourceLesson">${sourceOptions}</select></div>
         <p class="hint">${lessonSectionText("dragCopyHint")}</p>
         <div class="homework-source-activities">${sourceActivities.length ? sourceActivities.map((activity, index) => {
-            const type = activityTypes.find((item) => item.id === activity.type);
+            const type = activityTypeFor(activity);
             const summary = activitySummary(activity);
             return `<button type="button" class="homework-source-activity" draggable="true" data-homework-copy="${index}"><span>${escapeHtml(type ? t(type.nameKey) : t("activity.task"))}</span><strong>${escapeHtml(summary || lessonSectionText("newSection"))}</strong><span class="homework-source-copy-icon">＋</span></button>`;
         }).join("") : `<p class="hint">${lessonSectionText("noSourceActivities")}</p>`}</div>
@@ -4768,11 +4813,12 @@ function renderActivityBlocks(activities = activeDraftSection()?.activities || [
 }
 
 function renderActivityBlock(block, index, isExpanded, inline = false) {
-    const type = activityTypes.find((item) => item.id === block.type);
+    const type = activityTypeFor(block);
     const hasQuestions = Array.isArray(block.questions) && block.questions.length > 0;
     const summary = activitySummary(block);
     const meta = activityEditorMeta(block);
-    const isRichText = block.type === "text";
+    const isEssay = window.SlovaExerciseFormat.kind(block) === "essay";
+    const isRichText = block.type === "text" || isEssay;
     const isPhoto = block.type === "image" && !hasQuestions;
     const previewTitle = isPhoto ? teacherPhotoText("title") : SlovaI18n.translate(currentLanguage === "ru" ? "Предпросмотр" : currentLanguage === "ua" ? "Попередній перегляд" : "Preview", currentLanguage);
     const previewHint = isPhoto ? teacherPhotoText("hint") : SlovaI18n.translate(currentLanguage === "ru" ? "Так блок будет выглядеть для ученика" : currentLanguage === "ua" ? "Так блок бачитиме учень" : "How the block will look to a student", currentLanguage);
@@ -4796,11 +4842,13 @@ function renderActivityBlock(block, index, isExpanded, inline = false) {
             <div class="builder-block-editor">
             <div class="form-field"><label>${hasQuestions ? activityQuestionText("commonPrompt") : t("field.instruction")}</label><input data-field="prompt" value="${escapeHtml(block.prompt || "")}" placeholder="${t("field.instructionExample")}"></div>
             ${window.SlovaActivityAuthoring.render(block,currentLanguage)}
+            ${isRichText && !hasQuestions && !window.SlovaLessonNotes?.isNote(block) ? renderTextMode(isEssay) : ""}
             ${hasQuestions || block.type === "true-false"
                 ? `${block.type === "listening-questions" ? `<div class="form-field"><label>${t("field.mediaContent")}</label><textarea data-field="content" placeholder="https://…">${escapeHtml(block.content || "")}</textarea></div>` : ""}${renderActivityQuestionEditor(block)}`
-                : block.type === "fill-blank" ? `${renderFillBlankEditor(block,"data-field",true)}${renderActivityQuestionEditor(block)}` : `<div class="form-field"><label>${type?.category === "media" ? t("field.mediaContent") : t("field.taskText")} <span class="hint">${block.type === "text" ? "" : escapeHtml(contentHint(block.type))}</span></label>
-                ${["text", "fill-blank"].includes(block.type) ? richTextToolbar() : ""}
-                <textarea data-field="content" placeholder="${escapeHtml(contentPlaceholder(block.type))}">${escapeHtml(window.SlovaExerciseFormat.editorContent(block))}</textarea>${block.type === "fill-blank" ? `<button type="button" class="button secondary small" data-hide-selected-word>${SlovaI18n.translate(currentLanguage === "ru" ? "Скрыть выделенное слово" : currentLanguage === "ua" ? "Приховати виділене слово" : "Hide selected word", currentLanguage)}</button>` : ""}                    ${block.type === "text" ? `<div class="image-upload-row rich-text-actions"><button type="button" class="button secondary small" data-pick-rich-image>${escapeHtml((imageUploadMessages[currentLanguage] || imageUploadMessages.ru).chooseFile)}</button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-rich-image-file hidden><button type="button" class="button secondary small" data-rich-add-item>${SlovaI18n.translate(currentLanguage === "ru" ? "＋ Добавить пункт" : currentLanguage === "ua" ? "＋ Додати пункт" : "＋ Add item", currentLanguage)}</button></div>` : ""}${block.type === "image" ? `<div class="image-upload-row"><button type="button" class="button secondary small" data-pick-image>${escapeHtml((imageUploadMessages[currentLanguage] || imageUploadMessages.ru).chooseFile)}</button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-image-file hidden></div><small class="hint">${escapeHtml((imageUploadMessages[currentLanguage] || imageUploadMessages.ru).galleryHint)}</small>` : ""}${["audio", "video"].includes(block.type) ? `<div class="image-upload-row"><button type="button" class="button secondary small" data-pick-media>${SlovaI18n.translate(currentLanguage === "ru" ? "Загрузить файл" : currentLanguage === "ua" ? "Завантажити файл" : "Upload file", currentLanguage)}</button><input type="file" accept="${block.type}/*" data-media-file hidden></div><small class="hint">${SlovaI18n.translate(currentLanguage === "ru" ? "До 50 МБ; поддерживаются MP3/M4A/WAV/OGG/AAC и MP4/WebM/MOV." : currentLanguage === "ua" ? "До 50 МБ; підтримуються MP3/M4A/WAV/OGG/AAC і MP4/WebM/MOV." : "Up to 50 MB; MP3/M4A/WAV/OGG/AAC and MP4/WebM/MOV supported.", currentLanguage)}</small>` : ""}</div>
+                : block.type === "link-button" ? renderLinkEditor(block)
+                : block.type === "fill-blank" ? `${renderFillBlankEditor(block,"data-field",true)}${renderActivityQuestionEditor(block)}` : `<div class="form-field"><label>${type?.category === "media" ? t("field.mediaContent") : t("field.taskText")} <span class="hint">${isRichText ? "" : escapeHtml(contentHint(block.type))}</span></label>
+                ${isRichText ? richTextToolbar() : ""}
+                <textarea data-field="content" placeholder="${escapeHtml(contentPlaceholder(block.type))}">${escapeHtml(window.SlovaExerciseFormat.editorContent(block))}</textarea>                    ${isRichText ? `<div class="image-upload-row rich-text-actions"><button type="button" class="button secondary small" data-pick-rich-image>${escapeHtml((imageUploadMessages[currentLanguage] || imageUploadMessages.ru).chooseFile)}</button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-rich-image-file hidden><button type="button" class="button secondary small" data-rich-image-link>${textBlockText("photoLink")}</button><button type="button" class="button secondary small" data-rich-add-item>${SlovaI18n.translate(currentLanguage === "ru" ? "＋ Добавить пункт" : currentLanguage === "ua" ? "＋ Додати пункт" : "＋ Add item", currentLanguage)}</button></div>` : ""}${block.type === "image" ? `<div class="image-upload-row"><button type="button" class="button secondary small" data-pick-image>${escapeHtml((imageUploadMessages[currentLanguage] || imageUploadMessages.ru).chooseFile)}</button><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple data-image-file hidden></div><small class="hint">${escapeHtml((imageUploadMessages[currentLanguage] || imageUploadMessages.ru).galleryHint)}</small>` : ""}${["audio", "video"].includes(block.type) ? `<div class="image-upload-row"><button type="button" class="button secondary small" data-pick-media>${SlovaI18n.translate(currentLanguage === "ru" ? "Загрузить файл" : currentLanguage === "ua" ? "Завантажити файл" : "Upload file", currentLanguage)}</button><input type="file" accept="${block.type}/*" data-media-file hidden></div><small class="hint">${SlovaI18n.translate(currentLanguage === "ru" ? "До 50 МБ; поддерживаются MP3/M4A/WAV/OGG/AAC и MP4/WebM/MOV." : currentLanguage === "ua" ? "До 50 МБ; підтримуються MP3/M4A/WAV/OGG/AAC і MP4/WebM/MOV." : "Up to 50 MB; MP3/M4A/WAV/OGG/AAC and MP4/WebM/MOV supported.", currentLanguage)}</small>` : ""}</div>
                 ${renderActivityAnswerField(block)}
                 ${renderActivityQuestionEditor(block)}`}
                     ${activityMetadataEditor(block)}${activitySettingsField(block)}
@@ -4846,8 +4894,27 @@ function previewRichContent(block) {
     return `<h3>${escapeHtml(block.prompt || '')}</h3>${window.SlovaActivityUI.renderMetadata(block)}${rendered || `<div class="preview-material">${escapeHtml(content).replace(/\n/g, "<br>")}</div>`}`;
 }
 
+function textBlockText(key) {
+    return {
+        ru: { mode: "Что в блоке", text: "Текст", essay: "Эссе", photoLink: "Фото по ссылке", photoPrompt: "Вставьте ссылку на фото (https://…)", photoError: "Нужна ссылка, начинающаяся с http:// или https://.", address: "Ссылка", button: "Текст кнопки", buttonExample: "Открыть ссылку" },
+        ua: { mode: "Що в блоці", text: "Текст", essay: "Есе", photoLink: "Фото за посиланням", photoPrompt: "Вставте посилання на фото (https://…)", photoError: "Потрібне посилання, що починається з http:// або https://.", address: "Посилання", button: "Текст кнопки", buttonExample: "Відкрити посилання" },
+        en: { mode: "Block content", text: "Text", essay: "Essay", photoLink: "Photo from a link", photoPrompt: "Paste a photo link (https://…)", photoError: "The link must start with http:// or https://.", address: "Link", button: "Button text", buttonExample: "Open the link" },
+        sk: { mode: "Obsah bloku", text: "Text", essay: "Esej", photoLink: "Fotka z odkazu", photoPrompt: "Vložte odkaz na fotku (https://…)", photoError: "Odkaz musí začínať na http:// alebo https://.", address: "Odkaz", button: "Text tlačidla", buttonExample: "Otvoriť odkaz" },
+        kk: { mode: "Блок мазмұны", text: "Мәтін", essay: "Эссе", photoLink: "Сілтеме бойынша фото", photoPrompt: "Фото сілтемесін қойыңыз (https://…)", photoError: "Сілтеме http:// немесе https:// деп басталуы керек.", address: "Сілтеме", button: "Батырма мәтіні", buttonExample: "Сілтемені ашу" }
+    }[currentLanguage][key];
+}
+
+function renderTextMode(isEssay) {
+    return `<div class="gap-answer-mode"><span>${textBlockText("mode")}</span><div class="picture-gap-modes" role="group" aria-label="${textBlockText("mode")}"><button type="button" data-text-mode="text" aria-pressed="${!isEssay}">${textBlockText("text")}</button><button type="button" data-text-mode="essay" aria-pressed="${isEssay}">${textBlockText("essay")}</button></div></div>`;
+}
+
+function renderLinkEditor(block) {
+    return `<div class="form-field"><label>${textBlockText("address")}<input type="url" inputmode="url" data-field="content" value="${escapeHtml(block.content || "")}" placeholder="https://"></label></div>
+        <div class="form-field"><label>${textBlockText("button")}<input data-link-text maxlength="100" value="${escapeHtml(block.settings?.buttonText || "")}" placeholder="${textBlockText("buttonExample")}"></label></div>`;
+}
+
 function renderFillBlankEditor(activity, field = "data-field", rich = false) {
-    const source = `<div class="form-field"><label>${t("field.taskText")} <span class="hint">${escapeHtml(contentHint("fill-blank"))}</span></label>${rich ? richTextToolbar() : ""}<textarea ${field}="content" placeholder="${escapeHtml(contentPlaceholder("fill-blank"))}">${escapeHtml(window.SlovaExerciseFormat.editorContent({...activity,type:"fill-blank"}))}</textarea>${rich ? `<button type="button" class="button secondary small" data-hide-selected-word>${SlovaI18n.translate(currentLanguage === "ru" ? "Скрыть выделенное слово" : currentLanguage === "ua" ? "Приховати виділене слово" : "Hide selected word",currentLanguage)}</button>` : ""}</div>`;
+    const source = `<div class="form-field"><label>${t("field.taskText")} <span class="hint">${escapeHtml(contentHint("fill-blank"))}</span></label>${rich ? richTextToolbar() : ""}<textarea ${field}="content" placeholder="${escapeHtml(contentPlaceholder("fill-blank"))}">${escapeHtml(window.SlovaExerciseFormat.editorContent({...activity,type:"fill-blank"}))}</textarea>${rich ? `<button type="button" class="button secondary small" data-hide-selected-word>${escapeHtml((window.SlovaPictureGapEditor.modeText[currentLanguage] || window.SlovaPictureGapEditor.modeText.en).make)}</button>` : ""}</div>`;
     return window.SlovaPictureGapEditor.render(activity,currentLanguage,source);
 }
 
@@ -4909,38 +4976,6 @@ function preventLessonInputSubmit(event) {
     if(event.key==='Enter'&&event.target.matches('input:not([type="submit"])'))event.preventDefault();
 }
 
-function answerHint(type) {
-    return ({ "drag-words": t("hint.answerSlash"), "fill-blank": t("hint.answerText"), "multiple-choice": t("hint.answerChoice"), "order-items": t("hint.answerOrder"), "open-answer": t("hint.answerText"), table: t("hint.answerSlash"), match: t("hint.optional"), "one-of-many": t("hint.correctChoice") })[type] || "";
-}
-
-function answerPlaceholder(type) {
-    return ({ "drag-words": "Ja / bývam / v / Bratislave", "fill-blank": "bývam", "multiple-choice": "Bratislava", "order-items": "1 / 2 / 3", "one-of-many": t("hint.correctChoice"), "true-false": "True / False" })[type] || t("field.answer");
-}
-
-function activitySettingsPlaceholder(type) {
-    const examples = {
-        "drag-words": { distractors: ["navštevujem"], lockedWords: ["Ja"], acceptedOrders: [["Ja", "bývam", "v", "Bratislave"]] },
-        "fill-blank": { hints: ["Sloveso bývať"], caseSensitive: false },
-        "multiple-choice": { randomizeOptions: true },
-        "one-of-many": {},
-        "order-items": {},
-        "sentence-order": { autoSplitSentences: false },
-        "true-false": { allowNotStated: true, explanation: "Informácia v texte chýba." },
-        table: { cellOptions: { "0": ["Bratislava", "Košice"] } },
-        match: { distractors: ["nesprávna možnosť"] },
-        columns: {},
-        "open-answer": { allowAttachments: ["image", "audio"] },
-        flashcards: { shuffle: true },
-        audio: { transcript: "Prepis hovoreného textu.", hideTranscript: true },
-        video: { transcript: "Video transcript.", hideTranscript: true },
-        "listening-questions": { maxPlays: 3, transcript: "Transcript shown after the questions.", transcriptAfterSubmit: true },
-        "find-error": { caseSensitive: false },
-        "interactive-image": { hotspots: [{ x: 35, y: 48, word: "dom", translation: "house" }] },
-        "pronunciation-recording": { maxSeconds: 60 }
-    };
-    return JSON.stringify(examples[type] || {}, null, 2);
-}
-
 function activityMetadataEditor(activity, preview = false) {
     const text = window.SlovaLessonImportUI.labels(currentLanguage);
     const headerLabels={ru:'Названия столбцов через /',ua:'Назви стовпців через /',en:'Column names separated by /',sk:'Názvy stĺpcov oddelené /',kk:'Баған атаулары / арқылы'};
@@ -4948,40 +4983,8 @@ function activityMetadataEditor(activity, preview = false) {
     return `${headers}<details class="activity-metadata-settings"><summary>${escapeHtml(text[17])} / ${escapeHtml(text[18])}</summary>${['description', 'helperText'].map((field, index) => `<div class="form-field"><label>${escapeHtml(text[17 + index])}<textarea data-activity-meta="${field}" maxlength="2000" data-meta-preview="${preview}">${escapeHtml(activity.settings?.[field] || '')}</textarea></label></div>`).join('')}</details>`;
 }
 
-function activitySettingsField(activity, preview = false) {
-    if (activity.type === "text") return window.SlovaLessonNotes?.controls(activity, currentLanguage) || "";
-    if (activity.type === "true-false" && !Object.keys(activity.settings || {}).length) return "";
-    if (["vocabulary", "phrase-list"].includes(activity.type)) return "";
-    const field = preview ? "data-preview-field" : "data-field";
-    const settings = activity.settings && typeof activity.settings === "object" && !Array.isArray(activity.settings)
-        ? activity.settings
-        : {};
-    const text = SlovaI18n.locales({
-        ru: { title: "Расширенные настройки", label: "Технические настройки (JSON)", help: "Необязательные правила проверки, подсказки и медиа. Для обычного задания этот раздел можно не открывать. Метки интерактивного изображения задаются здесь в hotspots. Пример структуры — в подсказке поля; существующие настройки сохраняйте." },
-        ua: { title: "Розширені налаштування", label: "Технічні налаштування (JSON)", help: "Необов’язкові правила перевірки, підказки та медіа. Для звичайного завдання цей розділ можна не відкривати. Мітки інтерактивного зображення задаються тут у hotspots. Приклад структури — у підказці поля; зберігайте наявні налаштування." },
-        en: { title: "Advanced settings", label: "Technical settings (JSON)", help: "Optional checking rules, hints and media. Ordinary activities do not require editing this section. Interactive image markers are configured here in hotspots. The field placeholder shows an example structure; preserve existing settings." },
-        sk: { title: "Rozšírené nastavenia", label: "Technické nastavenia (JSON)", help: "Nepovinné pravidlá kontroly, pomôcky a médiá. Bežná úloha nevyžaduje úpravu tejto časti. Značky interaktívneho obrázka sa nastavujú v hotspots. Príklad štruktúry je v poli; zachovajte existujúce nastavenia." },
-        kk: { title: "Кеңейтілген параметрлер", label: "Техникалық параметрлер (JSON)", help: "Міндетті емес тексеру ережелері, көмек және медиа. Қарапайым тапсырма үшін бұл бөлімді ашу қажет емес. Интерактивті сурет белгілері hotspots ішінде бапталады. Өрісте құрылым үлгісі бар; бар параметрлерді сақтаңыз." }
-    })[currentLanguage] || { title: "Advanced settings", label: "Technical settings (JSON)", help: "Optional technical settings. Existing values are preserved." };
-    return `<details class="activity-advanced-settings"><summary>${text.title}</summary><div class="form-field"><p class="activity-settings-help">${text.help}</p><label>${text.label}</label><textarea ${field}="settings" spellcheck="false" aria-label="${text.label}" placeholder="${escapeHtml(activitySettingsPlaceholder(activity.type))}">${escapeHtml(JSON.stringify(settings, null, 2))}</textarea><small data-settings-error class="hint" role="status"></small></div></details>`;
-}
-
-function updateActivitySettings(activity, input) {
-    const value = input.value.trim();
-    try {
-        const parsed = value ? JSON.parse(value) : {};
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Settings must be a JSON object.");
-        activity.settings = parsed;
-        input.setCustomValidity("");
-        const error = input.closest(".form-field")?.querySelector("[data-settings-error]");
-        if (error) error.textContent = "";
-        return true;
-    } catch (error) {
-        input.setCustomValidity(error.message || "Invalid JSON settings.");
-        const errorLabel = input.closest(".form-field")?.querySelector("[data-settings-error]");
-        if (errorLabel) errorLabel.textContent = error.message || "Invalid JSON settings.";
-        return false;
-    }
+function activitySettingsField(activity) {
+    return activity.type === "text" ? window.SlovaLessonNotes?.controls(activity, currentLanguage) || "" : "";
 }
 
 function bindActivityBlockActions() {
@@ -5053,8 +5056,10 @@ function bindActivityBlockActions() {
 function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLessonDraftAutosave) {
     const previewBox = blockElement.querySelector("[data-builder-preview]");
     let visualEditor = null;
+    let imageStrip = null;
     const refreshRichPreview = () => {
         visualEditor?.refresh();
+        imageStrip?.refresh();
         const warning=blockElement.querySelector('[data-block-readiness]');
         if(warning)warning.hidden=!window.SlovaLessonReadiness?.incomplete(currentBlock());
         if (!previewBox || !blockElement.classList.contains("is-expanded")) return;
@@ -5074,9 +5079,6 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
                 if(input.dataset.field === "content" && window.SlovaExerciseFormat.sequenceTypes.includes(block.type)) question.answer=window.SlovaExerciseFormat.sequenceAnswer(block.type,question.content);
                 onChange();
             }
-        } else if (input.dataset.field === "settings") {
-            if (!updateActivitySettings(block, input)) return;
-            onChange();
         } else {
             block[input.dataset.field] = input.value;
             if(input.dataset.field === "content") window.SlovaExerciseFormat.applyContent(block,input.value);
@@ -5091,7 +5093,6 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
     }));
     if (blockElement.classList.contains('is-expanded')) window.SlovaActivitySettingsUI?.bind(blockElement.querySelector('.builder-block-editor'),currentBlock(),()=>{
         onChange();refreshRichPreview();
-        const settingsField=blockElement.querySelector('textarea[data-field="settings"]');if(settingsField)settingsField.value=JSON.stringify(currentBlock().settings||{},null,2);
     },currentLanguage);
     blockElement.querySelectorAll('.builder-block-editor [data-question-index]').forEach(questionHost=>{
         const block=currentBlock(),question=block.questions?.[Number(questionHost.dataset.questionIndex)];
@@ -5100,11 +5101,11 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
         window.SlovaActivitySettingsUI?.bind(questionHost,visual,()=>{
             question.content=visual.content;question.answer=visual.answer;question.settings=visual.settings;
             onChange();refreshRichPreview();
-        },currentLanguage);
+        },currentLanguage,true);
     });
     const contentField = currentBlock().questions?.length ? null : blockElement.querySelector('.builder-block-editor textarea[data-field="content"]');
     const uploadImage = (...args) => trackInlineActivityUpload(blockElement, () => uploadLessonImage(...args));
-    if (["text", "fill-blank"].includes(currentBlock().type)) visualEditor = window.SlovaRichEditor?.attach(blockElement, contentField, window.SlovaActivityUI.renderRichText, { upload: uploadImage, error: error => showToast(error.message || String(error)) });
+    if (["text", "fill-blank"].includes(currentBlock().type) || currentBlock().settings?.essay === true) visualEditor = window.SlovaRichEditor?.attach(blockElement, contentField, window.SlovaActivityUI.renderRichText, { upload: uploadImage, error: error => showToast(error.message || String(error)) });
     contentField?.addEventListener('slova-source-sync', () => visualEditor?.refresh());
     if (previewBox && blockElement.classList.contains("is-expanded")) bindLessonPreviewActions(previewBox);
     const applyRichFormat = (prefix, suffix = "", linePrefix = false) => {
@@ -5240,6 +5241,62 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
         onChange();
         refreshRichPreview();
     });
+    blockElement.querySelector("[data-rich-image-link]")?.addEventListener("click", () => {
+        if (!contentField) return;
+        const address = window.prompt(textBlockText("photoPrompt"), "https://");
+        if (address === null) return;
+        let url;
+        try {
+            url = new URL(address.trim());
+            if (!["http:", "https:"].includes(url.protocol) || !url.hostname.includes(".")) throw new Error("Unsupported photo link");
+        } catch {
+            showToast(textBlockText("photoError"));
+            return;
+        }
+        contentField.value = `${contentField.value.trimEnd()}\n![](${url.href.replace(/\(/g, "%28").replace(/\)/g, "%29")})`.trimStart();
+        syncRichContent();
+    });
+    blockElement.querySelectorAll("[data-text-mode]").forEach((button) => button.addEventListener("click", () => {
+        const block = currentBlock(), essay = button.dataset.textMode === "essay";
+        if ((window.SlovaExerciseFormat.kind(block) === "essay") === essay) return;
+        block.type = essay ? "open-answer" : "text";
+        const { essay: previous, ...settings } = block.settings || {};
+        block.settings = essay ? { ...settings, essay: true } : settings;
+        rerenderActivityEditor(blockElement);
+    }));
+    blockElement.querySelector("[data-link-text]")?.addEventListener("input", (event) => {
+        currentBlock().settings = { ...currentBlock().settings, buttonText: event.target.value };
+        onChange();
+        refreshRichPreview();
+    });
+    if (contentField && window.SlovaImageTools && ["image", "text", "fill-blank", "open-answer"].includes(currentBlock().type)) {
+        const isPhotoBlock = currentBlock().type === "image";
+        imageStrip = window.SlovaImageTools.mount(contentField.closest(".picture-gap-editor") || contentField.closest(".form-field") || contentField, {
+            language: currentLanguage,
+            plainLines: isPhotoBlock,
+            sizes: isPhotoBlock,
+            content: () => currentBlock().content || "",
+            marks: () => currentBlock().settings?.imageAnnotations,
+            size: () => currentBlock().settings?.imageSize || "full",
+            resize: (imageSize) => {
+                currentBlock().settings = { ...currentBlock().settings, imageSize };
+                onChange();
+                refreshRichPreview();
+            },
+            upload: (file) => trackInlineActivityUpload(blockElement, () => uploadLessonImage(file)),
+            error: (error) => showToast(error.message || String(error)),
+            change: (content, marks) => {
+                const block = currentBlock();
+                block.content = content;
+                if (marks) block.settings = { ...block.settings, imageAnnotations: window.SlovaPhotoAnnotations.read(marks) };
+                contentField.value = window.SlovaExerciseFormat.editorContent(block);
+                contentField.dispatchEvent(new Event("slova-source-sync"));
+                onChange();
+                if (window.SlovaExerciseFormat.kind(block) === "picture-gaps") rerenderActivityEditor(blockElement);
+                else refreshRichPreview();
+            }
+        });
+    }
     const richImageInput = blockElement.querySelector("[data-rich-image-file]");
     blockElement.querySelector("[data-pick-rich-image]")?.addEventListener("click", () => richImageInput?.click());
     richImageInput?.addEventListener("change", async () => {
@@ -5305,16 +5362,13 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
         const photoDescription = document.createElement('small');
         photoDescription.textContent = photoHelp;
         photoInteraction.append(photoEnabled, document.createTextNode(photoLabel), photoDescription);
-        const photoSettings = blockElement.querySelector('[data-field="settings"]');
         const savePhotoSettings = (settings) => {
             currentBlock().settings = { ...currentBlock().settings, ...settings };
-            if (photoSettings) photoSettings.value = JSON.stringify(currentBlock().settings, null, 2);
             onChange();
         };
         photoEnabled.addEventListener('change', () => {
             savePhotoSettings({photoInteractive: photoEnabled.checked});
         });
-        photoSettings?.addEventListener('input', () => { photoEnabled.checked = window.SlovaPhotoAnnotations.isInteractive(currentBlock()); });
         contentField.after(photoInteraction);
         previewBox?.addEventListener("photo-change", () => {
             savePhotoSettings({imageAnnotations: window.SlovaPhotoEditor.value(previewBox)});
@@ -5341,7 +5395,6 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
                     }
                 } finally {
                     delete contentField.dataset.importing;
-                    if (photoSettings) photoSettings.value = JSON.stringify(currentBlock().settings || {}, null, 2);
                     onChange();
                     refreshRichPreview();
                 }
@@ -5398,9 +5451,6 @@ function activityAuthoringContext(element) {
 }
 
 function refreshActivityAuthoring(element, context) {
-    const editor = element.closest('.builder-block-editor, .preview-inline-editor');
-    const settings = editor?.querySelector('[data-field="settings"], [data-preview-field="settings"]');
-    if (settings) settings.value = JSON.stringify(context.activity.settings || {}, null, 2);
     if (!context.block) return;
     if (!context.inline) scheduleLessonDraftAutosave();
     const warning = context.block.querySelector('[data-block-readiness]');
@@ -5505,6 +5555,12 @@ function openLessonTextImport() {
         openModal, header: modalHeader, modal: modalCard,
         preview: (activity, index) => renderPreviewActivity(activity, index),
         enhance: root => { bindLessonPreviewActions(root); enhanceSelects(root); },
+        requestPdf: async (body, signal) => {
+            const { data, error } = await window.supabaseClient.functions.invoke("import-lesson-pdf", { body, signal });
+            if (!error && data instanceof Response) return data;
+            const details = error?.context instanceof Response ? await error.context.json().catch(() => null) : null;
+            throw Object.assign(new Error("PDF import failed"), { code: details?.code || "failed" });
+        },
         append: activities => {
             if (!hasPermission("edit_lessons") || activeDraftSection() !== section) return;
             section.activities.push(...activities);
@@ -5515,7 +5571,10 @@ function openLessonTextImport() {
     });
 }
 
-function creationActivityTypes() { return activityTypes.filter(item=>item.id!=='order-items'); }
+function creationActivityTypes() {
+    return activityTypes.filter((item) => item.id !== "order-items")
+        .flatMap((item) => [item, ...activityVariants.filter((variant) => variant.after === item.id)]);
+}
 
 function openActivityPicker() {
     const categories = [{ id: "all", label: t("picker.all") }, { id: "tests", label: t("picker.tests") }, { id: "media", label: t("picker.media") }, { id: "other", label: t("picker.other") }];
@@ -5525,7 +5584,7 @@ function openActivityPicker() {
         <div class="form-field"><input type="search" id="activitySearch" value="${escapeHtml(activitySearch)}" placeholder="${t("picker.search")}" aria-label="${t("picker.search")}"></div>
         <div class="activity-grid">${choices.map((choice) => `<button type="button" class="activity-choice activity-choice-${choice.category}" data-add-activity="${choice.id}" aria-label="${escapeHtml(`${t(choice.nameKey)}. ${t(choice.descKey)}`)}">
             <span class="activity-illustration">${activityIllustration(choice.id)}</span>
-            <span class="activity-choice-copy"><strong>${escapeHtml(["multiple-choice","one-of-many"].includes(choice.id)?window.SlovaExerciseFormat.copy[currentLanguage][choice.id==="multiple-choice"?6:7]:t(choice.nameKey))}</strong><small>${escapeHtml(["multiple-choice","one-of-many"].includes(choice.id)?window.SlovaExerciseFormat.hint(choice.id,currentLanguage):t(choice.descKey))}</small></span>
+            <span class="activity-choice-copy"><strong>${escapeHtml(choice.id==="one-of-many"?window.SlovaExerciseFormat.copy[currentLanguage][7]:t(choice.nameKey))}</strong><small>${escapeHtml(["multiple-choice","one-of-many"].includes(choice.id)?window.SlovaExerciseFormat.hint(choice.id,currentLanguage):t(choice.descKey))}</small></span>
         </button>`).join("") || emptyMessage(t("empty.search"), t("empty.changeSearch"))}</div>
         <div class="modal-actions"><button type="button" class="button secondary" data-back-editor>${t("picker.back")}</button></div>`, true);
     refreshModal = openActivityPicker;
@@ -5543,8 +5602,11 @@ function openActivityPicker() {
     });
     modalCard.querySelectorAll("[data-add-activity]").forEach((button) => button.addEventListener("click", () => {
         const isNote = button.dataset.addActivity === "lesson-note";
-        const type = activityTypes.find((entry) => entry.id === (isNote ? "text" : button.dataset.addActivity));
-        const activity = { id: crypto.randomUUID(), type: type.id, prompt: t(type.nameKey), content: "", answer: "" };
+        const type = [...activityVariants, ...activityTypes].find((entry) => entry.id === (isNote ? "text" : button.dataset.addActivity));
+        // Photos and links speak for themselves: they start without a caption.
+        const activity = { id: crypto.randomUUID(), type: type.type || type.id, prompt: ["image", "link-button"].includes(type.id) ? "" : t(type.nameKey), content: "", answer: "" };
+        if (type.settings) activity.settings = { ...type.settings };
+        else if (type.id === "fill-blank") activity.settings = { useWordBank: true };
         if (isNote) { activity.prompt = window.SlovaLessonNotes.text(currentLanguage)[0]; activity.settings = {note:true,noteColor:"#e4ae16",studentVisible:true}; }
         activeDraftSection().activities.push(activity);
         expandedActivityBlocks.add(activity);
@@ -5581,6 +5643,9 @@ function activityIllustration(type) {
         "listening-questions": '<path d="M23 38v-7a20 20 0 0 1 40 0v7" fill="none" stroke="#2b6446" stroke-width="5"/><rect x="18" y="31" width="12" height="24" rx="5" fill="#bd913b"/><rect x="56" y="31" width="12" height="24" rx="5" fill="#bd913b"/><circle cx="78" cy="47" r="17" fill="#e1eee5"/><path d="m70 47 6 6 10-12" fill="none" stroke="#2b6446" stroke-width="3"/>',
         "find-error": '<rect x="12" y="14" width="69" height="42" rx="7" fill="#fff"/><path d="M22 26h48M22 36h26M22 46h19" stroke="#b4bdc9" stroke-width="3"/><circle cx="64" cy="43" r="13" fill="#fae9e7" stroke="#b76b63" stroke-width="3"/><path d="m74 53 13 12M59 43h10" stroke="#b76b63" stroke-width="4" stroke-linecap="round"/>',
         "interactive-image": '<rect x="13" y="12" width="78" height="48" rx="7" fill="#edf5ee"/><path d="m19 53 20-22 17 16 12-12 17 18" fill="#a8ccb0"/><circle cx="66" cy="24" r="7" fill="#bd913b"/><circle cx="39" cy="31" r="7" fill="#fff" stroke="#2b6446" stroke-width="3"/><path d="m68 43 3 22 5-7 8-2z" fill="#2b6446"/>',
+        "word-letters": '<rect x="13" y="16" width="16" height="16" rx="4" fill="#dff1e4"/><rect x="34" y="13" width="16" height="16" rx="4" fill="#e5e2ff"/><rect x="55" y="17" width="16" height="16" rx="4" fill="#fff0d9"/><rect x="76" y="14" width="16" height="16" rx="4" fill="#e5e2ff"/><g fill="none" stroke="#2b6446" stroke-width="2"><path d="m18 28 3-8 3 8m-5-3h4M39 17v8h6M60 21h6m-3 0v8"/></g><path d="M14 52h15m6 0h15m6 0h15m6 0h15" stroke="#8c84dc" stroke-width="3" stroke-linecap="round"/>',
+        "picture-gaps": '<rect x="14" y="12" width="34" height="30" rx="5" fill="#edf5ee"/><path d="m17 39 10-12 8 8 5-5 6 9z" fill="#a8ccb0"/><circle cx="39" cy="20" r="3" fill="#f4cf7b"/><rect x="56" y="12" width="34" height="30" rx="5" fill="#fff0d9"/><path d="m59 39 9-10 7 6 6-7 7 11z" fill="#d7b46f"/><rect x="16" y="47" width="30" height="11" rx="4" fill="#fff" stroke="#8a82d8" stroke-width="2"/><rect x="58" y="47" width="30" height="11" rx="4" fill="#fff" stroke="#8a82d8" stroke-width="2"/>',
+        "link-button": '<rect x="17" y="23" width="70" height="26" rx="9" fill="#2b6446"/><path d="M29 36h30" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M67 41 77 31m-7 0h7v7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
         "vocabulary": '<path d="M14 18q19-8 38 2 19-10 38-2v39q-19-8-38 2-19-10-38-2z" fill="#fff" stroke="#bd913b" stroke-width="2"/><path d="M52 20v39M23 42h19M62 32h19M62 41h19M62 49h13" stroke="#afbbbd" stroke-width="3"/><path d="m25 36 6-13 6 13m-10-4h8" fill="none" stroke="#2b6446" stroke-width="2"/>',
         "image": '<rect x="15" y="13" width="72" height="46" rx="7" fill="#fff" stroke="#d8d9e9"/><circle cx="68" cy="24" r="5" fill="#f4cf7b"/><path d="m20 51 17-17 11 10 10-9 23 16z" fill="#b5dcb9"/><path d="m20 51 17-17 11 10" fill="none" stroke="#78af83" stroke-width="2"/>'
     };

@@ -38,10 +38,10 @@ function createEditorContext() {
     vm.runInContext(fs.readFileSync(`${__dirname}/activity-authoring.js`, "utf8"), context);
     const liveTypesStart = source.indexOf("const liveAnswerActivityTypes =");
     vm.runInContext(source.slice(liveTypesStart, source.indexOf("\n]);", liveTypesStart) + 4), context);
-    for (const name of ["activityTypes", "activityQuestionLabels", "previewLabels", "previewGroupCheckLabels"]) {
+    for (const name of ["activityTypes", "activityVariants", "activityQuestionLabels", "previewLabels", "previewGroupCheckLabels"]) {
         const start = source.indexOf(`const ${name} =`);
-        const end = source.indexOf(name === "activityTypes" ? "\n];" : name === "previewGroupCheckLabels" ? ";" : "\n});", start);
-        vm.runInContext(source.slice(start, end + (name === "previewGroupCheckLabels" ? 1 : name === "activityTypes" ? 3 : 4)), context);
+        const end = source.indexOf(["activityTypes", "activityVariants"].includes(name) ? "\n];" : name === "previewGroupCheckLabels" ? ";" : "\n});", start);
+        vm.runInContext(source.slice(start, end + (name === "previewGroupCheckLabels" ? 1 : ["activityTypes", "activityVariants"].includes(name) ? 3 : 4)), context);
     }
     vm.runInContext("const MAX_ACTIVITY_QUESTIONS = 100; this.types = activityTypes;", context);
     for (const name of [
@@ -50,8 +50,8 @@ function createEditorContext() {
         "duplicateBlockButton", "previewText", "previewTokens", "previewLines", "previewMediaUrl",
         "previewFlashcardSideMarkup", "previewVideoEmbedUrl", "previewQuestionActivity", "renderPreviewActivity", "checkPreviewActivity",
         "renderSupplementaryPreview", "renderActivityBlocks", "renderActivityBlock", "previewActivityEditButton", "activityEditorIcon", "renderBuilderPreview", "renderPreviewPhotoMaterial", "teacherPhotoText", "formatLiveCorrectAnswer",
-        "previewRichContent", "renderFillBlankEditor", "contentHint", "renderActivityAnswerField", "preventLessonInputSubmit", "answerHint", "contentPlaceholder", "answerPlaceholder",
-        "richTextToolbar", "activitySettingsPlaceholder", "activityMetadataEditor", "activitySettingsField", "updateActivitySettings", "activityAuthoringContext", "refreshActivityAuthoring", "bindActivityAuthoring"
+        "previewRichContent", "renderFillBlankEditor", "contentHint", "renderActivityAnswerField", "preventLessonInputSubmit", "contentPlaceholder", "activityTypeFor", "trueFalseRow", "trueFalseUnknown", "trueFalseText", "textBlockText", "renderTextMode", "renderLinkEditor",
+        "richTextToolbar", "activityMetadataEditor", "activitySettingsField", "activityAuthoringContext", "refreshActivityAuthoring", "bindActivityAuthoring"
     ]) {
         const start = source.indexOf(`function ${name}(`);
         assert.notEqual(start, -1, `Missing function ${name}`);
@@ -61,9 +61,9 @@ function createEditorContext() {
     return context;
 }
 
-test("all 21 activity types have an expanded editor and student preview", () => {
+test("all 22 activity types have an expanded editor and student preview", () => {
     const editor = createEditorContext();
-    assert.equal(editor.types.length, 21);
+    assert.equal(editor.types.length, 22);
     for (const { id } of editor.types) {
         const block = { type: id, prompt: "Instruction", content: "one = two\nthree = four", answer: "one" };
         const before = JSON.stringify(block);
@@ -72,9 +72,9 @@ test("all 21 activity types have an expanded editor and student preview", () => 
         assert.match(markup, /class="builder-block-editor"/);
         assert.match(markup, /class="builder-block-preview"/);
         assert.match(markup, /class="builder-preview-body"/);
-        assert.match(markup, id === "image" ? /Photo annotations/ : /Practice answers here are not saved/);
+        assert.match(markup, id === "image" ? /lesson-photo is-full|Photo annotations/ : /Practice answers here are not saved/);
         assert.equal(JSON.stringify(block), before, `${id}: preview changed draft`);
-        assert.doesNotMatch(markup,/data-field="answer"|data-preview-field="answer"|data-preview-question-field="answer"|data-tf-answer/);
+        assert.doesNotMatch(markup,/data-field="answer"|data-preview-field="answer"|data-preview-question-field="answer"/);
     }
 });
 
@@ -123,24 +123,26 @@ test("all activity editors render in Slovak and Kazakh while preserving authored
     }
 });
 
-test("true/false uses compact answer selects for new and legacy statements", () => {
+test("true/false has one text field and one answer list per statement, and offers the third answer only on request", () => {
     const editor = createEditorContext();
-    const single = {type:'true-false',prompt:'Choose',content:'Slon je malý',answer:'false'};
+    const single = {type:'true-false',prompt:'Choose',content:'Slon je malý [false]',answer:''};
     const original = JSON.stringify(single);
     const html = editor.renderActivityBlocks([single]);
-    assert.match(html, /class="tf-row"/);
-    assert.doesNotMatch(html, /data-tf-answer/);
-    assert.match(html, /data-field="content" value="Slon je malý \[false\]"/);
-    assert.doesNotMatch(html, /<textarea data-field=|<input data-field="answer"/);
+    assert.match(html, /data-tf-text value="Slon je malý"/);
+    assert.match(html, /<option value="false" selected>/);
+    assert.doesNotMatch(html, /<option value="not-stated"|data-tf-drag/);
+    assert.doesNotMatch(html, /data-tf-unknown checked/);
     assert.equal(JSON.stringify(single),original);
-    const group = {type:'true-false',questions:[{id:'q1',prompt:'Strom je vysoký',content:'',answer:'true'},{id:'q2',prompt:'Context',content:'Slimák je rýchly',answer:'false'}]};
+    const group = {type:'true-false',settings:{allowNotStated:true},questions:[{id:'q1',prompt:'Strom je vysoký',content:'',answer:'true'},{id:'q2',prompt:'Context',content:'Slimák je rýchly',answer:'false'}]};
     const rows = editor.renderActivityQuestionEditor(group);
-    assert.match(rows, /data-field="content" value="Strom je vysoký \[true\]"/);
-    assert.match(rows, /data-field="content" value="Slimák je rýchly \[false\]"/);
+    assert.match(rows, /data-tf-text value="Strom je vysoký"/);
+    assert.match(rows, /data-tf-text value="Slimák je rýchly"/);
     assert.match(rows, /<small>Context<\/small>/);
-    const quick = editor.renderActivityQuestionEditor(group,true);
-    assert.doesNotMatch(quick,/data-preview-question-field="answer"/);
-    assert.doesNotMatch(editor.renderTrueFalseEditor(single,true),/data-preview-field="answer"/);
+    assert.match(rows, /data-tf-unknown checked/);
+    assert.equal((rows.match(/<option value="not-stated"/g)||[]).length,2);
+    assert.equal((rows.match(/data-tf-drag/g)||[]).length,2);
+    // A saved "Not stated" answer turns the option on by itself.
+    assert.match(editor.renderTrueFalseEditor({type:'true-false',content:'Text',answer:'not-stated'}),/data-tf-unknown checked/);
 });
 
 test("moving true/false statements preserves identity and correct answers", () => {
@@ -225,41 +227,34 @@ test("structured preview values are escaped and unsafe image/audio schemes are r
     assert.doesNotMatch(image, /<img/);
 });
 
-test("technical settings preserve their values and explain when JSON is needed", () => {
+test("no activity shows technical settings any more", () => {
     const editor = createEditorContext();
-    const settings = { words: [{ word: "dom", translation: "house" }] };
-    const block = { type: "interactive-image", settings };
-    const markup = editor.activitySettingsField(block);
-    assert.match(markup, /Advanced settings/);
-    assert.match(markup, /Technical settings \(JSON\)/);
-    assert.match(markup, /Interactive image markers/);
-    assert.match(markup, /&quot;dom&quot;/);
-    assert.equal(block.settings, settings);
+    for (const { id } of editor.types) {
+        const block = { type: id, content: "one", settings: { words: [{ word: "dom", translation: "house" }] } };
+        const markup = editor.renderActivityBlocks([block]);
+        assert.doesNotMatch(markup, /activity-advanced-settings|JSON|data-field="settings"/, id);
+    }
 });
 
-test("invalid JSON keeps the last valid settings and displays a field error", () => {
-    const editor = createEditorContext();
-    const block = { type: "fill-blank", settings: { hints: ["original"] } };
-    const error = { textContent: "" };
-    let validity = "";
-    const input = {
-        value: "{bad",
-        setCustomValidity: (message) => { validity = message; },
-        closest: () => ({ querySelector: () => error })
-    };
-    const original = block.settings;
-    for (const invalid of ["{bad", "[]", "null", '"text"']) {
-        input.value = invalid;
-        assert.equal(editor.updateActivitySettings(block, input), false);
-        assert.equal(block.settings, original);
-        assert.ok(error.textContent);
-        assert.ok(validity);
-    }
-    input.value = '{"hints":["updated"]}';
-    assert.equal(editor.updateActivitySettings(block, input), true);
-    assert.equal(JSON.stringify(block.settings), '{"hints":["updated"]}');
-    assert.equal(validity, "");
-    assert.equal(error.textContent, "");
+test("blocks that share a stored type have their own names, editors and previews", () => {
+    const editor = createEditorContext(), offered = editor.creationActivityTypes().map(type => type.id);
+    assert.ok(offered.indexOf('word-letters') === offered.indexOf('drag-words') + 1);
+    assert.ok(offered.indexOf('picture-gaps') === offered.indexOf('fill-blank') + 1);
+    assert.equal(editor.activityTypeFor({type:'drag-words',settings:{letters:true}}).id,'word-letters');
+    assert.equal(editor.activityTypeFor({type:'drag-words'}).id,'drag-words');
+    const essay=editor.renderActivityBlocks([{type:'open-answer',prompt:'Essay',content:'![Dom](https://test.invalid/dom.png)\nOpíš dom.',settings:{essay:true}}]);
+    assert.match(essay,/data-text-mode="essay" aria-pressed="true"/);assert.match(essay,/<img[^>]+dom\.png/);assert.match(essay,/data-text-counter/);
+    const link=editor.renderBuilderPreview({type:'link-button',content:'https://example.com/a?b=1&c=2',settings:{buttonText:'<b>Go</b>'}},0);
+    assert.match(link,/href="https:\/\/example.com\/a\?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">&lt;b&gt;Go/);
+    assert.doesNotMatch(editor.renderBuilderPreview({type:'link-button',content:'javascript:alert(1)'},0),/href=/);
+});
+
+test("an automatic photo caption is not shown as a heading, and the chosen size reaches the page", () => {
+    const editor = createEditorContext(), photo = {type:'image',content:'https://test.invalid/a.png'};
+    assert.doesNotMatch(editor.renderPreviewActivity({...photo,prompt:'Картинка'},0),/<h[34][^>]*>Картинка/);
+    assert.match(editor.renderPreviewActivity({...photo,prompt:'Rodina'},0),/Rodina<\/h/);
+    assert.match(editor.renderPreviewActivity({...photo,settings:{imageSize:'small'}},0),/lesson-photo is-small/);
+    assert.match(editor.renderPreviewActivity(photo,0),/lesson-photo is-full/);
 });
 
 test('imported multi-answer choices and custom third true/false label remain usable in previews', () => {
@@ -270,7 +265,7 @@ test('imported multi-answer choices and custom third true/false label remain usa
     const boolean={type:'true-false',prompt:'Evaluate',content:'A statement',answer:'not-stated',settings:{allowNotStated:true,choiceLabels:['Right','Wrong','Depends']}};
     const preview=editor.renderPreviewActivity(boolean,0);
     assert.match(preview,/is-correct-option[^]*value="not-stated"[^]*Depends/);
-    assert.match(editor.renderTrueFalseEditor(boolean),/A statement \[not-stated\]/);
+    assert.match(editor.renderTrueFalseEditor(boolean),/<option value="not-stated" selected>Depends/);
     const result={},choices=[true,true,false].map(correct=>({correct,checked:correct,classList:{contains(){return this.owner.correct;}}}));
     choices.forEach(option=>{option.classList.owner=option;option.querySelector=()=>option;});
     const card={dataset:{previewAnswer:'apple / pear',previewType:'multiple-choice'},classList:{contains:()=>false},querySelector:selector=>selector==='[data-preview-result]'?result:null,querySelectorAll:selector=>selector==='.preview-option'?choices:[]};
@@ -367,7 +362,7 @@ test('picture card changes synchronize the actual draft, source and preview in m
         editor.window.SlovaPictureGapEditor.bind=(root,callbacks)=>{hooks=callbacks;};editor.bindActivityAuthoring({querySelectorAll:()=>[]});
         hooks.change(widget,{content:'![Image](https://test.invalid/flag.png) [Nemecko/Germany]',settings:{gapLayout:'cards',useWordBank:false}});
         const target=mode==='grouped'?activity.questions[0]:activity;
-        assert.match(target.content,/\[Nemecko\/Germany\]/);assert.equal(target.answer,'');assert.equal(activity.settings.gapLayout,'cards');assert.equal(activity.settings.hints[0],'Preserve');assert.equal(JSON.parse(settings.value).useWordBank,false);
+        assert.match(target.content,/\[Nemecko\/Germany\]/);assert.equal(target.answer,'');assert.equal(activity.settings.gapLayout,'cards');assert.equal(activity.settings.hints[0],'Preserve');assert.equal(activity.settings.useWordBank,false);
         assert.equal(source.value,target.content);assert.ok(sourceEvents.includes('slova-source-sync'));
         assert.equal(autosaves,mode==='quick'?0:1);assert.equal(previews,mode==='quick'?0:1);assert.equal(preview.scrollTop,24);
         if(mode==='grouped'){assert.equal(activity.content,'');assert.equal(target.id,'q1');assert.equal(target.prompt,'Keep heading');}
