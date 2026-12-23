@@ -1619,12 +1619,8 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
 :root[data-theme="dark"] .platform .button:not(.secondary):not(.danger):hover:not(:disabled) { border-color: #39bd83; background: linear-gradient(135deg, #30b982, #168b67 58%, #14775f); }
 :root:not([data-theme="dark"]) .preview-activity:has(.slova-gallery),
 :root:not([data-theme="dark"]) .student-platform .student-activity:has(.slova-gallery) { border-color: #d6e0e1; background: #f1f4f5; }
-:root:not([data-theme="dark"]) .preview-activity:has(.slova-gallery) .slova-gallery-stage,
-:root:not([data-theme="dark"]) .student-platform .student-activity:has(.slova-gallery) .slova-gallery-stage { border-radius: 10px; background: #e8edef; }
 :root[data-theme="dark"] .preview-activity:has(.slova-gallery),
 :root[data-theme="dark"] .student-platform .student-activity:has(.slova-gallery) { border-color: #303b40; background: #171f23; }
-:root[data-theme="dark"] .preview-activity:has(.slova-gallery) .slova-gallery-stage,
-:root[data-theme="dark"] .student-platform .student-activity:has(.slova-gallery) .slova-gallery-stage { border-radius: 10px; background: #111a1e; }
 @media (max-width: 1200px) {
     .builder-block.is-expanded .rich-toolbar-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

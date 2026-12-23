@@ -31,46 +31,23 @@
 
     const chevron = (direction) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${direction < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-    const slotFor = (offset) => (offset < -1 ? "past" : offset > 1 ? "far" : String(offset));
-
     function html(images, fallbackAlt, imageClass) {
         if (!images.length) return "";
-        const slides = images.map((image, index) => `<img class="slova-gallery-image ${escape(imageClass || "")}" style="--o:${index}" data-slot="${slotFor(index)}" src="${escape(image.url)}" alt="${escape(image.alt || fallbackAlt || "")}" title="${escape(label("zoom"))}" data-gallery-zoom draggable="false">`).join("");
+        const slides = images.map((image, index) => `<img class="slova-gallery-image ${escape(imageClass || "")}"${index ? " hidden" : ""} src="${escape(image.url)}" alt="${escape(image.alt || fallbackAlt || "")}" title="${escape(label("zoom"))}" data-gallery-zoom draggable="false">`).join("");
         if (images.length === 1) return `<figure class="slova-gallery" data-gallery data-gallery-index="0">${slides}</figure>`;
-        return `<figure class="slova-gallery is-multiple" data-gallery data-gallery-index="0">
-            <div class="slova-gallery-stage">${slides}</div>
+        return `<figure class="slova-gallery" data-gallery data-gallery-index="0">
             <div class="slova-gallery-nav">
                 <button type="button" class="slova-gallery-arrow" data-gallery-step="-1" aria-label="${escape(label("prev"))}">${chevron(-1)}</button>
                 <span class="slova-gallery-count"><b data-gallery-current>1</b> ${escape(label("of"))} ${images.length}</span>
                 <button type="button" class="slova-gallery-arrow" data-gallery-step="1" aria-label="${escape(label("next"))}">${chevron(1)}</button>
-            </div></figure>`;
+            </div>${slides}</figure>`;
     }
 
-    const PEEK = 56;
-
-    // Equal-sized cards keep their height and reveal only a side strip behind the active card.
-    function layout(gallery) {
-        const slides = [...gallery.querySelectorAll(".slova-gallery-stage .slova-gallery-image")];
-        const active = slides[Number(gallery.dataset.galleryIndex)];
-        if (!active) return;
-        slides.forEach((slide, position) => {
-            const offset = position - Number(gallery.dataset.galleryIndex);
-            const steps = Math.min(Math.abs(offset), 3);
-            const sign = Math.sign(offset);
-            slide.style.setProperty("--x", `${sign * PEEK * steps}px`);
-        });
-    }
-
-    // Each card sits at --o steps from the active one: 0 is in front, others peek out on both sides.
     function showSlide(gallery, index) {
         const slides = [...gallery.querySelectorAll(".slova-gallery-image")];
         const next = (index + slides.length) % slides.length;
-        slides.forEach((slide, position) => {
-            slide.style.setProperty("--o", String(position - next));
-            slide.dataset.slot = slotFor(position - next);
-        });
+        slides.forEach((slide, position) => { slide.hidden = position !== next; });
         gallery.dataset.galleryIndex = String(next);
-        layout(gallery);
         const counter = gallery.querySelector("[data-gallery-current]");
         if (counter) counter.textContent = String(next + 1);
         return next;
@@ -134,11 +111,7 @@
         }
         const zoom = target.closest("[data-gallery-zoom]");
         if (zoom) {
-            const gallery = zoom.closest("[data-gallery]");
-            const slides = [...gallery.querySelectorAll(".slova-gallery-image")];
-            const position = slides.indexOf(zoom);
-            if (gallery.classList.contains("is-multiple") && position !== Number(gallery.dataset.galleryIndex)) showSlide(gallery, position);
-            else openLightbox(gallery, zoom);
+            openLightbox(zoom.closest("[data-gallery]"), zoom);
             return;
         }
         if (target.closest("[data-lightbox-step]")) {
@@ -157,14 +130,8 @@
 
     document.addEventListener("load", (event) => {
         // A photo fills the block, but a tiny picture is not stretched until it blurs.
-        if (event.target instanceof HTMLImageElement && event.target.matches(".slova-gallery:not(.is-multiple) .slova-gallery-image")) event.target.style.maxWidth = `min(100%, ${Math.max(160, Math.round(event.target.naturalWidth * 1.75))}px)`;
-        const gallery = event.target instanceof Element && event.target.closest(".is-multiple[data-gallery]");
-        if (gallery) layout(gallery);
+        if (event.target instanceof HTMLImageElement && event.target.matches(".slova-gallery-image")) event.target.style.maxWidth = `min(100%, ${Math.max(160, Math.round(event.target.naturalWidth * 1.75))}px)`;
     }, true);
-
-    window.addEventListener("resize", () => {
-        document.querySelectorAll(".is-multiple[data-gallery]").forEach(layout);
-    });
 
     window.slovaGallery = { parse, html };
 })();

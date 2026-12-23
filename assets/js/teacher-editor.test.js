@@ -280,6 +280,7 @@ test('metadata remains editable and is escaped in student-style previews', () =>
     assert.match(html,/activity-description">&lt;img/);
     assert.doesNotMatch(html,/<img src=x/);
     assert.match(html,/class="activity-helper">Hint/);
+    assert.doesNotMatch(editor.renderActivityBlocks([{...activity,settings:{}}]),/data-activity-meta|<details class="activity-metadata/);
 });
 
 test('simple editors and quick editors hide redundant answers and show usable examples',()=>{

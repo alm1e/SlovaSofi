@@ -4964,11 +4964,13 @@ function preventLessonInputSubmit(event) {
     if(event.key==='Enter'&&event.target.matches('input:not([type="submit"])'))event.preventDefault();
 }
 
-function activityMetadataEditor(activity, preview = false) {
+function activityMetadataEditor(activity) {
     const text = window.SlovaLessonImportUI.labels(currentLanguage);
     const headerLabels={ru:'Названия столбцов через /',ua:'Назви стовпців через /',en:'Column names separated by /',sk:'Názvy stĺpcov oddelené /',kk:'Баған атаулары / арқылы'};
     const headers=activity.type==='table'?`<div class="form-field"><label>${escapeHtml(headerLabels[currentLanguage]||headerLabels.en)}<input data-table-headers maxlength="2000" value="${escapeHtml(window.SlovaTable.parse(activity.content,activity.answer,activity.settings).headers.join(' / '))}" placeholder="Meno / Mesto / Jazyk"></label></div>`:'';
-    return `${headers}<details class="activity-metadata-settings"><summary>${escapeHtml(text[17])} / ${escapeHtml(text[18])}</summary>${['description', 'helperText'].map((field, index) => `<div class="form-field"><label>${escapeHtml(text[17 + index])}<textarea data-activity-meta="${field}" maxlength="2000" data-meta-preview="${preview}">${escapeHtml(activity.settings?.[field] || '')}</textarea></label></div>`).join('')}</details>`;
+    // Only a block that already has these student texts shows them, so they can still be corrected or cleared.
+    const texts=['description','helperText'].map((field,index)=>activity.settings?.[field]?`<div class="form-field"><label>${escapeHtml(text[17+index])}<textarea data-activity-meta="${field}" maxlength="2000">${escapeHtml(activity.settings[field])}</textarea></label></div>`:'').join('');
+    return headers+texts;
 }
 
 function activitySettingsField(activity) {
