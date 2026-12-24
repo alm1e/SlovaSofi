@@ -784,10 +784,34 @@
     function lessonWriteIdentity(lesson, index, lessonId) {
         const activity = lesson?.id === lessonId ? activityAt(lesson, index) : null;
         if (!activity?.id || !lesson.revision) throw new Error(text('lessonChanged'));
-        return {activityId:activity.id,lessonRevision:lesson.revision};
+        return {activityId:activity.id,lessonRevision:lesson.taskRevisions?.[activity.id]||lesson.revision};
     }
 
-    async function invokeLessonApi(payload) {
+    // What the student sees in a task. The server shuffles these lists on every load, so their order does not count.
+    function taskContent(activity) {
+        const shuffled = ["wordBank", "tokens", "options", "cards"];
+        const ordered = (list) => [...list].sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
+        return JSON.stringify(activity, (key, value) => {
+            if (key === "index" || key === "legacyProgressIndex") return undefined;
+            if (!Array.isArray(value)) return value;
+            if (key === "choicesByBlank") return value.map((choices) => Array.isArray(choices) ? ordered(choices) : choices);
+            return shuffled.includes(key) || (key === "items" && value.every((item) => item?.sourceIndex !== undefined)) ? ordered(value) : value;
+        });
+    }
+
+    // The teacher may edit other tasks while the student works. An answer is still valid if its own task is the same.
+    async function unchangedTaskRevision(lesson, payload) {
+        const opened = lesson?.id === payload.lessonId && activitiesFor(lesson).find((item) => item.id === payload.activityId);
+        if (!opened) return "";
+        const { lesson: fresh } = await invokeLessonApi({ action: "load", lessonId: lesson.id, classId: lesson.classId });
+        const current = activitiesFor(fresh).find((item) => item.id === payload.activityId);
+        if (!current || !fresh.revision || taskContent(current) !== taskContent(opened)) return "";
+        lesson.taskRevisions = { ...lesson.taskRevisions, [payload.activityId]: fresh.revision };
+        return fresh.revision;
+    }
+
+    async function invokeLessonApi(payload, canRecheck = true) {
+        const lesson = openedLesson;
         if (payload.lessonId && !payload.classId && openedLesson?.id === payload.lessonId && openedLesson.classId) {
             payload = { ...payload, classId: openedLesson.classId };
         }
@@ -811,15 +835,20 @@
                 failure.dashboardErrorKey = status === 404 || status >= 500 ? "unavailable" : "connection";
                 throw failure;
             }
-            let message = error.message || text("loadError");
+            let message = error.message || text("loadError"), changed = false;
             if (error.context instanceof Response) {
                 const responseText = await error.context.text();
                 try {
                     const responseBody = JSON.parse(responseText);
-                    if (responseBody?.error) message = responseBody.code === 'LESSON_CHANGED' ? text('lessonChanged') : responseBody.error;
+                    changed = responseBody?.code === 'LESSON_CHANGED';
+                    if (responseBody?.error) message = changed ? text('lessonChanged') : responseBody.error;
                 } catch {
                     if (responseText) message = responseText;
                 }
+            }
+            if (changed && canRecheck && payload.activityId) {
+                const lessonRevision = await unchangedTaskRevision(lesson, payload);
+                if (lessonRevision) return invokeLessonApi({ ...payload, lessonRevision }, false);
             }
             throw new Error(message);
         }

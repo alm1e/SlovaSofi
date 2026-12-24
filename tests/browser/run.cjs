@@ -29,13 +29,14 @@ let student=read('assets/js/student.js');
 const studentStart='start().catch((error) => {\n        console.error("Could not start the student dashboard.", error);\n        showError(text("loadError"), error);\n    });';
 if(!student.includes(studentStart))throw Error('Student startup changed');
 student=student.replace(studentStart,read('tests/browser/student-ui.js')+'\n'+read('tests/browser/student-improvements.js'));
-const start=student.indexOf('    async function invokeLessonApi(payload) {'),end=student.indexOf('    function responseForActivity(',start);
+const start=student.indexOf('    async function invokeLessonApi('),end=student.indexOf('    function responseForActivity(',start);
+if(start<0||end<0)throw Error('Student requests changed');
 student=student.slice(0,start)+`    async function invokeLessonApi(payload) {qaRequests.push(structuredClone(payload));if(payload.action==='load'){const lesson=structuredClone(qaLesson);let index=0;lesson.sections.forEach(section=>section.activities.forEach(activity=>{activity.index=index++;}));lesson.classId=payload.classId||'qa-class';return {lesson,className:'Тестовый класс'};}return {answers:payload.activityIndex!==undefined?{['a'+payload.activityIndex]:{response:payload.response,correct:null,draft:true}}:{},completed:false,correct:true,reviewRequired:typeof payload.response==='object'&&!Array.isArray(payload.response)};}\n`+student.slice(end);
 write('student-fixture.js',student);
 const studentHtml=isolate('student.html').replace(/src="[^"]*\/assets\/js\/student.js"/,`src="${url('student-fixture.js')}"`);
 write('student.html',studentHtml);
 write('student-workspace.html',studentHtml.replace('</body>',workspaceReport('qaRunStudentImprovements')+'</body>'));
-const publicPages=Object.fromEntries(['index.html','login.html','reset-password.html','teacher-setup.html'].map(name=>[name,isolate(name)]));
+const publicPages=Object.fromEntries(['index.html','login.html','reset-password.html','teacher-setup.html','privacy.html'].map(name=>[name,isolate(name)]));
 write('public.html',`<meta charset="utf-8"><div id="qa-report"></div><script>
 const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],report=document.querySelector('#qa-report');
 (async()=>{for(const [name,html]of Object.entries(pages))for(const [width,height] of [[320,568],[360,800],[667,375],[768,1024],[1440,900],[2560,1440]]){
@@ -47,8 +48,8 @@ const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],re
  const toggle=d.querySelector('[data-theme-toggle]');if(toggle){const before=d.documentElement.dataset.theme;toggle.click();if(d.documentElement.dataset.theme===before)throw Error('Theme did not change');checkOverflow();}
  if(name==='index.html'){
    if(d.querySelector('a[href="#"]'))throw Error('Unlinked action');
-   const booking=[...d.querySelectorAll('#prices .price-card a')];
-   if(booking.length!==4||booking.some(link=>link.href!=='https://t.me/slovasofii'))throw Error('Booking does not open the school contact');
+   const booking=d.querySelector('#home a');
+   if(booking?.href!=='https://t.me/slovasofii')throw Error('Booking does not open the school contact');
    const menu=d.querySelector('[data-site-menu-toggle]'),nav=d.querySelector('#mainNav');
    if(width<992){
       menu.click();
@@ -57,10 +58,10 @@ const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],re
       d.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
       if(nav.classList.contains('show')||d.activeElement!==menu)throw Error('Escape did not close the menu and restore focus');
       menu.click();
-      const link=nav.querySelector('a[href="#prices"]');
+      const link=nav.querySelector('a[href="#teachers"]');
       link.addEventListener('click',event=>event.preventDefault(),{once:true});
       link.click();
-      if(nav.classList.contains('show')||d.activeElement.id!=='prices')throw Error('Course navigation did not close the menu and move focus');
+      if(nav.classList.contains('show')||d.activeElement.id!=='teachers')throw Error('Section navigation did not close the menu and move focus');
    }
  }
  if(name==='reset-password.html'){

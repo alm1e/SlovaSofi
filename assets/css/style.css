@@ -958,3 +958,11 @@ html {
 .auth-invite a { color: #116d44; font-weight: 600; text-underline-offset: 3px; }
 :root[data-theme="dark"] .auth-invite a { color: #8fe4b7; }
 .reset-account { margin: -8px 0 20px; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+
+/* Privacy page */
+.privacy-wrapper { align-items: flex-start; }
+.privacy-card { max-width: 760px; overflow-wrap: anywhere; }
+.privacy-card h2 { margin: 28px 0 8px; font-size: 1.2rem; font-weight: 700; }
+.privacy-card li { margin-bottom: 4px; }
+.privacy-card mark { padding: 0 4px; border-radius: 4px; background: #ffe8a3; color: #3d2f00; overflow-wrap: anywhere; }
+.privacy-draft { padding: 12px 14px; border: 1px solid #d9ae58; border-radius: 10px; }

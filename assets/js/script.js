@@ -5,7 +5,7 @@ const translations = SlovaI18n.locales({
     'platform': 'Платформа',
     'hero_title': 'Словацька мова легко',
     'hero_sub': 'Вивчіть словацьку мову для життя та роботи в Словаччині.',
-    'hero_btn': 'Переглянути ціни',
+    'hero_btn': 'Записатися на пробний урок',
     // Пробный урок
     'card1_title': 'Пробний урок',
     'card1_sub': '/Безкоштовно',
@@ -61,7 +61,7 @@ const translations = SlovaI18n.locales({
     'platform': 'Платформа',
     'hero_title': 'Словацкий язык легко',
     'hero_sub': 'Изучите словацкий язык для жизни и работы в Словакии.',
-    'hero_btn': 'Посмотреть цены',
+    'hero_btn': 'Записаться на пробный урок',
     // Пробный урок
     'card1_title': 'Пробный урок',
     'card1_sub': '/бесплатно',
@@ -117,7 +117,7 @@ const translations = SlovaI18n.locales({
     'platform': 'Platform',
     'hero_title': 'Slovak Made Easy',
     'hero_sub': 'Learn Slovak for life and work in Slovakia.',
-    'hero_btn': 'View Prices',
+    'hero_btn': 'Book a trial lesson',
     // Пробный урок
     'card1_title': 'Trial Lesson',
     'card1_sub': '/free',

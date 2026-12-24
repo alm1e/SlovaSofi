@@ -32,7 +32,7 @@ test('teacher catalog includes later-added editor and calendar labels in both la
 });
 test('all pages load shared locales before dependent scripts and expose five distinct choices', () => {
     const root = path.join(__dirname, '../..');
-    for (const file of ['index.html','login.html','teacher-setup.html','teacher.html','student.html','reset-password.html']) {
+    for (const file of ['index.html','login.html','teacher-setup.html','teacher.html','student.html','reset-password.html','privacy.html']) {
         const html = fs.readFileSync(path.join(root,file),'utf8');
         assert.ok(html.indexOf('assets/js/locales.js') >= 0, file);
         for (const script of ['theme.js','teacher-locales.js','teacher.js','student-locales.js','student.js','auth.js','reset-password.js']) if (html.includes(`assets/js/${script}`)) assert.ok(html.indexOf('assets/js/locales.js') < html.indexOf(`assets/js/${script}`), `${file}: ${script}`);

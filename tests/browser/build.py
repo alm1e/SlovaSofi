@@ -32,7 +32,7 @@ student = (root / 'assets/js/student.js').read_text()
 startup = 'start().catch((error) => {\n        console.error("Could not start the student dashboard.", error);\n        showError(text("loadError"), error);\n    });'
 assert startup in student, 'Student startup changed; update QA isolation.'
 student = student.replace(startup, (root / 'tests/browser/student-ui.js').read_text() + '\n' + (root / 'tests/browser/student-improvements.js').read_text())
-start = student.index('    async function invokeLessonApi(payload) {')
+start = student.index('    async function invokeLessonApi(')
 end = student.index('    function responseForActivity(', start)
 student = student[:start] + '''    async function invokeLessonApi(payload) {
         qaRequests.push(structuredClone(payload));
@@ -53,7 +53,7 @@ for name, width, height in [('wide', 1200, 600), ('tall', 600, 1200)]:
     (output / f'{name}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="100%" height="100%" fill="#f4d35e"/><rect x="5" y="5" width="{width-10}" height="{height-10}" fill="none" stroke="#168653" stroke-width="10"/><text x="30" y="80" font-size="50">{name}</text></svg>')
 
 pages = {}
-for name in ['index.html', 'login.html', 'reset-password.html', 'teacher-setup.html']:
+for name in ['index.html', 'login.html', 'reset-password.html', 'teacher-setup.html', 'privacy.html']:
     html = (root / name).read_text()
     html = re.sub(r'<script src="[^\"]*supabase[^\"]*"></script>', '', html)
     html = html.replace('href="assets/', f'href="{root.as_uri()}/assets/').replace('src="assets/', f'src="{root.as_uri()}/assets/')

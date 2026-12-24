@@ -43,7 +43,7 @@ Učitelia	Мұғалімдер
 Platforma	Платформа
 Slovenčina jednoducho	Словак тілін оңай үйреніңіз
 Učte sa slovenčinu pre život a prácu na Slovensku.	Словакияда өмір сүру және жұмыс істеу үшін словак тілін үйреніңіз.
-Pozrieť ceny	Бағаларды көру
+Prihláste sa na skúšobnú lekciu	Сынақ сабаққа жазылыңыз
 Skúšobná lekcia	Сынақ сабағы
 /zadarmo	/тегін
 Zoznámenie s učiteľom	Мұғаліммен танысу
@@ -80,7 +80,6 @@ Prihlásiť sa	Кіру
 Prihláste sa a pozrite si svoje kurzy a lekcie.	Курстарыңыз бен сабақтарыңызды көру үшін кіріңіз.
 E-mailová adresa	Электрондық пошта
 Heslo	Құпиясөз
-Ešte nemáte účet? Registrácia žiakov bude pridaná neskôr.	Тіркелгіңіз жоқ па? Оқушыларды тіркеу кейінірек қосылады.
 Späť na úvod	Басты бетке оралу
 Načítava sa…	Жүктелуде…
 Vytvorte heslo	Құпиясөз жасаңыз
@@ -438,9 +437,6 @@ Dobré ráno, {name} ☀️	Қайырлы таң, {name} ☀️
 Dobré popoludnie, {name} 👋	Қайырлы күн, {name} 👋
 Dobrý večer, {name} 🌇	Қайырлы кеш, {name} 🌇
 Je neskoro — ešte nespíte, {name}? 🌙	Кеш болды — әлі ұйықтамадыңыз ба, {name}? 🌙
-Prepnúť na tmavú tému	Қараңғы тақырыпқа ауысу
-Prepnúť na svetlú tému	Ашық тақырыпқа ауысу
-Nastavenie témy sa nepodarilo uložiť.	Тақырып баптауын сақтау мүмкін болмады.
 Učitelia spravujú svoje triedy a žiakov. Právo upravovať spoločné lekcie možno prideliť samostatne.	Мұғалімдер өз сыныптары мен оқушыларын басқарады. Ортақ сабақтарды өңдеу құқығын бөлек беруге болады.
 ＋ Pridať učiteľa	＋ Мұғалім қосу
 Zatiaľ žiadni ďalší učitelia	Әзірге басқа мұғалім жоқ
@@ -590,8 +586,8 @@ Zapnúť tmavú tému	Қараңғы тақырыпты қосу
 Zadajte e-mail	Электрондық поштаңызды енгізіңіз
 Zadajte heslo	Құпиясөзді енгізіңіз
 Zabudli ste heslo?	Құпиясөзді ұмыттыңыз ба?
-Vytvoriť účet žiaka	Оқушы тіркелгісін жасау
-Zadajte údaje na registráciu.	Тіркелу үшін деректеріңізді енгізіңіз.
 Telefón	Телефон
-Registrovať sa	Тіркелу
+Toto je vaše súčasné heslo. Zvoľte iné.	Бұл қазіргі құпиясөзіңіз. Басқасын ойлап табыңыз.
+Toto heslo je príliš jednoduché. Zvoľte dlhšie, s písmenami a číslicami.	Бұл құпиясөз тым қарапайым. Әріптер мен сандардан тұратын ұзағырақ құпиясөз ойлап табыңыз.
+Účet: {email}	Аккаунт: {email}
 Už máte účet?	Тіркелгіңіз бар ма?
