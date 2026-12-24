@@ -966,3 +966,8 @@ html {
 .privacy-card li { margin-bottom: 4px; }
 .privacy-card mark { padding: 0 4px; border-radius: 4px; background: #ffe8a3; color: #3d2f00; overflow-wrap: anywhere; }
 .privacy-draft { padding: 12px 14px; border: 1px solid #d9ae58; border-radius: 10px; }
+
+/* The home page is short: the first screen fills the space above the footer */
+.home-page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.home-page > main { display: flex; flex: 1; }
+.home-page .hero-section { display: flex; flex: 1; align-items: center; min-width: 0; }

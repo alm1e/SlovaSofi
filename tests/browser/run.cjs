@@ -49,6 +49,7 @@ const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],re
  if(name==='index.html'){
    if(d.querySelector('a[href="#"]'))throw Error('Unlinked action');
    const booking=d.querySelector('#home a');
+   if(d.querySelector('#teachers, .teacher-card, a[href="#teachers"]'))throw Error('Hidden teachers are visible');
    if(booking?.href!=='https://t.me/slovasofii')throw Error('Booking does not open the school contact');
    const menu=d.querySelector('[data-site-menu-toggle]'),nav=d.querySelector('#mainNav');
    if(width<992){
@@ -58,10 +59,12 @@ const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],re
       d.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
       if(nav.classList.contains('show')||d.activeElement!==menu)throw Error('Escape did not close the menu and restore focus');
       menu.click();
-      const link=nav.querySelector('a[href="#teachers"]');
+      const link=nav.querySelector('a[href^="#"]');
+      if(link){
       link.addEventListener('click',event=>event.preventDefault(),{once:true});
       link.click();
-      if(nav.classList.contains('show')||d.activeElement.id!=='teachers')throw Error('Section navigation did not close the menu and move focus');
+      if(nav.classList.contains('show')||d.activeElement!==d.querySelector(link.hash))throw Error('Section navigation did not close the menu and move focus');
+      }
    }
  }
  if(name==='reset-password.html'){
