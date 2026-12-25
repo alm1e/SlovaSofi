@@ -634,7 +634,9 @@
     "A button that opens a page.": "Tlačidlo, ktoré otvorí stránku.",
     "Essay": "Esej",
     "Add markers to the picture.": "Pridajte značky na obrázok.",
-    "Add words and translations.": "Pridajte slová a preklady."
+    "Add words and translations.": "Pridajte slová a preklady.",
+    "Completed classes appear here. Students cannot open their lessons, but answers are kept.": "Tu budú ukončené triedy. Žiaci nemajú prístup k ich lekciám, ale odpovede zostávajú uložené.",
+    "Class archived. Students can no longer open its lessons.": "Trieda bola archivovaná. Žiaci už nemajú prístup k jej lekciám."
   },
   "kk": {
     "Could not verify the saved session. You can sign in again.": "Сақталған сеансты тексеру мүмкін болмады. Қайта кіріңіз.",
@@ -1268,7 +1270,9 @@
     "A button that opens a page.": "Бетті ашатын батырма.",
     "Essay": "Эссе",
     "Add markers to the picture.": "Суретке белгілер қосыңыз.",
-    "Add words and translations.": "Сөздер мен аудармаларды қосыңыз."
+    "Add words and translations.": "Сөздер мен аудармаларды қосыңыз.",
+    "Completed classes appear here. Students cannot open their lessons, but answers are kept.": "Аяқталған сыныптар осында болады. Оқушылар олардың сабақтарын аша алмайды, бірақ жауаптары сақталады.",
+    "Class archived. Students can no longer open its lessons.": "Сынып мұрағатқа жылжытылды. Оқушылар оның сабақтарын енді аша алмайды."
   }
 };
     const cache = { sk: new WeakMap(), kk: new WeakMap() };

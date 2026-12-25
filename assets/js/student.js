@@ -15,6 +15,7 @@
     let calendarAudioContext = null;
     const playedCalendarReminders = new Set();
     let activeView = "classes";
+    let rulesOpen = false;
     let selectedClassId = "";
     let selectedLessonUnit = "";
     let selectedLessonId = "";
@@ -275,7 +276,7 @@
                 ${group.lessons.map(renderHomeLesson).join("") || `<p class="student-muted">${escapeHtml(text("noLessons"))}</p>`}</section>`).join("")
             : `<div class="panel student-empty"><span class="student-empty-icon">▣</span><h2>${escapeHtml(text("noClasses"))}</h2></div>`;
         return `<div class="student-home"><h1>Ahoj${firstName ? `, ${escapeHtml(firstName)}` : ""}!</h1>${renderContinueCard()}
-            <div class="home-pair">${renderNextClass()}${studentHomeworkMarkup()}</div>${content}</div>`;
+            <div class="home-pair">${renderNextClass()}${studentHomeworkMarkup()}</div>${SlovaRules.render(language, rulesOpen)}${content}</div>`;
     }
 
     function lessonCoverImage(coverUrl, lazy = false) {
@@ -1511,6 +1512,8 @@
                     : `${homeworkTasks.length || homeworkError ? studentHomeworkMarkup() : ""}${renderLessons()}`;
         updateSaveStatus();
         pageHistory?.sync();
+        // The page is redrawn when the schedule changes; keep the rules open if the student is reading them.
+        pageContent.querySelector("[data-cancellation-rules]")?.addEventListener("toggle", (event) => { rulesOpen = event.target.open; });
         window.SlovaFindErrorUI?.bind(pageContent,{send:(event,root)=>saveFindErrorEvent(root,event)});
         pageContent.querySelectorAll('[data-activity-type="image"]').forEach(element=>{
             window.SlovaPhotoEditor?.bind(element,{language});

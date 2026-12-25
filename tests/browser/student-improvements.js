@@ -68,6 +68,31 @@
             const last=qaRequests.slice(before).filter(request=>request.action==='submit').at(-1);
             assert(JSON.stringify(last?.response)===JSON.stringify(['list','brat','fotky','rodičia','rodičia']),'The saved answer did not match the filled gaps');
         });
+        await run('Cancellation rules open on the first page in every language without overflow',async()=>{
+            qaReset();const before=language,rules=()=>pageContent.querySelector('[data-cancellation-rules]');
+            assert(!rules(),'Rules appear inside a lesson');
+            try{
+                openedLesson=null;selectedLessonId='';activeView='classes';render();
+                assert(rules()&&!rules().open,'Rules are missing or open at first');
+                rules().querySelector('summary').click();
+                await new Promise(resolve=>setTimeout(resolve,50));
+                const titles=new Set();
+                for(const code of ['ua','ru','en','sk','kk'])for(const open of [true,false]){
+                    language=code;rulesOpen=open;render();await new Promise(requestAnimationFrame);
+                    const box=rules().getBoundingClientRect();
+                    assert(rules().open===open,'Redrawing the page changed the rules');
+                    titles.add(rules().querySelector('h2').textContent);
+                    assert(rules().querySelectorAll('.rules-step').length===4&&!/undefined|\*/.test(rules().textContent),'Broken rules text: '+code);
+                    assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Rules widen the page: '+code);
+                    for(const el of rules().querySelectorAll('h2,h3 *,h4,p,.rules-pill,.rules-ticket span,.rules-brief li')){
+                        const part=el.getBoundingClientRect();
+                        assert(!el.checkVisibility()||part.right<=box.right+1&&(getComputedStyle(el).display==='inline'||el.scrollWidth<=el.clientWidth+1),'Rules text is cut off: '+code+' '+el.textContent);
+                    }
+                    if(open)await new Promise(resolve=>setTimeout(resolve,20));
+                }
+                assert(titles.size===5,'Rules title is not translated');
+            }finally{language=before;rulesOpen=false;qaReset();}
+        });
         await run('No student horizontal overflow and section toggle fits',()=>{qaReset('open-answer');const width=document.documentElement.clientWidth;assert(document.documentElement.scrollWidth<=width+1,'Page overflow');const toggle=pageContent.querySelector('[data-toggle-student-sections]');if(innerWidth<=700)assert(toggle.getBoundingClientRect().height>=44,'Small touch control');});
         draftSaveTimers.forEach(clearTimeout);draftSaveTimers.clear();pendingDrafts.clear();return results;
     };

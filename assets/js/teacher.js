@@ -2011,9 +2011,9 @@ async function openLessonHistory(lessonId) {
 
 function classArchiveText(key) {
     const labels = SlovaI18n.locales({
-        ua: { active: "Активні", archive: "Архів", move: "До архіву", restore: "Відновити", archived: "Клас перенесено до архіву.", restored: "Клас відновлено.", empty: "Архів порожній", hint: "Тут будуть завершені класи. Учні та прогрес зберігаються.", error: "Не вдалося змінити архів класу." },
-        ru: { active: "Активные", archive: "Архив", move: "В архив", restore: "Восстановить", archived: "Класс перенесён в архив.", restored: "Класс восстановлен.", empty: "Архив пуст", hint: "Здесь будут завершённые классы. Ученики и прогресс сохраняются.", error: "Не удалось изменить архив класса." },
-        en: { active: "Active", archive: "Archive", move: "Archive class", restore: "Restore", archived: "Class archived.", restored: "Class restored.", empty: "Archive is empty", hint: "Completed classes appear here. Students and progress are preserved.", error: "Could not update class archive." }
+        ua: { active: "Активні", archive: "Архів", move: "До архіву", restore: "Відновити", archived: "Клас перенесено до архіву. Доступ учнів до уроків закрито.", restored: "Клас відновлено.", empty: "Архів порожній", hint: "Тут будуть завершені класи. Учні не мають доступу до їхніх уроків, але відповіді зберігаються.", error: "Не вдалося змінити архів класу." },
+        ru: { active: "Активные", archive: "Архив", move: "В архив", restore: "Восстановить", archived: "Класс перенесён в архив. Доступ учеников к урокам закрыт.", restored: "Класс восстановлен.", empty: "Архив пуст", hint: "Здесь будут завершённые классы. Ученики не имеют доступа к их урокам, но ответы сохраняются.", error: "Не удалось изменить архив класса." },
+        en: { active: "Active", archive: "Archive", move: "Archive class", restore: "Restore", archived: "Class archived. Students can no longer open its lessons.", restored: "Class restored.", empty: "Archive is empty", hint: "Completed classes appear here. Students cannot open their lessons, but answers are kept.", error: "Could not update class archive." }
     });
     return (labels[currentLanguage] || labels.en)[key];
 }

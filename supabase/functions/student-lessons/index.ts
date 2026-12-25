@@ -941,7 +941,7 @@ Deno.serve(async (request: Request) => {
     const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const [{ data: profile, error: profileError }, { data: memberships, error: membershipError }] = await Promise.all([
         admin.from("profiles").select("role").eq("id", user.id).maybeSingle(),
-        admin.from("class_students").select("id,class_id,teacher_classes(id,name,course,teacher_id)").eq("linked_user_id", user.id)
+        admin.from("class_students").select("id,class_id,teacher_classes(id,name,course,teacher_id,archived_at)").eq("linked_user_id", user.id)
     ]);
     if (profileError || membershipError) {
         console.error("Could not verify student class access.", profileError || membershipError);
@@ -952,9 +952,11 @@ Deno.serve(async (request: Request) => {
         id: String(row.id),
         classId: String(row.class_id),
         group: record(Array.isArray(row.teacher_classes) ? row.teacher_classes[0] : row.teacher_classes)
-    }));
+        // Archiving a class ends its students' access. Their saved answers stay in the database.
+    })).filter((row) => !row.group.archived_at);
     const presenceWorkspaceIds = [...new Set(memberRows.map((row) => String(row.group.teacher_id || "")).filter(Boolean))];
     const classIds = [...new Set(memberRows.map((row) => row.classId))];
+    if (!classIds.length && action !== "list") return jsonResponse(404, { error: "Lesson not assigned." }, allowedOrigin);
     if (!classIds.length) return jsonResponse(200, { classes: [], lessons: [], presenceWorkspaceIds, calendarEvents: [] }, allowedOrigin);
 
     const { data: calendarEvents, error: calendarError } = action === "list"

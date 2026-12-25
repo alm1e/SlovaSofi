@@ -1,11 +1,13 @@
 (() => {
     // Fill these in once the school has confirmed them. An empty value is shown as a marked gap.
-    const school = { name: "SlovaSofi (Sofiia Bodnarchuk)", id: "57483604", address: "Fialová 4072/7, 851 07 Bratislava-Petržalka", register: "Živnostenský register: Okresný úrad Bratislava, č. 110-363836", email: "", retention: { ua: "", ru: "", en: "", sk: "", kk: "" } };
+    const school = { name: "SlovaSofi (Sofiia Bodnarchuk)", id: "57483604", address: "Fialová 4072/7, 851 07 Bratislava-Petržalka", register: "Živnostenský register: Okresný úrad Bratislava, č. 110-363836", email: "slovasofi@gmail.com", retention: { ua: "30 днів", ru: "30 дней", en: "30 days", sk: "30 dní", kk: "30 күн" } };
+    // Set to true, and remove noindex from privacy.html, once a lawyer has checked the text.
+    const approved = false;
 
     const texts = {
         ua: {
             title: "Конфіденційність", back: "Повернутися на головну",
-            draft: "Це чернетка. Виділені місця ще потрібно заповнити, а текст — перевірити з юристом.",
+            draft: "Це чернетка. Текст ще потрібно перевірити з юристом.",
             gaps: { name: "назва школи", id: "IČO", address: "адреса", email: "e-mail для питань", retention: "термін" },
             sections: [
                 ["Хто відповідає за ваші дані", "{name}, IČO: {id}, {address}. {register}. З питань про дані пишіть на {email}."],
@@ -20,7 +22,7 @@
         },
         ru: {
             title: "Конфиденциальность", back: "Вернуться на главную",
-            draft: "Это черновик. Выделенные места ещё нужно заполнить, а текст — проверить с юристом.",
+            draft: "Это черновик. Текст ещё нужно проверить с юристом.",
             gaps: { name: "название школы", id: "IČO", address: "адрес", email: "e-mail для вопросов", retention: "срок" },
             sections: [
                 ["Кто отвечает за ваши данные", "{name}, IČO: {id}, {address}. {register}. По вопросам о данных пишите на {email}."],
@@ -35,7 +37,7 @@
         },
         en: {
             title: "Privacy", back: "Back to home",
-            draft: "This is a draft. The marked gaps still need to be filled in and the text checked by a lawyer.",
+            draft: "This is a draft. The text still needs to be checked by a lawyer.",
             gaps: { name: "school name", id: "IČO", address: "address", email: "email for questions", retention: "period" },
             sections: [
                 ["Who is responsible for your data", "{name}, IČO: {id}, {address}. {register}. For questions about your data, write to {email}."],
@@ -50,7 +52,7 @@
         },
         sk: {
             title: "Ochrana osobných údajov", back: "Späť na hlavnú stránku",
-            draft: "Toto je návrh. Vyznačené miesta treba doplniť a text dať skontrolovať právnikovi.",
+            draft: "Toto je návrh. Text treba dať skontrolovať právnikovi.",
             gaps: { name: "názov školy", id: "IČO", address: "adresa", email: "e-mail pre otázky", retention: "doba" },
             sections: [
                 ["Kto zodpovedá za vaše údaje", "{name}, IČO: {id}, {address}. {register}. S otázkami o údajoch píšte na {email}."],
@@ -65,7 +67,7 @@
         },
         kk: {
             title: "Құпиялылық", back: "Басты бетке оралу",
-            draft: "Бұл — жоба. Белгіленген жерлерді толтырып, мәтінді заңгерге тексерту керек.",
+            draft: "Бұл — жоба. Мәтінді әлі заңгерге тексерту керек.",
             gaps: { name: "мектеп атауы", id: "IČO", address: "мекенжай", email: "сұрақтарға арналған e-mail", retention: "мерзім" },
             sections: [
                 ["Деректеріңізге кім жауапты", "{name}, IČO: {id}, {address}. {register}. Деректер туралы сұрақтарды {email} мекенжайына жазыңыз."],
@@ -101,7 +103,7 @@
         document.getElementById("privacyBack").textContent = copy.back;
         const draft = document.getElementById("privacyDraft");
         draft.textContent = copy.draft;
-        draft.hidden = Object.keys(copy.gaps).every((key) => valueOf(key, lang));
+        draft.hidden = approved && Object.keys(copy.gaps).every((key) => valueOf(key, lang));
         document.getElementById("privacyText").replaceChildren(...copy.sections.flatMap(([heading, body]) => {
             const title = document.createElement("h2");
             title.textContent = heading;
