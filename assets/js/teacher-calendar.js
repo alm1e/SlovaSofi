@@ -166,7 +166,7 @@ function openCalendarForm(day = localDateKey(new Date())) {
 
 // Returns a sentence about the e-mail for the message on the screen.
 async function sendCalendarInvite(eventId, action) {
-    const { data: result, error } = await window.supabaseClient.functions.invoke("calendar-invite", { body: { action, eventId, timeZone: calendarTimeZone() } });
+    const { data: result, error } = await window.supabaseClient.functions.invoke("calendar-invite", { body: { action, eventId, timeZone: calendarTimeZone(), language: currentLanguage === "ua" ? "uk" : currentLanguage } });
     if (!error) return calendarText("sent", { email: result.sentTo });
     console.error("Could not send the calendar e-mail.", error);
     const reason = await error.context?.json?.().catch(() => null);

@@ -15,7 +15,7 @@ function createEditorContext() {
         localStorage: { getItem: () => "en" },
         currentLanguage: "en", lessonWorkspaceMode: "edit", t: (key) => key,
         liveStudentText: (key) => key,
-        lessonSectionText: (key) => key,
+        lessonSectionText: (key) => key, moveText: (key) => key,
         lessonDraft: { sections: [] },
         expandedActivityBlocks: { has: () => true },
         imageUploadMessages: { en: { chooseFile: "Choose file", galleryHint: "Gallery" } }

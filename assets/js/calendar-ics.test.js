@@ -53,11 +53,11 @@ test("the Google link carries the time zone and repeats, but is not offered when
     assert.equal(ics.googleUrl(event({ ...weekly, excluded_dates: ["2027-03-30"] }), "A1", "Europe/Bratislava"), "");
 });
 
-function invite({ canEdit = true, found = true, mail = true, fails = false } = {}) {
+function invite({ canEdit = true, found = true, mail = true, fails = false, row: changes = {} } = {}) {
     let handler;
     const sent = [];
     const env = { APP_URL: "https://school.example/site", SUPABASE_URL: "https://db.example", SUPABASE_ANON_KEY: "test", SUPABASE_SERVICE_ROLE_KEY: "test", ...(mail ? { SMTP_USER: "school@example.test", SMTP_PASSWORD: "test" } : {}) };
-    const row = { ...event(), teacher_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", teacher_classes: { name: "<b>A1</b>" } };
+    const row = { ...event(changes), teacher_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", teacher_classes: { name: "<b>A1</b>" } };
     const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: found ? row : null, error: null }) };
     const client = { auth: { getUser: async () => ({ data: { user: { id: "someone" } }, error: null }), admin: { getUserById: async (teacher) => ({ data: { user: { email: teacher === row.teacher_id ? "teacher@example.test" : "wrong@example.test" } }, error: null }) } }, rpc: async () => ({ data: canEdit, error: null }), from: () => chain };
     const context = vm.createContext({ SlovaCalendarIcs: ics, URL, Request, Response, Intl, console: { error() {} }, createClient: () => client,
@@ -74,10 +74,13 @@ test("the invitation goes only to the session's teacher, whatever the request sa
     const server = invite();
     assert.deepEqual(await server.call({ to: "stranger@example.test", email: "stranger@example.test" }), { status: 200, body: { sentTo: "teacher@example.test" } });
     const { options, message } = server.sent[0];
-    assert.deepEqual([options.port, options.secure, message.to, message.icalEvent.method], [465, true, "teacher@example.test", "REQUEST"]);
-    assert.ok(!message.html.includes("<b>A1</b>") && message.icalEvent.content.includes("METHOD:REQUEST"));
+    assert.deepEqual([options.port, options.secure, message.to, message.alternatives.length], [465, true, "teacher@example.test", 1]);
+    assert.ok(!message.html.includes("<b>A1</b>") && message.alternatives[0].content.includes("METHOD:REQUEST"));
+    assert.match(message.alternatives[0].contentType, /^text\/calendar; charset=utf-8; method=REQUEST;/);
+    assert.ok(message.html.includes("https://school.example/site/teacher.html"));
     await server.call({ action: "cancel" });
-    assert.ok(server.sent[1].message.icalEvent.content.includes("METHOD:CANCEL"));
+    assert.ok(server.sent[1].message.alternatives[0].content.includes("METHOD:CANCEL"));
+    assert.match(server.sent[1].message.subject, /^Скасовано: /);
 });
 
 test("strangers, students and wrong requests cannot send e-mail", async () => {
@@ -90,4 +93,22 @@ test("strangers, students and wrong requests cannot send e-mail", async () => {
         assert.equal(server.sent.length, 0);
     }
     assert.equal((await invite({ mail: false }).call({})).body.code, "MAIL_NOT_CONFIGURED");
+});
+
+test("the letter is complete in every language and falls back to Ukrainian", async () => {
+    const seen = new Set();
+    for (const language of ["uk", "ru", "en", "sk", "kk", "constructor", undefined]) for (const action of ["send", "cancel"]) {
+        const server = invite();
+        assert.equal((await server.call({ action, language })).status, 200);
+        const { subject, text, html } = server.sent[0].message;
+        assert.ok(!/undefined|null|\{\w+\}/.test(subject + text + html), `${language} ${action}`);
+        if (action === "send") seen.add(subject);
+    }
+    assert.equal(seen.size, 5);
+});
+
+test("a repeating session says how long it repeats", async () => {
+    const server = invite({ row: { recurrence: "custom", repeat_days: [2, 4], repeat_until: "2027-06-30" } });
+    await server.call({ language: "ru" });
+    assert.match(server.sent[0].message.text, /Каждую неделю до 30\sиюня\s2027\sг\.: вт, чт/);
 });

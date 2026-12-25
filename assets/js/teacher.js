@@ -2647,7 +2647,7 @@ function openLessonPreview(id) {
     window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-function bindSortableActivityCards(container, cardSelector, handleSelector, indexAttribute, onReorder) {
+function bindSortableActivityCards(container, cardSelector, handleSelector, indexAttribute, onReorder, dropTarget = null) {
     activityBlockDragController?.abort();
     const controller = new AbortController();
     activityBlockDragController = controller;
@@ -2678,6 +2678,7 @@ function bindSortableActivityCards(container, cardSelector, handleSelector, inde
         if (!draggedCard) return;
         event.preventDefault();
         const cards = [...container.querySelectorAll(cardSelector)];
+        if (dropTarget?.over(event, draggedCard)) return;
         const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(cardSelector);
         if (target && target !== draggedCard && container.contains(target)) {
             const bounds = target.getBoundingClientRect();
@@ -2700,8 +2701,11 @@ function bindSortableActivityCards(container, cardSelector, handleSelector, inde
         const finalOrder = [...container.querySelectorAll(cardSelector)].map((item) => Number(item.dataset[indexAttribute]));
         const changed = finalOrder.some((index, position) => index !== dragStart.order[position]);
         const shouldRender = Boolean(draggedCard);
+        const draggedIndex = Number(dragStart.card.dataset[indexAttribute]);
         dragStart = null;
         draggedCard = null;
+        if (shouldRender && !cancelled && dropTarget?.drop(draggedIndex)) return;
+        dropTarget?.clear();
         if (changed && !cancelled) onReorder(finalOrder);
         else if (shouldRender) render();
     };
@@ -4372,6 +4376,7 @@ function renderActivityBlock(block, index, isExpanded, inline = false) {
             ${inline ? "" : `<button type="button" class="builder-block-drag" aria-label="${lessonSectionText("moveBlock")}" title="${lessonSectionText("moveBlock")}">⠿</button>`}
             <div class="builder-block-title"><strong>${index + 1}. ${escapeHtml(type ? t(type.nameKey) : t("activity.task"))}${isExpanded && type ? `<span class="builder-block-badge">${escapeHtml(isRichText ? (currentLanguage === "ru" ? "Текстовый блок" : currentLanguage === "ua" ? "Текстовий блок" : "Text block") : type.category === "media" ? (currentLanguage === "ru" ? "Медиа" : currentLanguage === "ua" ? "Медіа" : "Media") : (currentLanguage === "ru" ? "Задание" : currentLanguage === "ua" ? "Завдання" : "Activity"))}</span>` : ""}</strong>${summary ? `<span class="builder-block-summary">${escapeHtml(summary)}</span>` : ""}<span class="builder-block-summary">${escapeHtml(meta)}</span></div>
             ${inline ? inlineActions : `<div class="builder-block-actions">
+                <button type="button" class="mini-action" data-move-block="${index}" aria-label="${moveText("action")}" title="${moveText("action")}">${activityEditorIcon("move")}</button>
                 ${duplicateBlockButton("data-duplicate-block", index)}
                 <button type="button" class="mini-action builder-block-edit" data-toggle-block="${index}" aria-expanded="${isExpanded}" aria-label="${isExpanded ? lessonSectionText("done") : lessonSectionText("edit")}" title="${isExpanded ? lessonSectionText("done") : lessonSectionText("edit")}">${isExpanded ? "✓" : "✎"}</button>
                 <button type="button" class="mini-action builder-block-delete" data-remove-block="${index}" aria-label="${lessonSectionText("remove")}" title="${lessonSectionText("remove")}">×</button>
@@ -4407,6 +4412,7 @@ function activityEditorIcon(name) {
     const paths = {
         edit: '<path d="m14.5 5.5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/>',
         eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+        move: '<path d="M4 12h15M13 6l6 6-6 6"/>',
         list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="3" cy="6" r=".8"/><circle cx="3" cy="12" r=".8"/><circle cx="3" cy="18" r=".8"/>',
         numbered: '<path d="M9 6h12M9 12h12M9 18h12M2 4h2v5M2 9h4M2 14c0-3 4-3 4-1 0 1-4 4-4 4h4"/>',
         left: '<path d="M3 5h18M3 10h11M3 15h18M3 20h11"/>',
@@ -4545,6 +4551,10 @@ function bindActivityBlockActions() {
         render();
         showToast(lessonSectionText("duplicated"));
     }));
+    pageContent.querySelectorAll("[data-move-block]").forEach((button) => button.addEventListener("click", () => {
+        const activity = activities[Number(button.dataset.moveBlock)];
+        if (activity) openActivityMove(activity);
+    }));
     pageContent.querySelectorAll("[data-remove-block]").forEach((button) => button.addEventListener("click", () => {
         activities.splice(Number(button.dataset.removeBlock), 1);
         scheduleLessonDraftAutosave();
@@ -4592,7 +4602,7 @@ function bindActivityBlockActions() {
         activities.splice(0, activities.length, ...reordered);
         scheduleLessonDraftAutosave();
         render();
-    });
+    }, sectionDropTarget);
 }
 
 function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLessonDraftAutosave) {

@@ -219,7 +219,7 @@ test("the director cannot add a personal student to a class or see one in the li
 });
 test("every text of the new pages exists in all five languages", () => {
     const tables = {};
-    for (const [file, name] of [["teacher-students.js", "studentsCopy"], ["join.js", "copy"]]) {
+    for (const [file, name] of [["teacher-students.js", "studentsCopy"], ["teacher-move.js", "moveCopy"], ["join.js", "copy"]]) {
         const source = fs.readFileSync(`${__dirname}/${file}`, "utf8"), start = source.indexOf(`const ${name} = {`);
         tables[file] = vm.runInNewContext(`(${source.slice(source.indexOf("{", start), source.indexOf("\n" + (name === "copy" ? "    " : "") + "};", start))}\n})`);
     }
