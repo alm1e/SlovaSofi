@@ -48,6 +48,8 @@ The migration preserves existing class ownership and lesson records, removes the
 
 The calendar migrations add free in-app class scheduling with optional lesson links and one-time, daily, every-other-day, weekly, or selected-weekday recurrence. Run `supabase db push` to create the `calendar_events` table and update its recurrence rules; the dashboard will show a setup message if that table is missing. Redeploy `student-lessons` so students receive the selected weekdays with their class schedules. Calendar changes are delivered through Supabase Realtime; reminder sounds play only while the relevant dashboard is open and the browser allows audio. It does not create Google Meet links.
 
+`20261225180000_hide_any_text_block.sql` lets the eye in a lesson hide any text block. Apply it before the site, or the eye on plain text shows an error.
+
 `20261225120000_calendar_invitations.sql` adds single cancelled days and the "e-mail it to the teacher" choice, and limits planning to staff who may edit lessons. Apply it before deploying `student-lessons`, `calendar-invite` and the site, because all three read its columns. `calendar-invite` sends the session to its teacher as a calendar invitation through the school's Gmail. It needs two secrets: `SMTP_USER` (the school's address) and `SMTP_PASSWORD` (a Google app password). Without them sessions are saved and the page says that no e-mail was sent. Check the access rules with `supabase/tests/calendar-access.sql`.
 
 The lesson-media migration creates public playback storage for teacher-uploaded audio and video files (up to 50 MB); only users allowed to edit lessons can upload to it. Apply the migration with `supabase db push` before using the media upload controls.

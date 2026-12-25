@@ -9,6 +9,8 @@
     const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     function render(html,words,layout,language) {
         const labels=copy[language]||copy.ru,list=[...(words||[])];
+        // A space after a picture would become an empty line in the card.
+        if(layout==='cards')html=html.replace(/(<img\b[^>]*>)(?:&nbsp;|\s)+/gi,'$1');
         for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
         return `<div data-blank-board class="gap-board ${layout==='cards'?'gap-card-grid':''}">${list.length?`<p class="gap-help">${labels[7]}</p><div class="gap-word-bank" data-gap-bank>${list.map(word=>`<button type="button" draggable="true" data-gap-word="${esc(word)}">${esc(word)}</button>`).join('')}</div>`:''}<div class="gap-content">${html}</div></div>`;
     }
@@ -195,7 +197,25 @@
         refresh();
     }
 
+    // One frame for every picture of a task: square, or 3:2 when all of them are wide, like flags.
+    function isWide(images) {
+        return images.length > 0 && images.every(image => image.naturalWidth > image.naturalHeight * 1.25);
+    }
+    function fitPictures(board) {
+        const images = [...board.querySelectorAll('.gap-content img')];
+        const update = () => {
+            const loaded = images.filter(image => image.complete);
+            if (loaded.length === images.length) board.classList.toggle('gap-cards-wide', isWide(loaded.filter(image => image.naturalWidth)));
+        };
+        images.forEach(image => {
+            image.loading = 'eager';
+            if (!image.complete) ['load', 'error'].forEach(type => image.addEventListener(type, update, { once: true }));
+        });
+        update();
+    }
+
     function bind(root) {
+        root.querySelectorAll('.gap-card-grid').forEach(fitPictures);
         root.querySelectorAll('[data-blank-board]').forEach(board => {
             const bank = board.querySelector('[data-gap-bank]');
             if (bank && !refreshers.has(board)) bindWordBank(board, bank);
@@ -206,5 +226,5 @@
         root.querySelectorAll('[data-blank-board]').forEach(board => refreshers.get(board)?.());
     }
 
-    window.SlovaBlankCards = { render, bind, refresh, copy };
+    window.SlovaBlankCards = { render, bind, refresh, isWide, copy };
 })();

@@ -70,8 +70,22 @@
         return blob;
     }
 
-    // Resolves with { file, area } or null when the teacher cancels.
-    function openCrop(url, language) {
+    // The largest centred frame of the wanted shape. slope turns a width share into a height share.
+    function fitArea(width, height, ratio) {
+        const slope = width / (height * ratio), w = Math.min(1, 1 / slope), h = Math.min(1, w * slope);
+        return { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+    }
+    function resizeLocked(from, corner, dx, dy, slope, minimum) {
+        const right = from.x + from.w, bottom = from.y + from.h, west = corner.includes('w'), north = corner.includes('n');
+        const byWidth = west ? -dx : dx, byHeight = (north ? -dy : dy) / slope;
+        const most = Math.min(west ? right : 1 - from.x, (north ? bottom : 1 - from.y) / slope);
+        const w = clamp(from.w + (Math.abs(byWidth) > Math.abs(byHeight) ? byWidth : byHeight), Math.min(minimum, most), most), h = w * slope;
+        return { x: west ? right - w : from.x, y: north ? bottom - h : from.y, w, h };
+    }
+
+    // Resolves with { file, area } or null when the teacher cancels. With a ratio the frame keeps that shape,
+    // and "whole picture" adds empty margins instead of cutting.
+    function openCrop(url, language, ratio = 0) {
         const t = copy[language] || copy.en, dialog = document.createElement('dialog');
         dialog.className = 'image-crop';
         dialog.setAttribute('aria-label', t.title);
@@ -83,10 +97,14 @@
         const stage = dialog.querySelector('.image-crop-stage'), image = dialog.querySelector('img'), frame = dialog.querySelector('.image-crop-frame');
         const message = dialog.querySelector('[data-crop-message]'), apply = dialog.querySelector('[data-crop-apply]'), reset = dialog.querySelector('[data-crop-reset]');
         const minimum = .05;
-        let area = { x: 0, y: 0, w: 1, h: 1 }, objectUrl = '', drag = null;
+        const all = { x: 0, y: 0, w: 1, h: 1 };
+        let area = { ...all }, objectUrl = '', drag = null, whole = false;
+        const fit = () => ratio ? fitArea(image.naturalWidth, image.naturalHeight, ratio) : { ...all };
+        const unlockWhole = () => { if (whole) { whole = false; area = fit(); paint(); } };
         const paint = () => { for (const [name, value] of [['left', area.x], ['top', area.y], ['width', area.w], ['height', area.h]]) frame.style[name] = `${value * 100}%`; };
         const move = (from, dx, dy) => { area = { ...from, x: clamp(from.x + dx, 0, 1 - from.w), y: clamp(from.y + dy, 0, 1 - from.h) }; paint(); };
         const resize = (from, corner, dx, dy) => {
+            if (ratio) { area = resizeLocked(from, corner, dx, dy, image.naturalWidth / (image.naturalHeight * ratio), minimum); paint(); return; }
             const right = from.x + from.w, bottom = from.y + from.h;
             const x = corner.includes('w') ? clamp(from.x + dx, 0, right - minimum) : from.x, y = corner.includes('n') ? clamp(from.y + dy, 0, bottom - minimum) : from.y;
             area = { x, y, w: corner.includes('e') ? clamp(from.w + dx, minimum, 1 - x) : right - x, h: corner.includes('s') ? clamp(from.h + dy, minimum, 1 - y) : bottom - y };
@@ -94,7 +112,7 @@
         };
         frame.addEventListener('pointerdown', event => {
             if (event.button !== 0) return;
-            event.preventDefault(); frame.focus();
+            event.preventDefault(); frame.focus(); unlockWhole();
             drag = { id: event.pointerId, x: event.clientX, y: event.clientY, area: { ...area }, corner: event.target.dataset.cropCorner || '' };
             frame.setPointerCapture(event.pointerId);
         });
@@ -107,21 +125,26 @@
         frame.addEventListener('keydown', event => {
             const step = { ArrowLeft: [-.02, 0], ArrowRight: [.02, 0], ArrowUp: [0, -.02], ArrowDown: [0, .02] }[event.key];
             if (!step) return;
-            event.preventDefault();
+            event.preventDefault(); unlockWhole();
             if (event.shiftKey) resize(area, 'se', ...step); else move(area, ...step);
         });
-        reset.addEventListener('click', () => { area = { x: 0, y: 0, w: 1, h: 1 }; paint(); });
+        reset.addEventListener('click', () => { area = { ...all }; whole = Boolean(ratio); paint(); });
         return new Promise(resolve => {
             let result = null;
             dialog.addEventListener('close', () => { if (objectUrl) URL.revokeObjectURL(objectUrl); dialog.remove(); resolve(result); });
             dialog.querySelector('[data-crop-cancel]').addEventListener('click', () => dialog.close());
             apply.addEventListener('click', async () => {
-                if (area.w > .995 && area.h > .995) { dialog.close(); return; }
+                const shape = image.naturalWidth / image.naturalHeight, pad = whole && Math.abs(shape / ratio - 1) > .01;
+                if (area.w > .995 && area.h > .995 && !pad) { dialog.close(); return; }
                 apply.disabled = true; message.textContent = t.saving;
                 try {
                     const canvas = document.createElement('canvas');
                     canvas.width = Math.max(1, Math.round(area.w * image.naturalWidth)); canvas.height = Math.max(1, Math.round(area.h * image.naturalHeight));
-                    canvas.getContext('2d').drawImage(image, area.x * image.naturalWidth, area.y * image.naturalHeight, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+                    if (pad) {
+                        const { width, height } = canvas;
+                        canvas.width = Math.round(Math.max(width, height * ratio)); canvas.height = Math.round(canvas.width / ratio);
+                        canvas.getContext('2d').drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+                    } else canvas.getContext('2d').drawImage(image, area.x * image.naturalWidth, area.y * image.naturalHeight, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
                     const file = await new Promise((done, fail) => canvas.toBlob(blob => blob ? done(blob) : fail(Error('blob')), 'image/webp', .92));
                     result = { file, area }; dialog.close();
                 } catch { message.textContent = t.error; apply.disabled = false; }
@@ -130,7 +153,7 @@
             loadBlob(url).then(blob => {
                 objectUrl = URL.createObjectURL(blob); image.src = objectUrl;
                 return image.decode();
-            }).then(() => { if (!dialog.isConnected) return; stage.hidden = false; message.textContent = ''; apply.disabled = reset.disabled = false; paint(); frame.focus(); })
+            }).then(() => { if (!dialog.isConnected) return; stage.hidden = false; message.textContent = ''; apply.disabled = reset.disabled = false; area = fit(); paint(); frame.focus(); })
                 .catch(() => { message.textContent = t.error; });
         });
     }
@@ -171,6 +194,6 @@
         refresh();
         return { refresh };
     }
-    root.SlovaImageTools = { urls, replaceUrl, removeUrl, cropMarks, openCrop, mount };
+    root.SlovaImageTools = { urls, replaceUrl, removeUrl, cropMarks, fitArea, resizeLocked, openCrop, mount };
     if (typeof module !== 'undefined') module.exports = root.SlovaImageTools;
 })(typeof window !== 'undefined' ? window : globalThis);

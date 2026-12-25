@@ -11,10 +11,21 @@
 .lesson-note-insert { display: flex; justify-content: center; padding: 8px; }
 .lesson-note-insert button { border: 1px dashed var(--line, #cdd9d2); border-radius: 20px; padding: 5px 14px; font: inherit; font-size: 13px; background: transparent; color: var(--muted, #6c7d74); cursor: pointer; }
 .lesson-note-insert button:hover, .lesson-note-insert button:focus-visible { color: var(--accent, #188361); border-color: currentColor; }
-.lesson-fill-text { line-height: 2.5; }
+.lesson-fill-text { line-height: 2.1; }
 .lesson-fill-text .activity-rich-text { color: inherit; font: inherit; }
-.lesson-fill-text .activity-rich-text p { margin: 0 0 12px; }
+.lesson-fill-text .activity-rich-text p { margin: 0 0 4px; }
 .lesson-fill-text .activity-rich-text li { padding: 4px 0; }
 .lesson-fill-text input { vertical-align: baseline; min-width: 65px; max-width: min(180px, 65vw); border-radius: 8px; }
 
 .activity-note-body{min-width:0;overflow-wrap:anywhere}
+
+/* The teacher sees at once what the student does not. */
+.hidden-from-student { display: inline-flex; align-items: center; gap: 6px; flex: none; align-self: center; border-radius: 8px; padding: 4px 10px; background: #fbe9e7; color: #a8352c; font-size: 13px; font-weight: 600; }
+.hidden-from-student svg { width: 18px; height: 18px; }
+.platform .note-visibility-toggle[aria-pressed="false"] { color: #a8352c; }
+:root[data-theme="dark"] .hidden-from-student { background: #3a2523; color: #ffaca4; }
+:root[data-theme="dark"] .platform .note-visibility-toggle[aria-pressed="false"] { color: #ffaca4; }
+.preview-activity-header:has(.hidden-from-student) { flex-wrap: wrap; }
+.preview-activity .preview-activity-header:has(.hidden-from-student) h3 { flex: 1 1 45%; }
+.preview-activity-header .note-visibility-toggle { flex: none; width: 44px; height: 44px; border-radius: 10px; }
+@media (max-width: 700px) { .preview-activity-header .hidden-from-student { order: 3; align-self: flex-start; } }

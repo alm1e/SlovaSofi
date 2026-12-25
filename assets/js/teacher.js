@@ -2310,7 +2310,8 @@ function previewQuestionActivity(activity, question) {
     };
 }
 
-function renderPreviewSolution(value) {
+function renderPreviewSolution(value, wordOnly = false) {
+    if (value && wordOnly) return `<small class="preview-solution is-word" title="${liveStudentText("correctAnswer")}">${escapeHtml(value)}</small>`;
     return value ? `<small class="preview-solution"><strong>${liveStudentText("correctAnswer")}</strong> ${escapeHtml(value)}</small>` : "";
 }
 
@@ -2333,13 +2334,14 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     const dragGaps = type === "drag-words" ? window.SlovaExerciseFormat.dragGaps(content) : null;
     const showSolution = !builder && typeof lessonWorkspaceMode !== "undefined" && lessonWorkspaceMode === "preview";
     const withSolution = (field, value) => showSolution && value
-        ? `<span class="preview-answer-cell">${field}${renderPreviewSolution(value)}</span>`
+        ? `<span class="preview-answer-cell">${field}${renderPreviewSolution(value, true)}</span>`
         : field;
     let body = "";
     let checkable = true;
     let incompleteChoice = false;
 
-    const editButton = canEdit && !isQuestion ? previewActivityEditButton(index) : "";
+    let editButton = canEdit && !isQuestion ? previewActivityEditButton(index) : "";
+    let hiddenBadge = "";
 
     if (!isQuestion && Array.isArray(activity.questions) && activity.questions.length) {
         const questionAnswers = Array.isArray(liveAnswerMarkup) ? liveAnswerMarkup : [];
@@ -2482,15 +2484,16 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
         }).join("")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
         checkable = table.blankCount > 0;
     } else if (type === "text") {
-        const state=typeof data!=='undefined' && typeof workspaceLessonId!=='undefined' ? data.lessons.find(l=>l.id===workspaceLessonId)?.note_visibility : null;
+        const state=!builder && typeof data!=='undefined' && typeof workspaceLessonId!=='undefined' ? data.lessons.find(l=>l.id===workspaceLessonId)?.note_visibility : null;
         const settings=state && Object.hasOwn(state,activity.id) ? {...activity.settings,studentVisible:state[activity.id]} : activity.settings;
+        const hidden = settings?.studentVisible === false;
+        if (lessonWorkspaceMode === "preview" && !builder && !isQuestion && hasPermission("edit_lessons") && activity.id) editButton = window.SlovaLessonNotes.eyeButton(escapeHtml(activity.id), hidden, currentLanguage) + editButton;
         const note = window.SlovaActivityUI?.renderNote(content, activity.prompt, settings);
         if (note) {
-            const eye = lessonWorkspaceMode==='preview' && hasPermission('edit_lessons') && activity.id ? `<button type="button" class="mini-action note-visibility-toggle" data-note-visibility="${escapeHtml(activity.id)}" aria-pressed="${settings?.studentVisible !== false}" aria-label="${settings?.studentVisible === false ? 'Показать ученику' : 'Скрыть от ученика'}" title="${settings?.studentVisible === false ? 'Показать ученику' : 'Скрыть от ученика'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>${settings?.studentVisible === false ? '<path d="M3 3 21 21"/>' : ''}</svg></button>` : '';
-            const noteControls = eye + editButton;
-            const noteWithControls = noteControls ? note.replace('</summary>', `<span class="preview-note-controls">${noteControls}</span></summary>`) : note;
+            const noteWithControls = editButton ? note.replace('</summary>', `<span class="preview-note-controls">${editButton}</span></summary>`) : note;
             return `<article class="preview-activity preview-note-card" data-preview-activity="${index}">${noteWithControls}</article>`;
         }
+        if (hidden) hiddenBadge = window.SlovaLessonNotes.hiddenBadge(currentLanguage);
         const richText = window.SlovaActivityUI?.renderRichText(content);
         body = richText || (displayContent ? `<div class="preview-material">${escapeHtml(displayContent).replace(/\n/g, "<br>")}</div>` : "");
         checkable = false;
@@ -2511,11 +2514,11 @@ function renderPreviewActivity(activity, index, canEdit = false, quickEditing = 
     const hintLabels={ru:"Показать ответы",ua:"Показати відповіді",en:"Show answers",sk:"Zobraziť odpovede",kk:"Жауаптарды көрсету"};
     const inlineSolutions = dragGaps || ["fill-blank", "table", "match", "columns"].includes(type) || body.includes("data-inline-choice");
     const correctMarkup = showSolution
-        ? inlineSolutions || incompleteChoice || !liveAnswerActivityTypes.has(type) ? "" : renderPreviewSolution(formatLiveCorrectAnswer(activity))
+        ? inlineSolutions || incompleteChoice || body.includes("is-correct-option") || !liveAnswerActivityTypes.has(type) ? "" : renderPreviewSolution(formatLiveCorrectAnswer(activity))
         : body.includes('data-correct-placeholder') ? `<button type="button" class="button secondary small" data-preview-reveal aria-pressed="false">${escapeHtml(hintLabels[currentLanguage]||hintLabels.en)}</button>` : "";
     const heading = isQuestion
         ? `<span class="preview-q-badge">${previewItemNumber}</span>${activity.prompt?.trim() ? `<h4 class="preview-q-prompt">${prompt}</h4>` : ""}`
-        : `<header class="preview-activity-header"><h3>${previewItemNumber}.${prompt ? ` ${prompt}` : ""}</h3>${editButton}</header>`;
+        : `<header class="preview-activity-header"><h3>${previewItemNumber}.${prompt ? ` ${prompt}` : ""}</h3>${hiddenBadge}${editButton}</header>`;
     return `<article class="${previewItemClass}" data-preview-activity="${index}" ${questionAttribute} data-preview-type="${escapeHtml(type)}" data-preview-answer="${escapeHtml(answer)}" data-preview-content="${escapeHtml(content)}" ${(dragGaps || ["fill-blank", "table", "columns", "find-error"].includes(type)) ? `data-preview-settings="${escapeHtml(JSON.stringify(activity.settings || {}))}"` : ""}>${heading}${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${liveAnswerMarkup}${resultMarkup}${body}${correctMarkup}</article>`;
 }
 

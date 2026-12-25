@@ -26,3 +26,13 @@ test('legacy picture answers become editable cards and render in both main and q
         assert.equal(JSON.stringify(activity),before);
     }
 });
+test('every word of a picture task is a card, even without a picture or with a caption',()=>{
+    const source='Obrázo![a.png](https://test.invalid/a.png)\u00a0[starý otec, dedko]\n![b.png](https://test.invalid/b.png) [dcéra]\nObrázok 3: [rodina]\nJa [bývam] tu.\n[size=18]Text [slovo][/size]\n[u]Nadpis[/u]';
+    const {cards,other}=pictures.scan(source);
+    assert.deepEqual(cards.map(({label,url,answer})=>[label,Boolean(url),answer]),[['Obrázo',true,'starý otec, dedko'],['',true,'dcéra'],['Obrázok 3:',false,'rodina']]);assert.equal(other.length,3);
+    const filled=pictures.change(source,2,{url:'https://test.invalid/c.png',label:''});
+    assert.equal(filled.split('\n')[2],'![Image](https://test.invalid/c.png) [rodina]');assert.deepEqual(blanks.parse(filled).answers,blanks.parse(source).answers);
+    assert.equal(pictures.change(source,2,{answer:'rodina/family'}).split('\n')[2],'Obrázok 3: [rodina/family]');
+    assert.equal(pictures.change(source,0,{label:''}).split('\n')[0],'![a.png](https://test.invalid/a.png) [starý otec, dedko]');
+    assert.match(pictures.render({type:'fill-blank',content:source,settings:{gapLayout:'cards'}},'ru','').replace(/<[^>]+>/g,' '),/Нет картинки/);
+});

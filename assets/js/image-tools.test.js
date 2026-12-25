@@ -43,3 +43,12 @@ test('automatic photo captions are not titles, and the link button accepts only 
     for(const content of ['javascript:alert(1)','data:text/html,x','example',''])assert.doesNotMatch(ui.renderLinkButton({content},'ru'),/href/);
     assert.match(ui.countText('Dobrý deň, škola','ru'),/16.*3/);
 });
+
+test('a crop frame with a fixed shape is centred, keeps its shape and stays inside the picture',()=>{
+    assert.deepEqual(tools.fitArea(200,100,1),{x:.25,y:0,w:.5,h:1});assert.deepEqual(tools.fitArea(100,200,1),{x:0,y:.25,w:1,h:.5});assert.deepEqual(tools.fitArea(300,200,1.5),{x:0,y:0,w:1,h:1});
+    const slope=2,start={x:.25,y:0,w:.5,h:1};
+    for(const corner of ['nw','ne','sw','se'])for(const [dx,dy] of [[.1,0],[-.3,.2],[2,2],[-2,-2],[0,-.4]]){
+        const area=tools.resizeLocked(start,corner,dx,dy,slope,.05);
+        assert.ok(Math.abs(area.h/area.w-slope)<1e-9);assert.ok(area.x>=-1e-9&&area.y>=-1e-9&&area.x+area.w<=1+1e-9&&area.y+area.h<=1+1e-9&&area.w>=.05-1e-9,JSON.stringify([corner,dx,dy,area]));
+    }
+});

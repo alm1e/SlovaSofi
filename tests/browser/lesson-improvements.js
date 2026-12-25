@@ -242,7 +242,7 @@ window.qaRunLessonImprovements=async function(){
    liveProgressRows.set('student-0',{student_id:'student-0',class_id:'qa-class',lesson_id:data.lessons[0].id,answers:{[key]:{response:'dom',correct:true,draft:false}}});refreshLiveProgressView();
    const panel=pageContent.querySelector('[data-live-question-id]'),question=panel.closest('[data-question-index]');
    assert(question.querySelector('input:checked')?.value==='dom','Grouped answer missing from its option');
-   assert(question.querySelector('.preview-solution').textContent.includes('dom')&&panel.classList.contains('is-correct'),'Grouped grade or solution missing');
+   assert(question.querySelector('.is-correct-option').textContent.includes('dom')&&!question.querySelector('.preview-solution')&&panel.classList.contains('is-correct'),'Grouped grade or solution missing');
  });
  await run('A/B subquestion prompts fit above the options and incomplete questions show guidance',()=>{
    const prompt='Kedy má Lucia párty? Ktorá z uvedených možností je správna podľa dlhšieho textu?';
@@ -412,6 +412,49 @@ window.qaRunLessonImprovements=async function(){
      workspaceAccess.permissions={edit_lessons:true};render();q('.calendar-upcoming-item').click();q('[data-calendar-delete]').click();await wait();
      assert(rows.length===1&&calls.at(-1)[0]==='delete'&&calls.at(-2)[1]==='cancel','Deleting must first withdraw the invitation');
    }finally{activeView=before.view;currentLanguage=before.language;workspaceAccess.role=before.role;workspaceAccess.permissions=before.rights;lessonWorkspaceMode=before.lesson;window.supabaseClient=before.client;currentUser=before.user;calendarEvents=before.events;window.confirm=before.confirm;calendarPanel={mode:'upcoming'};calendarTeacherId='';reset();}
+ });
+ const picture=(width,height)=>{const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const pen=canvas.getContext('2d');pen.fillStyle='#c33';pen.fillRect(0,0,width,height);pen.fillStyle='#fff';pen.fillRect(10,10,40,40);return new Promise(done=>canvas.toBlob(done,'image/png'));};
+ const settle=async(ready,message)=>{for(let i=0;i<100;i++){if(ready())return;await new Promise(done=>setTimeout(done,20));}throw Error(message);};
+ await run('Hidden text is marked for the teacher, right answers are short and choices do not repeat them',()=>{
+   reset();const id='cccccccc-cccc-4ccc-8ccc-ccccccccccc',language=currentLanguage;
+   try{
+     currentLanguage='ru';data.lessons[0].sections[0].activities=[
+       {id:id+'1',type:'text',prompt:'Internát',content:'Starý internát',settings:{studentVisible:false}},{id:id+'2',type:'text',prompt:'Čítanie',content:'Text',settings:{}},
+       {id:id+'3',type:'true-false',prompt:'Peppa',content:'',questions:[{id:id+'4',prompt:'Hrali sa.',answer:'false'}]},
+       {id:id+'5',type:'fill-blank',prompt:'Plurál',content:'kuchár – [kuchári]\npianista – [pianisti]',settings:{}}];
+     openLessonPreview(data.lessons[0].id);const card=index=>pageContent.querySelector('.preview-activity[data-preview-activity="'+index+'"]');
+     assert(card(0).querySelector('.hidden-from-student').textContent.includes('Скрыто от ученика')&&card(0).querySelector('[data-note-visibility]').getAttribute('aria-pressed')==='false','Hidden text looks visible');
+     assert(!card(1).querySelector('.hidden-from-student')&&card(1).querySelector('[data-note-visibility]').getAttribute('aria-pressed')==='true','Visible text looks hidden');
+     const title=card(0).querySelector('h3').getBoundingClientRect();assert(title.width>70,'The mark squeezes the title');
+     assert(card(2).querySelector('.preview-correct-mark')&&!card(2).querySelector('.preview-solution'),'The answer is repeated under the choices');
+     const words=[...card(3).querySelectorAll('.preview-solution')];assert(words.map(word=>word.textContent).join()==='kuchári,pianisti','Not only the right word is shown');
+     const field=card(3).querySelector('input').getBoundingClientRect(),word=words[0].getBoundingClientRect();assert(word.left>=field.right-1&&word.top<field.bottom,'The word is not next to the field');
+   }finally{currentLanguage=language;}
+ });
+ await run('Picture cards: every word is editable, pictures share one frame and can be cropped to it',async()=>{
+   const client=window.supabaseClient,user=currentUser,stored=[];
+   const wide=URL.createObjectURL(await picture(300,200)),tall=URL.createObjectURL(await picture(100,300));
+   const show=(element,url)=>{element.src=url;return element.decode();};
+   try{
+     currentUser={id:'qa'};window.supabaseClient={storage:{from:()=>({upload:async(path,file)=>{stored.push(file);return{error:null};},getPublicUrl:path=>({data:{publicUrl:'https://example.invalid/'+path}})})}};
+     reset({type:'fill-blank',prompt:'Spojte',content:'![a](https://example.invalid/a.png) [mama]\nObrázok 2: [rodina]',settings:{gapLayout:'cards',useWordBank:true}});
+     const cards=()=>[...pageContent.querySelectorAll('[data-picture-card]')];
+     assert(cards().length===2&&cards()[1].querySelector('[data-picture-answer]').value==='rodina'&&!cards()[1].querySelector('img'),'A word without a picture is missing in the editor');
+     const input=cards()[1].querySelector('[data-picture-replace]'),transfer=new DataTransfer();transfer.items.add(new File([await picture(300,200)],'a.png',{type:'image/png'}));input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+     await settle(()=>stored.length===1&&cards()[1]?.querySelector('img'),'The picture was not added to the word');
+     assert(/\n!\[Image\]\(https:[^)]+\) \[rodina\]$/.test(draftSections[0].activities[0].content),'Wrong lesson text: '+draftSections[0].activities[0].content);
+     const cropping=window.SlovaImageTools.openCrop(wide,'ru',1),dialog=document.querySelector('.image-crop');await settle(()=>!dialog.querySelector('[data-crop-apply]').disabled,'The crop window did not open');
+     const frame=dialog.querySelector('.image-crop-frame').getBoundingClientRect();assert(Math.abs(frame.width-frame.height)<6,'The frame is not square: '+frame.width+'x'+frame.height);
+     dialog.querySelector('[data-crop-apply]').click();const square=await createImageBitmap((await cropping).file);assert(square.width===200&&square.height===200,'Wrong crop '+square.width+'x'+square.height);
+     const padding=window.SlovaImageTools.openCrop(wide,'ru',1),second=document.querySelector('.image-crop');await settle(()=>!second.querySelector('[data-crop-apply]').disabled,'The crop window did not open again');
+     second.querySelector('[data-crop-reset]').click();second.querySelector('[data-crop-apply]').click();const full=await createImageBitmap((await padding).file);assert(full.width===300&&full.height===300,'The whole picture was cut '+full.width+'x'+full.height);
+     const host=document.createElement('div');host.style.width='320px';pageContent.append(host);
+     host.innerHTML=window.SlovaBlankCards.render('<div class="activity-rich-text"><p><img src="'+wide+'">&nbsp;<input></p><p><img src="'+wide+'"> <input></p></div>',[],'cards','ru');
+     await Promise.all([...host.querySelectorAll('img')].map(image=>image.decode()));window.SlovaBlankCards.bind(host);
+     const sizes=()=>[...host.querySelectorAll('img')].map(image=>{const box=image.getBoundingClientRect();return Math.round(box.width/box.height*10)/10;}).join();
+     assert(sizes()==='1.5,1.5','Wide pictures have no wide frame: '+sizes());assert(!host.querySelector('p').textContent.length,'An empty line stays under the picture');
+     await show(host.querySelector('img'),tall);window.SlovaBlankCards.bind(host);assert(sizes()==='1,1','Mixed pictures have no common square frame: '+sizes());host.remove();
+   }finally{window.supabaseClient=client;currentUser=user;URL.revokeObjectURL(wide);URL.revokeObjectURL(tall);document.querySelector('.image-crop')?.close();}
  });
  await run('No horizontal overflow or controls outside viewport',()=>{
    reset();const width=document.documentElement.clientWidth;assert(document.documentElement.scrollWidth<=width+1,'Document overflows '+document.documentElement.scrollWidth+'/'+width);

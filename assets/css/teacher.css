@@ -1848,8 +1848,11 @@ h1 { margin-bottom: 8px; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.7p
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
-.preview-answer-cell { display: inline-flex; flex-direction: column; align-items: flex-start; max-width: 100%; vertical-align: baseline; }
-.preview-answer-cell .preview-solution { margin-top: 3px; }
+/* The right word stands next to its field, so it adds no extra line. */
+.preview-answer-cell { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; max-width: 100%; vertical-align: baseline; }
+.preview-solution.is-word { display: inline-block; text-align: center; margin: 0; padding: 1px 8px; font-size: 14px; font-weight: 600; }
+.gap-board:not(.gap-card-grid) .preview-answer-cell .preview-inline-input { width: min(180px, 32vw); }
+.gap-card-grid .preview-answer-cell { display: grid; justify-items: center; gap: 6px; }
 .preview-answer-cell :is(input, select, .slova-select) { max-width: 100%; }
 .live-answer-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
 .live-answer-grade { font-size: 13px; }
