@@ -542,6 +542,20 @@ html {
     margin-top: 24px;
 }
 
+.join-notice {
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #fbe9bf;
+    color: #644400;
+}
+
+.auth-card .form-text {
+    display: block;
+    margin-top: 6px;
+    color: inherit;
+    opacity: .8;
+}
+
 .auth-back-link {
     display: block;
     margin-top: 12px;

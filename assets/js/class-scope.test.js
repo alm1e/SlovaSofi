@@ -61,7 +61,7 @@ test('director class cards show scope and lesson links without edit, invite or c
 });
 test('the class editor selects school by default and locks scope changes for teachers',()=>{
  let html='';const form={querySelector:()=>null,addEventListener(){}};
- const ctx={SlovaI18n:{locales:x=>x},currentLanguage:'ru',workspaceAccess:{role:'teacher'},hasPermission:()=>true,escapeHtml:x=>String(x??''),t:x=>x,modalHeader:x=>x,openModal:x=>{html=x},modalCard:{querySelectorAll:()=>[],querySelector:selector=>selector==='#classForm'?form:null}};
+ const ctx={studentText:x=>x,SlovaI18n:{locales:x=>x},currentLanguage:'ru',workspaceAccess:{role:'teacher'},hasPermission:()=>true,escapeHtml:x=>String(x??''),t:x=>x,modalHeader:x=>x,openModal:x=>{html=x},modalCard:{querySelectorAll:()=>[],querySelector:selector=>selector==='#classForm'?form:null}};
  vm.createContext(ctx);vm.runInContext(sourceFunction('classScopeText')+sourceFunction('openClassEditor'),ctx);ctx.openClassEditor();
  assert(html.includes('value="school" selected'));assert(!html.includes('name="classScope" disabled'));
  ctx.openClassEditor({id:'existing',classScope:'private',students:[]});assert(html.includes('value="private" selected'));assert(html.includes('name="classScope" disabled'));

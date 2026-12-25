@@ -9,6 +9,7 @@ supabase functions deploy manage-teachers
 supabase functions deploy invite-student
 supabase functions deploy student-lessons
 supabase functions deploy calendar-invite
+supabase functions deploy student-join --no-verify-jwt
 ```
 
 ## Recovering from the duplicate migration version `20261024`
@@ -51,5 +52,7 @@ The calendar migrations add free in-app class scheduling with optional lesson li
 `20261225180000_hide_any_text_block.sql` lets the eye in a lesson hide any text block. Apply it before the site, or the eye on plain text shows an error.
 
 `20261225120000_calendar_invitations.sql` adds single cancelled days and the "e-mail it to the teacher" choice, and limits planning to staff who may edit lessons. Apply it before deploying `student-lessons`, `calendar-invite` and the site, because all three read its columns. `calendar-invite` sends the session to its teacher as a calendar invitation through the school's Gmail. It needs two secrets: `SMTP_USER` (the school's address) and `SMTP_PASSWORD` (a Google app password). Without them sessions are saved and the page says that no e-mail was sent. Check the access rules with `supabase/tests/calendar-access.sql`.
+
+`20261226090000_student_invites.sql` adds one-time registration links and hides students of personal classes from the director. Apply it before deploying `invite-student`, `student-join` and the site. `student-join` is public (`--no-verify-jwt`), because a new student has no account yet; the one-time link is the key, only its hash is stored, and it works for 14 days. Check the access rules with `supabase/tests/student-invites.sql`.
 
 The lesson-media migration creates public playback storage for teacher-uploaded audio and video files (up to 50 MB); only users allowed to edit lessons can upload to it. Apply the migration with `supabase db push` before using the media upload controls.

@@ -36,7 +36,7 @@ write('student-fixture.js',student);
 const studentHtml=isolate('student.html').replace(/src="[^"]*\/assets\/js\/student.js"/,`src="${url('student-fixture.js')}"`);
 write('student.html',studentHtml);
 write('student-workspace.html',studentHtml.replace('</body>',workspaceReport('qaRunStudentImprovements')+'</body>'));
-const publicPages=Object.fromEntries(['index.html','login.html','reset-password.html','teacher-setup.html','privacy.html'].map(name=>[name,isolate(name)]));
+const publicPages=Object.fromEntries(['index.html','login.html','reset-password.html','teacher-setup.html','join.html','privacy.html'].map(name=>[name,isolate(name)]));
 write('public.html',`<meta charset="utf-8"><div id="qa-report"></div><script>
 const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],report=document.querySelector('#qa-report');
 (async()=>{for(const [name,html]of Object.entries(pages))for(const [width,height] of [[320,568],[360,800],[667,375],[768,1024],[1440,900],[2560,1440]]){

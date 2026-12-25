@@ -2105,24 +2105,8 @@
         }
         user = session.user;
         if (inviteFlow) {
-            const passwordForm = `<form class="student-form" id="studentPasswordForm"><label for="studentPassword">${escapeHtml(text("password"))}</label><input id="studentPassword" type="password" minlength="8" autocomplete="new-password" required><button class="button" type="submit">${escapeHtml(text("save"))}</button></form>`;
-            renderAuthState(text("activate"), text("activateHint"), passwordForm);
-            document.getElementById("studentPasswordForm").addEventListener("submit", async (event) => {
-                event.preventDefault();
-                const button = event.currentTarget.querySelector("button");
-                button.disabled = true;
-                const { error: updateError } = await client.auth.updateUser({
-                    password: document.getElementById("studentPassword").value
-                });
-                if (updateError) {
-                    console.error("Could not save the student's password.", updateError);
-                    showToast(`${text("saveError")} ${updateError.message}`, true);
-                    button.disabled = false;
-                    return;
-                }
-                history.replaceState(null, "", location.pathname);
-                await loadDashboard(client, session.user);
-            });
+            // The invitation e-mail has just signed the student in; the name and the password are filled in on the registration page.
+            location.replace("join.html?invited=1");
             return;
         }
         await loadDashboard(client, session.user);

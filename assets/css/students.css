@@ -1,0 +1,70 @@
+/* "Students" page of the staff cabinet: list, student card, add-a-student window. */
+.student-list .student-row { cursor: pointer; }
+.student-name { display: block; border: 0; padding: 0; background: none; color: var(--ink); font-size: 1rem; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
+.student-name:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.student-row-side { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 45%; text-align: right; }
+.student-chip { border-radius: 999px; padding: 3px 10px; background: var(--soft); color: var(--on-soft); font-size: .8125rem; font-weight: 600; }
+.student-state { display: inline-flex; align-items: center; margin-top: 4px; border-radius: 999px; padding: 3px 10px; font-size: .8125rem; font-weight: 600; }
+.student-state.is-waiting { background: #fbe9bf; color: #644400; }
+.student-state.is-blocked { background: #f8dcd6; color: #832617; }
+:root[data-theme="dark"] .student-state.is-waiting { background: #4a3a13; color: #ffdf94; }
+:root[data-theme="dark"] .student-state.is-blocked { background: #54261d; color: #ffc4b8; }
+.student-toolbar .slova-select { flex: 0 1 180px; }
+.platform .student-toolbar input { flex-basis: 170px; }
+
+.student-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 15px; border: 0; padding: 0; }
+.student-methods legend { margin-bottom: 7px; padding: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.student-methods label { display: flex; gap: 10px; border: 1px solid var(--field-line); border-radius: 12px; padding: 12px; cursor: pointer; }
+.student-methods label:has(:checked) { border-color: var(--purple); background: var(--soft); color: var(--on-soft); box-shadow: inset 0 0 0 1px var(--purple); }
+.student-methods label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.student-methods input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--purple); }
+.student-methods b, .student-methods small { display: block; }
+.student-methods small { margin-top: 3px; font-size: .8125rem; line-height: 1.4; }
+.student-personal-hint { margin: -6px 0 15px; }
+#studentInviteForm [hidden] { display: none; }
+.student-error { margin: 0; color: #a3301c; font-weight: 600; }
+.student-error:empty { display: none; }
+:root[data-theme="dark"] .student-error { color: #ffb4a5; }
+.student-link { display: flex; gap: 10px; }
+.student-link input { flex: 1; min-width: 0; min-height: 46px; border: 1px solid var(--field-line); border-radius: 10px; padding: 0 12px; background: var(--card); color: var(--ink); font-size: 15px; }
+
+.student-profile-head { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.student-profile-head > div { flex: 1 1 160px; min-width: 0; }
+.student-profile-head strong { display: block; font-size: 1.25rem; overflow-wrap: anywhere; }
+.student-profile-head .avatar { width: 56px; height: 56px; font-size: 1.125rem; }
+.student-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 20px; margin: 18px 0 0; }
+.student-facts dt { color: var(--muted); font-size: .875rem; }
+.student-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.modal-card section h3 { margin: 22px 0 10px; font-size: 1.0625rem; }
+.student-access { margin-top: 20px; border-radius: 14px; padding: 16px; background: var(--soft); color: var(--on-soft); }
+.modal-card .student-access h3 { margin: 0 0 6px; }
+.student-access p { margin: 0 0 12px; }
+.student-access-actions, .student-add-class { display: flex; flex-wrap: wrap; gap: 10px; }
+.student-add-class { margin-top: 12px; }
+.student-add-class .slova-select { flex: 1 1 200px; }
+.student-classes { display: grid; gap: 10px; }
+.student-class { border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.student-class-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.student-class-head > div { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.student-class-head strong, .student-class-head small { display: block; }
+.student-class-head small { margin-top: 3px; color: var(--muted); font-size: .875rem; }
+.student-progress { margin: 12px 0 6px; }
+.student-class progress { width: 100%; height: 8px; border: 0; border-radius: 99px; overflow: hidden; background: var(--track); accent-color: var(--purple); appearance: none; }
+.student-class progress::-webkit-progress-bar { background: var(--track); }
+.student-class progress::-webkit-progress-value { border-radius: 99px; background: var(--purple); }
+.student-class progress::-moz-progress-bar { border-radius: 99px; background: var(--purple); }
+.student-class summary { margin-top: 8px; padding: 8px 0; cursor: pointer; font-weight: 600; }
+.student-class ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.student-class li { display: flex; justify-content: space-between; gap: 12px; }
+.student-class li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.student-lesson-state { flex: none; color: var(--muted); font-size: .875rem; }
+.student-lesson-state.lessonDone { color: var(--purple); font-weight: 700; }
+
+@media (max-width: 700px) {
+    .student-toolbar .segments { display: grid; grid-template-columns: 1fr 1fr; }
+    .student-toolbar .slova-select { flex: 1 1 100%; }
+    .student-row-side { flex: 1 1 100%; max-width: none; justify-content: flex-start; padding-left: 52px; text-align: left; }
+    .student-methods { grid-template-columns: 1fr; }
+    .student-link { flex-direction: column; }
+    .student-link input { flex: none; }
+}

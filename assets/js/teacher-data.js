@@ -45,6 +45,8 @@
         const { data: studentDirectory, error: directoryError } = await client.rpc("student_directory");
         fail(directoryError, "Не удалось загрузить принадлежность учеников. Примените миграцию 20261124_student_scope.sql");
         if (!Array.isArray(studentDirectory)) throw new Error("Некорректный ответ списка учеников.");
+        const { data: studentInvites, error: invitesError } = await client.rpc("pending_student_invites");
+        fail(invitesError, "Не удалось загрузить приглашения учеников. Примените миграцию 20261226090000_student_invites.sql");
         const {data: teacherNames,error: teacherNamesError} = await client.rpc("class_teacher_names");
         fail(teacherNamesError,"Не удалось загрузить имена преподавателей. Примените миграцию 20261126_class_teacher_names.sql");
         if(!Array.isArray(teacherNames)) throw new Error("Некорректный ответ списка преподавателей.");
@@ -96,7 +98,7 @@
                 console.error("Could not initialize teacher workspace settings.", error));
         }
         return {
-            data: { classes, lessons, categoryPresentation: Object.fromEntries(categoriesResult.data.map(c => [c.name,c])), studentDirectory: studentDirectory || [], categories: categoriesResult.data.map((category) => category.name) },
+            data: { classes, lessons, categoryPresentation: Object.fromEntries(categoriesResult.data.map(c => [c.name,c])), studentDirectory: studentDirectory || [], studentInvites: Array.isArray(studentInvites) ? studentInvites : [], categories: categoriesResult.data.map((category) => category.name) },
             migratedLegacy: false,
             workspaceOwnerId: userId,
             role: context.role,
@@ -243,24 +245,36 @@
     async function invokeStudentFunction(client, body) {
         const { data, error } = await client.functions.invoke("invite-student", { body });
         if (error) {
-            let message = error.message || "Не удалось изменить список учеников.";
+            let message = error.message || "Не удалось изменить список учеников.", code = "";
             if (error.context instanceof Response) {
                 const responseText = await error.context.text();
                 try {
                     const responseBody = JSON.parse(responseText);
                     if (responseBody?.error) message = responseBody.error;
+                    code = responseBody?.code || "";
                 } catch {
                     if (responseText) message = responseText;
                 }
             }
-            throw new Error(message);
+            throw Object.assign(new Error(message), { code });
         }
         if (data?.error) throw new Error(data.error);
         return data;
     }
 
-    async function inviteStudent(client, classId, displayName, email) {
-        return invokeStudentFunction(client, { action: "invite", classId, displayName, email });
+    // details: method "link" or "email", displayName, and optionally classId, rosterId, inviteId, studentUserId, scope, teacherId, email.
+    async function inviteStudent(client, details) {
+        return invokeStudentFunction(client, { action: "invite", ...details });
+    }
+
+    async function cancelStudentInvite(client, inviteId) {
+        return invokeStudentFunction(client, { action: "cancel-invite", inviteId });
+    }
+
+    async function loadStudentProgress(client, studentIds) {
+        const { data, error } = await client.from("student_lesson_progress").select("student_id,lesson_id,completed_at").in("student_id", studentIds);
+        fail(error, "Не удалось загрузить прогресс ученика");
+        return data;
     }
 
     async function listExistingStudents(client, classId) {
@@ -454,6 +468,8 @@
         assignLessonsToClass,
         setClassArchived,
         inviteStudent,
+        cancelStudentInvite,
+        loadStudentProgress,
         listExistingStudents,
         addExistingStudent,
         loadLessonProgress,

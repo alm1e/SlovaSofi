@@ -8,22 +8,63 @@
  const host=document.createElement('div');host.innerHTML=renderPreviewActivity({type:'drag-words',content:'a á a',answer:'a / á / a'},0);document.body.append(host);
  try {bindLessonPreviewActions(host);assert(!host.querySelector('.preview-answer-ghost'),'Показан правильный ответ');assert(host.querySelectorAll('.sequence-slot').length===3,'Нет мест для букв');const tile=host.querySelector('.preview-word');tile.click();assert(host.querySelectorAll('.sequence-slot').length===2,'Место не заполнено');tile.click();assert(host.querySelectorAll('.sequence-slot').length===3,'Место не восстановилось');}finally{host.remove();}
  });
- await run('Школьные и личные ученики разделены',()=>{
- const previous=workspaceAccess, savedData=data, savedScope=studentScopeView;
- try{workspaceAccess={...previous,role:'admin'};data={...data,classes:[],studentDirectory:[{id:'school',display_name:'School pupil',student_scope:'school'},{id:'private',display_name:'Private pupil',student_scope:'private'}]};studentScopeView='school';let html=renderStudents();assert(html.includes('School pupil')&&!html.includes('Private pupil'),'Личный ученик виден в школе');studentScopeView='private';html=renderStudents();assert(html.includes('Private pupil')&&!html.includes('School pupil'),'Личная вкладка не отделена');workspaceAccess={...previous,role:'director'};data.studentDirectory=data.studentDirectory.filter(p=>p.student_scope==='school');html=renderStudents();assert(studentScopeView==='school'&&!html.includes('student-scope-edit'),'Директору доступны изменения');}
- finally{workspaceAccess=previous;data=savedData;studentScopeView=savedScope;}
- });
- await run('Администратор открывает принадлежность ученика нажатием кнопки',()=>{
- const before={access:workspaceAccess,user:currentUser,data,view:activeView,scope:studentScopeView};
+ const studentsPage=async(role,fn)=>{
+ const before={access:workspaceAccess,user:currentUser,data,view:activeView,filter:studentFilter,sort:studentSort,query:searchQuery,api:window.teacherWorkspaceApi};const calls=[];
  try{
-  workspaceAccess={...workspaceAccess,role:'admin'};currentUser={id:'qa-admin',email:'admin@example.test',user_metadata:{first_name:'Admin'}};
-  data={...data,classes:[],studentDirectory:[{id:'qa-pupil',display_name:'Pupil',student_scope:'school'}]};activeView='students';studentScopeView='school';render();
-  const button=pageContent.querySelector('[data-action="student-scope-edit"]');assert(button,'Нет кнопки принадлежности');button.click();
-  const form=modalCard.querySelector('#studentScopeForm');assert(!modalBackdrop.hidden&&form,'Окно не открылось');assert(form.elements.teacher.disabled,'Преподаватель доступен для школьного ученика');
-  form.elements.scope.value='private';form.elements.scope.dispatchEvent(new Event('change',{bubbles:true}));assert(!form.elements.teacher.disabled,'Нет выбора преподавателя');assert([...form.elements.teacher.options].some(option=>option.value==='qa-admin'),'Нет администратора среди преподавателей');
+  workspaceAccess={...workspaceAccess,role,permissions:{...workspaceAccess.permissions,manage_classes_students:true}};currentUser={id:'t1',email:'teacher@example.test',user_metadata:{first_name:'Teacher'}};
+  const soon=new Date(Date.now()+864e5).toISOString(),group=(id,name,classScope,studentRecords)=>({id,name,course:'A1',classScope,teacherId:'t1',teacherName:'Teacher',studentRecords,students:studentRecords.map(r=>r.display_name)});
+  data={...data,classes:[group('school','School class','school',[{id:'r1',display_name:'Anna',linked_user_id:'u1'},{id:'r2',display_name:'Nikita',linked_user_id:null}]),group('private','Private class','private',[{id:'r3',display_name:'Boris',linked_user_id:'u2'}])],
+   studentDirectory:[{id:'u1',display_name:'Anna',student_scope:'school',email:'anna@example.test',registered:true,created_at:'2026-12-01T10:00:00Z'},{id:'u2',display_name:'Boris',student_scope:'school',email:'boris@example.test',registered:true,created_at:'2026-12-03T10:00:00Z'},{id:'u3',display_name:'Vera',student_scope:'school',email:'vera@example.test',registered:false,created_at:'2026-12-02T10:00:00Z'}],
+   studentInvites:[{id:'i1',display_name:'Gleb',student_scope:'private',created_at:'2026-12-04T10:00:00Z',expires_at:soon}]};
+  data.lessons.forEach(lesson=>{lesson.classIds=['school'];});const loaded=structuredClone(data);
+  window.teacherWorkspaceApi={loadWorkspace:async()=>({data:structuredClone(loaded)}),listExistingStudents:async()=>[{id:'u3',displayName:'Vera',email:'vera@example.test'}],loadStudentProgress:async(client,ids)=>{calls.push(['progress',ids]);return[{student_id:'r1',lesson_id:data.lessons[0].id,completed_at:'2026-12-05T10:00:00Z'}];},
+   inviteStudent:async(client,details)=>{calls.push(['invite',details]);return{link:'https://school.example/join.html#'+'a'.repeat(64),expiresAt:soon};},addExistingStudent:async(client,classId,id)=>{calls.push(['existing',classId,id]);},cancelStudentInvite:async(client,id)=>{calls.push(['cancel',id]);}};
+  activeView='students';studentFilter='all';studentSort='name';searchQuery='';render();
+  await fn({calls,names:()=>[...pageContent.querySelectorAll('.student-name')].map(el=>el.textContent).join(),press:selector=>{const el=document.querySelector(selector);assert(el,'Нет '+selector);el.click();},wait:()=>new Promise(r=>setTimeout(r,20)),
+   set:(name,value)=>{const field=modalCard.querySelector('form').elements[name];field.value=value;(field.length&&!field.options?field[0]:field).dispatchEvent(new Event('change',{bubbles:true}));}});
+ }finally{closeModal();workspaceAccess=before.access;currentUser=before.user;data=before.data;activeView=before.view;studentFilter=before.filter;studentSort=before.sort;searchQuery=before.query;window.teacherWorkspaceApi=before.api;}
+ };
+ await run('Ученики делятся на школьных, личных и без класса',()=>studentsPage('teacher',async({names,press})=>{
+  assert(names()==='Anna,Boris,Gleb,Nikita,Vera','Все: '+names());
+  press('[data-action="student-filter"][data-id="school"]');assert(names()==='Anna,Nikita,Vera','Школьные: '+names());
+  press('[data-action="student-filter"][data-id="private"]');assert(names()==='Boris,Gleb','Личные: '+names());
+  press('[data-action="student-filter"][data-id="none"]');assert(names()==='Gleb,Vera','Без класса: '+names());
+  press('[data-action="student-filter"][data-id="all"]');const sort=pageContent.querySelector('[data-student-sort]');sort.value='date';sort.dispatchEvent(new Event('change',{bubbles:true}));assert(names().startsWith('Gleb,Boris,Vera,Anna'),'Новые: '+names());
+ }));
+ await run('Директору не предлагают личных учеников и личные отметки',()=>studentsPage('director',async({press})=>{
+  assert(!pageContent.querySelector('[data-id="private"]')&&!pageContent.querySelector('[data-id="school"]'),'Лишние вкладки');press('[data-action="add-student"]');assert(!modalCard.querySelector('[name="scope"]')&&!modalCard.querySelector('[name="teacherId"]'),'Директор может выбрать личного ученика');
+ }));
+ await run('Ученика добавляют из раздела «Ученики» ссылкой и письмом',()=>studentsPage('teacher',async({calls,press,wait,set})=>{
+  press('[data-action="add-student"]');const form=modalCard.querySelector('form'),send=()=>form.requestSubmit(),error=()=>modalCard.querySelector('[data-student-error]').textContent;
+  assert(form.querySelector('[data-email-field]').hidden,'Почта видна для ссылки');send();assert(error(),'Пустое имя принято');
+  form.elements.displayName.value='Dana';send();assert(error()&&!calls.length,'Не спросили, чей ученик');
+  set('scope','private');assert(!form.querySelector('[data-personal-hint]').hidden,'Нет пояснения о директоре');send();await wait();
+  assert(calls[0][1].method==='link'&&calls[0][1].scope==='private'&&!calls[0][1].classId,'Неверный запрос: '+JSON.stringify(calls[0]));
+  assert(modalCard.querySelector('.student-link input').value.includes('/join.html#'),'Ссылка не показана');
+  openStudentInvite();const second=modalCard.querySelector('form');second.elements.displayName.value='Dana';set('classId','school');assert(second.querySelector('[data-owner-field]').hidden,'Принадлежность решает класс');
+  second.querySelector('[value="email"]').click();assert(!second.querySelector('[data-email-field]').hidden,'Нет поля почты');second.elements.email.value='wrong';second.requestSubmit();assert(calls.length===1,'Неверная почта отправлена');
+  second.elements.email.value='Dana@Example.test';second.requestSubmit();await wait();assert(calls[1][1].email==='dana@example.test'&&calls[1][1].classId==='school'&&modalBackdrop.hidden,'Письмо: '+JSON.stringify(calls[1]));
+ }));
+ await run('Имя без аккаунта получает доступ в своём классе',()=>studentsPage('teacher',async({calls,press,wait})=>{
+  press('[data-action="student-access"][data-id="row:r2"]');const form=modalCard.querySelector('form');assert(form.elements.displayName.value==='Nikita'&&form.elements.displayName.readOnly,'Имя не подставлено');form.requestSubmit();await wait();
+  assert(calls[0][1].rosterId==='r2'&&calls[0][1].classId==='school','Не та строка: '+JSON.stringify(calls[0]));
+ }));
+ await run('Карточка ученика показывает данные, классы и прогресс',()=>studentsPage('teacher',async({calls,press,wait})=>{
+  press('[data-open-student="u1"]');await wait();assert(modalCard.textContent.includes('anna@example.test')&&calls[0][1].join()==='r1','Нет данных');
+  assert(modalCard.querySelector('progress').value===1&&modalCard.querySelector('.lessonDone'),'Нет прогресса');assert(!modalCard.querySelector('.student-access'),'Доступ уже есть');
+  modalCard.querySelector('[data-free-class]').value='private';press('[data-join-class]');await wait();assert(calls.some(c=>c.join()==='existing,private,u1'),'Не добавлен в класс');
+  press('[data-profile-class="school"]');assert(modalBackdrop.hidden&&activeView==='lessons'&&activeClassFilter==='school','Класс не открылся');activeClassFilter='';
+  openStudentProfile('invite:i1');press('[data-cancel-invite]');await wait();assert(calls.at(-1).join()==='cancel,i1','Приглашение не отменено');
+  openStudentProfile('u3');press('[data-access="email"]');await wait();assert(calls.at(-1)[1].studentUserId==='u3'&&calls.at(-1)[1].method==='email','Письмо не повторено');
+ }));
+ await run('В окне класса больше нельзя записать ученика только по имени',()=>studentsPage('teacher',async()=>{
+  openClassEditor();assert(!modalCard.querySelector('[name="students"]'),'Осталось поле имён');openClassEditor(data.classes[0]);assert(!modalCard.querySelector('#addClassStudent')&&modalCard.querySelectorAll('[data-student-row]').length===2,'Редактор класса');
+ }));
+ await run('Администратор открывает принадлежность ученика из карточки',()=>studentsPage('admin',async({press})=>{
+  openStudentProfile('u1');press('[data-profile-scope]');const form=modalCard.querySelector('#studentScopeForm');assert(!modalBackdrop.hidden&&form,'Окно не открылось');assert(form.elements.teacher.disabled,'Преподаватель доступен для школьного ученика');
+  form.elements.scope.value='private';form.elements.scope.dispatchEvent(new Event('change',{bubbles:true}));assert(!form.elements.teacher.disabled,'Нет выбора преподавателя');assert([...form.elements.teacher.options].some(option=>option.value==='t1'),'Нет преподавателя');
   modalCard.querySelector('[data-close]').click();assert(modalBackdrop.hidden,'Окно не закрылось');
- }finally{closeModal();workspaceAccess=before.access;currentUser=before.user;data=before.data;activeView=before.view;studentScopeView=before.scope;}
- });
+ }));
  await run('Перестановка уроков и открытие загрузки обложки',async()=>{
  const before={data,client:window.supabaseClient,view:activeView,unit:selectedLessonUnit,filter:activeClassFilter,query:searchQuery};const calls=[];
  try{reset();const first=structuredClone(data.lessons[0]),second={...structuredClone(first),id:'qa-second',title:'Second'};first.unit=second.unit='A1';data.lessons=[first,second];data.categoryPresentation={A1:{lesson_order:[first.id,second.id]}};window.supabaseClient={rpc:async(name,payload)=>{calls.push({name,payload});return{error:null};}};

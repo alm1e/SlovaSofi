@@ -1815,7 +1815,7 @@ function renderClasses() {
         return `<article class="class-card" data-open-class-id="${escapeHtml(item.id)}">
             <div class="class-card-top"><span class="class-card-avatar ${classTone(item.id)}" aria-hidden="true">${escapeHtml(item.name.slice(0, 2).toUpperCase())}</span><div><h2><button type="button" class="class-card-title" data-action="class-lessons" data-id="${escapeHtml(item.id)}">${escapeHtml(item.name)}</button></h2><p>${escapeHtml(formatCourse(item.course))} · ${escapeHtml(classScopeText(item.classScope || "private"))}</p></div>${menu}</div>
             <p class="class-teacher-line">${t("classes.teacherLabel")}: <strong>${escapeHtml(item.teacherName || userDisplayName(currentUser))}</strong>${presenceBadge(item.teacherId)}</p>
-            ${students.length ? `<details class="class-roster"><summary><span class="class-roster-faces" aria-hidden="true">${students.slice(0, 4).map((student) => `<span>${initials(student.name)}</span>`).join("")}</span><span>${countLabel(students.length, "student")}</span></summary><ul class="class-roster-list">${students.map((student) => `<li><span class="class-student-avatar" aria-hidden="true">${initials(student.name)}</span><span class="class-roster-student-name">${escapeHtml(student.name)}</span>${presenceBadge(student.userId)}</li>`).join("")}</ul></details>` : `<p class="class-roster-empty">${t("classes.noStudents")}</p>`}
+            ${students.length ? `<details class="class-roster"><summary><span class="class-roster-faces" aria-hidden="true">${students.slice(0, 4).map((student) => `<span>${initials(student.name)}</span>`).join("")}</span><span>${countLabel(students.length, "student")}</span></summary><ul class="class-roster-list">${students.map((student) => `<li><span class="class-student-avatar" aria-hidden="true">${initials(student.name)}</span><span class="class-roster-student-name">${escapeHtml(student.name)}</span>${student.userId ? presenceBadge(student.userId) : `<span class="student-state is-blocked">${studentText("noAccess")}</span>`}</li>`).join("")}</ul></details>` : `<p class="class-roster-empty">${t("classes.noStudents")}</p>`}
             ${item.archivedAt ? "" : `<p class="class-next">${shellText("nextClass")}<strong>${escapeHtml(nextLesson || shellText("noNextClass"))}</strong></p>`}
             <div class="class-card-buttons">${canOpenLessons ? `<button type="button" class="button" data-action="class-lessons" data-id="${escapeHtml(item.id)}">${shellText("classLessons")}</button>` : ""}${canManageClasses && !item.archivedAt ? `<button type="button" class="button secondary" data-action="invite-student" data-id="${escapeHtml(item.id)}">${shellText("addStudent")}</button>` : ""}</div></article>`;
     };
@@ -2067,24 +2067,6 @@ function openCategoryEditor() {
         }
     });
 }
-let studentScopeView = "school";
-function renderStudents() {
-    if (workspaceAccess.role === "director") studentScopeView = "school";
-    const canManageClasses = hasPermission("manage_classes_students");
-    const memberships = data.classes.flatMap((item) => item.studentRecords?.length
-        ? item.studentRecords.map((student) => ({ name: student.display_name, className: item.name, id: student.id, userId: student.linked_user_id }))
-        : item.students.map((name, index) => ({ name, className: item.name, id: `${item.id}-${index}`, userId: null })));
-    const directory = data.studentDirectory || [];
-    const students = directory.filter(p => p.student_scope === studentScopeView).map(p => {
-        const rows = memberships.filter(row => row.userId === p.id);
-        return {name: rows[0]?.name || p.display_name || "Ученик", className: [...new Set(rows.map(row => row.className))].join(", "), id:p.id, userId:p.id};
-    }).concat(studentScopeView === "school" ? memberships.filter(row => !row.userId) : []);
-    const filtered = students.filter((student) => `${student.name} ${student.className}`.toLowerCase().includes(searchQuery.toLowerCase()));
-    return `<div class="section-heading"><div><h1>${t("students.title")}</h1><p>${t("students.description")}</p></div>${canManageClasses ? `<button class="button secondary" data-view-link="classes">${t("students.manage")}</button>` : ""}</div>
-        <div class="list-toolbar">${workspaceAccess.role !== "director" ? segments("student-scope-view", [["school", shellText("schoolStudents"), studentScopeView === "school"], ["private", shellText("privateStudents"), studentScopeView === "private"]]) : ""}<input type="search" data-search placeholder="${t("students.search")}" value="${escapeHtml(searchQuery)}" aria-label="${t("students.search")}"><span class="hint">${t("students.total", { count: students.length })}</span></div>
-        <div class="student-list">${filtered.length ? filtered.map((student) => `<div class="student-row"><span class="avatar">${escapeHtml(student.name.split(" ").map((part) => part[0]).join("").slice(0, 2))}</span><div class="student-row-main"><strong>${escapeHtml(student.name)}</strong><small>${t("students.role")}</small>${presenceBadge(student.userId)}</div><span class="class-label">${escapeHtml(student.className || t("class.noClass"))}</span>${workspaceAccess.role === 'admin' && student.userId ? `<button type="button" class="button secondary small" data-action="student-scope-edit" data-id="${escapeHtml(student.userId)}">${shellText("belonging")}</button>` : ''}</div>`).join("") : emptyMessage(t("students.notFound"), t("students.notFoundHint"))}</div>`;
-}
-
 function openStudentScopeForm(id) {
     if (workspaceAccess.role !== "admin") return;
     const student = data.studentDirectory?.find(p => p.id === id);
@@ -2913,6 +2895,7 @@ function emptyMessage(title, description) {
 
 function bindPageActions() {
     bindCalendar();
+    bindStudentsPage();
     pageContent.querySelectorAll("[data-open-class-id]").forEach((card) => card.addEventListener("click", (event) => {
         if (event.target.closest("[data-action],button,a,input,select,textarea,details,[role='button']")) return;
         handleAction("class-lessons", card.dataset.openClassId);
@@ -2953,8 +2936,7 @@ function handleAction(action, id) {
     if (action === "new-class") { classArchiveView = false; openClassEditor(); }
     if (action === "invite-student") openStudentInvite(data.classes.find((item) => item.id === id));
     if (action === "edit-class") openClassEditor(data.classes.find((item) => item.id === id));
-    if (action === "student-scope-view") { studentScopeView = id === "private" && workspaceAccess.role !== "director" ? "private" : "school"; render(); }
-    if (action === "student-scope-edit") openStudentScopeForm(id);
+    handleStudentAction(action, id);
     if (action === "delete-class") deleteClass(id);
     if (action === "class-archive-view") { classArchiveView = id === "archive"; searchQuery = ""; render(); }
     if (action === "archive-class") setClassArchived(id, true);
@@ -3004,9 +2986,9 @@ function modalHeader(title) {
 
 function classScopeText(key) {
     const labels = SlovaI18n.locales({
-        ua: { label: "Тип класу", school: "Клас школи", private: "Особистий клас", hint: "Директор бачить лише класи школи. Змінити тип наявного класу може адміністратор." },
-        ru: { label: "Тип класса", school: "Класс школы", private: "Личный класс", hint: "Директор видит только классы школы. Изменить тип существующего класса может администратор." },
-        en: { label: "Class type", school: "School class", private: "Personal class", hint: "Directors only see school classes. Only the administrator can change an existing class type." }
+        ua: { label: "Тип класу", school: "Клас школи", private: "Особистий клас" },
+        ru: { label: "Тип класса", school: "Класс школы", private: "Личный класс" },
+        en: { label: "Class type", school: "School class", private: "Personal class" }
     });
     return (labels[currentLanguage] || labels.en)[key];
 }
@@ -3023,11 +3005,11 @@ function openClassEditor(item) {
     openModal(`${modalHeader(item ? t("modal.editClass") : t("modal.newClass"))}
         <form id="classForm">
             <div class="form-field"><label for="className">${t("field.className")}</label><input id="className" name="name" required maxlength="80" value="${escapeHtml(item?.name || "")}" placeholder="${t("field.exampleClass")}"></div>
-            <div class="form-field"><label for="classScope">${classScopeText("label")}</label><select id="classScope" name="classScope" ${workspaceAccess.role === "director" || (item && workspaceAccess.role !== "admin") ? "disabled" : ""}><option value="school" ${item?.classScope !== "private" ? "selected" : ""}>${classScopeText("school")}</option><option value="private" ${item?.classScope === "private" ? "selected" : ""}>${classScopeText("private")}</option></select><span class="hint">${classScopeText("hint")}</span></div>
+            <div class="form-field"><label for="classScope">${classScopeText("label")}</label><select id="classScope" name="classScope" ${workspaceAccess.role === "director" || (item && workspaceAccess.role !== "admin") ? "disabled" : ""}><option value="school" ${item?.classScope !== "private" ? "selected" : ""}>${classScopeText("school")}</option><option value="private" ${item?.classScope === "private" ? "selected" : ""}>${classScopeText("private")}</option></select></div>
             <div class="form-field"><label for="classCourse">${t("field.course")}</label><input id="classCourse" name="course" maxlength="80" value="${escapeHtml(item?.course || "")}" placeholder="${t("field.exampleCourse")}"></div>
             ${item
-                ? `<div class="form-field"><label>${t("field.students")}</label><div class="class-student-edit-list">${studentRecords.map(studentRowMarkup).join("")}</div><button class="text-link" id="addClassStudent" type="button">${t("action.addStudent")}</button><span class="hint">${t("field.studentsHint")}</span></div>`
-                : `<div class="form-field"><label for="classStudents">${t("field.students")}</label><textarea id="classStudents" name="students" placeholder="${t("field.studentsPlaceholder")}"></textarea><span class="hint">${t("field.studentsHint")}</span></div>`}
+                ? `<div class="form-field"><label>${t("field.students")}</label><div class="class-student-edit-list">${studentRecords.map(studentRowMarkup).join("")}</div><span class="hint">${studentText("editClassHint")}</span></div>`
+                : `<p class="hint">${studentText("newClassHint")}</p>`}
             <div class="modal-actions"><button type="button" class="button secondary" data-close>${t("action.cancel")}</button><button class="button" type="submit">${item ? t("action.save") : t("action.createClass")}</button></div>
         </form>`);
     refreshModal = () => openClassEditor(item);
@@ -3036,10 +3018,6 @@ function openClassEditor(item) {
     const studentRows = formElement.querySelector(".class-student-edit-list");
     studentRows?.addEventListener("click", (event) => {
         if (event.target.closest("[data-remove-student]")) event.target.closest("[data-student-row]").remove();
-    });
-    modalCard.querySelector("#addClassStudent")?.addEventListener("click", () => {
-        studentRows.insertAdjacentHTML("beforeend", studentRowMarkup());
-        studentRows.lastElementChild.querySelector("input").focus();
     });
     formElement.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -3053,8 +3031,7 @@ function openClassEditor(item) {
                 id: row.querySelector("input").dataset.studentId,
                 display_name: row.querySelector("input").value.trim()
             })).filter((student) => student.display_name)
-            : String(form.get("students")).split(",").map((student) => student.trim()).filter(Boolean)
-                .map((display_name) => ({ id: crypto.randomUUID(), display_name }));
+            : [];
         const updated = {
             id: item?.id || crypto.randomUUID(),
             teacherId: item?.teacherId || currentUser?.id,
@@ -3077,124 +3054,7 @@ function openClassEditor(item) {
         closeModal();
         render();
         showToast(item ? t("toast.classUpdated") : t("toast.classCreated"));
-    });
-}
-
-function openStudentInvite(group) {
-    if (!group || !hasPermission("manage_classes_students")) return;
-    openModal(`${modalHeader(t("studentInvite.title"))}
-        <form id="studentInviteForm">
-            <div class="block-tabs" role="tablist" aria-label="${t("studentInvite.title")}">
-                <button class="block-tab active" type="button" role="tab" aria-selected="true" data-student-mode="new">${t("studentInvite.newMode")}</button>
-                <button class="block-tab" type="button" role="tab" aria-selected="false" data-student-mode="existing">${t("studentInvite.existingMode")}</button>
-            </div>
-            <div data-student-fields="new">
-                <div class="form-field"><label for="studentInviteName">${t("studentInvite.name")}</label><input id="studentInviteName" name="displayName" required maxlength="120" autocomplete="name"></div>
-                <div class="form-field"><label for="studentInviteEmail">${t("studentInvite.email")}</label><input id="studentInviteEmail" name="email" type="email" required maxlength="254" autocomplete="email"></div>
-                <p class="assignment-hint">${t("studentInvite.hint")}</p>
-            </div>
-            <div data-student-fields="existing" hidden>
-                <div class="form-field"><label for="existingStudentSelect">${t("studentInvite.selectExisting")}</label>
-                    <select id="existingStudentSelect" name="studentUserId" disabled><option value="">${t("studentInvite.loadingExisting")}</option></select>
-                </div>
-                <p class="assignment-hint">${t("studentInvite.existingHint")}</p>
-                <p class="hint" data-existing-student-status>${t("studentInvite.loadingExisting")}</p>
-            </div>
-            <p class="assignment-hint">${t("studentInvite.targetClass", { name: escapeHtml(group.name) })}</p>
-            <div class="modal-actions"><button type="button" class="button secondary" data-close>${t("action.cancel")}</button><button class="button" type="submit">${t("studentInvite.send")}</button></div>
-        </form>`);
-    refreshModal = () => openStudentInvite(group);
-    enhanceSelects(modalCard);
-    modalCard.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", closeModal));
-    const formElement = modalCard.querySelector("#studentInviteForm");
-    const nameInput = formElement.querySelector("#studentInviteName");
-    const emailInput = formElement.querySelector("#studentInviteEmail");
-    const existingSelect = formElement.querySelector("#existingStudentSelect");
-    const existingStatus = formElement.querySelector("[data-existing-student-status]");
-    const submitButton = formElement.querySelector('[type="submit"]');
-    let mode = "new";
-    formElement.querySelectorAll("[data-student-mode]").forEach((button) => button.addEventListener("click", () => {
-        mode = button.dataset.studentMode;
-        formElement.querySelectorAll("[data-student-mode]").forEach((tab) => {
-            const selected = tab.dataset.studentMode === mode;
-            tab.classList.toggle("active", selected);
-            tab.setAttribute("aria-selected", String(selected));
-        });
-        formElement.querySelectorAll("[data-student-fields]").forEach((fields) => {
-            fields.hidden = fields.dataset.studentFields !== mode;
-        });
-        nameInput.required = mode === "new";
-        emailInput.required = mode === "new";
-        existingSelect.required = mode === "existing" && !existingSelect.disabled;
-        submitButton.textContent = t(mode === "new" ? "studentInvite.send" : "studentInvite.addExisting");
-        submitButton.disabled = mode === "existing" && existingSelect.disabled;
-    }));
-    formElement.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (mode === "existing" && !existingSelect.value) {
-            showToast(t("studentInvite.noExisting"));
-            return;
-        }
-        const form = new FormData(event.currentTarget);
-        const displayName = String(form.get("displayName")).trim();
-        const email = String(form.get("email")).trim().toLowerCase();
-        const studentUserId = String(form.get("studentUserId") || "");
-        if (!currentUser || !window.teacherWorkspaceApi) {
-            showToast(t("profile.login"));
-            return;
-        }
-        submitButton.disabled = true;
-        try {
-            if (mode === "existing") {
-                await window.teacherWorkspaceApi.addExistingStudent(window.supabaseClient, group.id, studentUserId);
-            } else {
-                await window.teacherWorkspaceApi.inviteStudent(window.supabaseClient, group.id, displayName, email);
-            }
-            const workspace = await window.teacherWorkspaceApi.loadWorkspace(window.supabaseClient, currentUser.id);
-            data = workspace.data;
-            workspaceAccess = {
-                workspaceOwnerId: workspace.workspaceOwnerId,
-                role: workspace.role,
-                permissions: workspace.permissions,
-                staff: workspace.staff
-            };
-            closeModal();
-            render();
-            showToast(t(mode === "existing" ? "toast.studentAdded" : "toast.studentInvited"));
-        } catch (error) {
-            console.error("Could not update students in the selected class.", error);
-            showToast(`${t(mode === "existing" ? "toast.studentAddError" : "toast.studentInviteError")} ${error.message}`);
-            submitButton.disabled = false;
-        }
-    });
-    if (!currentUser || !window.teacherWorkspaceApi) {
-        existingStatus.textContent = t("profile.login");
-        return;
-    }
-    window.teacherWorkspaceApi.listExistingStudents(window.supabaseClient, group.id).then((students) => {
-        const currentMemberships = group.studentRecords || [];
-        const currentStudentIds = new Set(currentMemberships.map((student) => student.linked_user_id).filter(Boolean));
-        const currentLinkedEmails = new Set(currentMemberships
-            .filter((student) => student.linked_user_id)
-            .map((student) => student.email?.trim().toLowerCase())
-            .filter(Boolean));
-        const available = students.filter((student) => {
-            const email = String(student.email || "").trim().toLowerCase();
-            return !currentStudentIds.has(student.id) && !currentLinkedEmails.has(email);
-        });
-        existingSelect.innerHTML = `<option value="">${t("studentInvite.selectExisting")}</option>${available.map((student) => `<option value="${escapeHtml(student.id)}">${escapeHtml(student.displayName)} · ${escapeHtml(student.email)}</option>`).join("")}`;
-        existingSelect.disabled = !available.length;
-        enhancedSelectRefreshers.get(existingSelect)?.();
-        existingStatus.textContent = available.length ? "" : students.length ? t("studentInvite.noneAvailable") : t("studentInvite.noExisting");
-        existingSelect.required = mode === "existing" && Boolean(available.length);
-        if (mode === "existing") submitButton.disabled = !available.length;
-    }).catch((error) => {
-        console.error("Could not load the existing student directory.", error);
-        existingSelect.innerHTML = `<option value="">${t("studentInvite.noExisting")}</option>`;
-        existingSelect.disabled = true;
-        enhancedSelectRefreshers.get(existingSelect)?.();
-        existingStatus.textContent = `${t("toast.studentListError")} ${error.message}`;
-        if (mode === "existing") submitButton.disabled = true;
+        if (!item) openStudentInvite(data.classes.find((group) => group.id === updated.id) || updated);
     });
 }
 
