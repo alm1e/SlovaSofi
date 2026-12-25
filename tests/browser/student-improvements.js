@@ -68,6 +68,26 @@
             const last=qaRequests.slice(before).filter(request=>request.action==='submit').at(-1);
             assert(JSON.stringify(last?.response)===JSON.stringify(['list','brat','fotky','rodičia','rodičia']),'The saved answer did not match the filled gaps');
         });
+        await run('Welcome banner and counters are shown and translated on the first page',async()=>{
+            qaReset();const before=language;
+            try{
+                openedLesson=null;selectedLessonId='';activeView='classes';const headings=new Set();
+                for(const code of ['ua','ru','en','sk','kk']){
+                    language=code;render();await new Promise(requestAnimationFrame);
+                    const hero=pageContent.querySelector('.student-home > .profile-hero'),cards=[...pageContent.querySelectorAll('.profile-stats .stat-card')];
+                    assert(hero&&cards.length===3,'Banner or counters are missing: '+code);
+                    assert(pageContent.querySelectorAll('h1').length===1&&!/undefined|\{name\}/.test(hero.textContent),'Broken greeting: '+code);
+                    assert(hero.querySelector('p').textContent===user.email,'Account e-mail is missing: '+code);
+                    assert(cards[1].querySelector('strong').textContent===String(lessons.length),'Wrong number of lessons');
+                    assert(new Set(cards.map(card=>Math.round(card.getBoundingClientRect().top))).size===1,'Counters are not in one row: '+code);
+                    assert(cards.every(card=>card.scrollWidth<=card.clientWidth+1||getComputedStyle(card).overflow==='hidden'),'Counter text is cut off: '+code);
+                    assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Banner widens the page: '+code);
+                    if(code==='sk'||code==='kk')assert(!pageContent.textContent.includes('No homework'),'Homework is not translated: '+code);
+                    headings.add(hero.querySelector('h1').textContent);
+                }
+                assert(headings.size===5,'Greeting is not translated');
+            }finally{language=before;qaReset();}
+        });
         await run('Cancellation rules open on the first page in every language without overflow',async()=>{
             qaReset();const before=language,rules=()=>pageContent.querySelector('[data-cancellation-rules]');
             assert(!rules(),'Rules appear inside a lesson');
@@ -78,7 +98,7 @@
                 await new Promise(resolve=>setTimeout(resolve,50));
                 const titles=new Set();
                 for(const code of ['ua','ru','en','sk','kk'])for(const open of [true,false]){
-                    language=code;rulesOpen=open;render();await new Promise(requestAnimationFrame);
+                    language=code;rules().open=open;await new Promise(resolve=>setTimeout(resolve,20));render();await new Promise(requestAnimationFrame);
                     const box=rules().getBoundingClientRect();
                     assert(rules().open===open,'Redrawing the page changed the rules');
                     titles.add(rules().querySelector('h2').textContent);
@@ -91,7 +111,7 @@
                     if(open)await new Promise(resolve=>setTimeout(resolve,20));
                 }
                 assert(titles.size===5,'Rules title is not translated');
-            }finally{language=before;rulesOpen=false;qaReset();}
+            }finally{language=before;if(rules())rules().open=false;await new Promise(resolve=>setTimeout(resolve,20));qaReset();}
         });
         await run('No student horizontal overflow and section toggle fits',()=>{qaReset('open-answer');const width=document.documentElement.clientWidth;assert(document.documentElement.scrollWidth<=width+1,'Page overflow');const toggle=pageContent.querySelector('[data-toggle-student-sections]');if(innerWidth<=700)assert(toggle.getBoundingClientRect().height>=44,'Small touch control');});
         draftSaveTimers.forEach(clearTimeout);draftSaveTimers.clear();pendingDrafts.clear();return results;

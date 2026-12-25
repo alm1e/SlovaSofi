@@ -1,4 +1,4 @@
-// The school's cancellation rules, shown on the first page of the student's cabinet. Text between asterisks is highlighted.
+// The school's cancellation rules, shown on the first page of both cabinets: students, teachers, directors and administrators. Text between asterisks is highlighted.
 globalThis.SlovaRules = (() => {
     const texts = {
         ua: {
@@ -148,7 +148,13 @@ globalThis.SlovaRules = (() => {
         }
     };
 
-    function render(language, open = false) {
+    // Pages are redrawn when data changes; the rules stay open while someone is reading them.
+    let open = false;
+    globalThis.document?.addEventListener("toggle", (event) => {
+        if (event.target.matches?.("[data-cancellation-rules]")) open = event.target.open;
+    }, true);
+
+    function render(language) {
         const copy = texts[language] || texts.en;
         const line = (key) => copy[key].replace(/\*(.+?)\*/g, "<em>$1</em>");
         const step = (key, payment, mark = "") => `<li class="rules-step rules-step-${key}">

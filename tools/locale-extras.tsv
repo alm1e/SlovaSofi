@@ -39,3 +39,39 @@ Add markers to the picture.	Pridajte značky na obrázok.	Суретке бел�
 Add words and translations.	Pridajte slová a preklady.	Сөздер мен аудармаларды қосыңыз.
 Completed classes appear here. Students cannot open their lessons, but answers are kept.	Tu budú ukončené triedy. Žiaci nemajú prístup k ich lekciám, ale odpovede zostávajú uložené.	Аяқталған сыныптар осында болады. Оқушылар олардың сабақтарын аша алмайды, бірақ жауаптары сақталады.
 Class archived. Students can no longer open its lessons.	Trieda bola archivovaná. Žiaci už nemajú prístup k jej lekciám.	Сынып мұрағатқа жылжытылды. Оқушылар оның сабақтарын енді аша алмайды.
+Assign homework	Zadať domácu úlohu	Үй тапсырмасын беру
+Due	Odovzdať do	Тапсыру мерзімі
+No homework assigned yet.	Zatiaľ nemáte žiadne domáce úlohy.	Әзірге үй тапсырмасы жоқ.
+First assign a lesson with a populated homework section to this class.	Najprv triede priraďte lekciu s vyplnenou časťou domácej úlohy.	Алдымен сыныпқа үй тапсырмасы бөлімі толтырылған сабақты тағайындаңыз.
+Not started	Nezačaté	Басталмаған
+In progress	Prebieha	Орындалуда
+Reviewed	Skontrolované	Тексерілді
+Overdue	Po termíne	Мерзімі өтті
+Open homework	Otvoriť domácu úlohu	Үй тапсырмасын ашу
+Submit for review	Odoslať na kontrolu	Тексеруге жіберу
+Teacher feedback	Komentár učiteľa	Мұғалімнің пікірі
+Mark reviewed	Označiť ako skontrolované	Тексерілді деп белгілеу
+Open answers	Otvoriť odpovede	Жауаптарды ашу
+Change deadline	Zmeniť termín	Мерзімді өзгерту
+Could not complete the action. Please try again.	Akciu sa nepodarilo dokončiť. Skúste to znova.	Әрекет орындалмады. Қайталап көріңіз.
+Retry	Skúsiť znova	Қайталау
+The student changed or resubmitted this work. Refresh the list before reviewing.	Žiak prácu zmenil alebo znova odoslal. Pred kontrolou obnovte zoznam.	Оқушы жұмысты өзгертті немесе қайта жіберді. Тексеру алдында тізімді жаңартыңыз.
+Awaiting review	Čaká na kontrolu	Тексеруді күтуде
+Homework submitted.	Domáca úloha bola odoslaná.	Үй тапсырмасы жіберілді.
+Saved.	Uložené.	Сақталды.
+Homework can still be submitted after the deadline.	Úlohu možno odoslať aj po termíne.	Үй тапсырмасын мерзімінен кейін де жіберуге болады.
+No comment	Bez komentára	Пікір жоқ
+Saving answer…	Odpoveď sa ukladá…	Жауап сақталуда…
+Answers saved	Odpovede sú uložené	Жауаптар сақталды
+Answers have not been saved to the server yet.	Odpovede ešte nie sú uložené na serveri.	Жауаптар серверге әлі сақталған жоқ.
+Retry saving	Skúsiť uložiť znova	Қайта сақтау
+The browser could not keep a backup. Keep this tab open until saving succeeds.	Prehliadač nemohol vytvoriť zálohu. Nezatvárajte túto kartu, kým sa odpovede neuložia.	Браузер сақтық көшірме жасай алмады. Сақталғанша бұл қойындыны жаппаңыз.
+This device has unsaved answers. Restoring replaces the corresponding answers in this lesson.	V tomto zariadení sú neuložené odpovede. Obnovenie nahradí príslušné odpovede v lekcii.	Бұл құрылғыда сақталмаған жауаптар бар. Қалпына келтіру сабақтағы тиісті жауаптарды ауыстырады.
+Restore answers	Obnoviť odpovede	Жауаптарды қалпына келтіру
+Download answer backup	Stiahnuť kópiu odpovedí	Жауаптардың көшірмесін жүктеу
+Delete backup	Odstrániť kópiu	Көшірмені жою
+Your teacher changed this lesson. Download your answers to keep a copy; they cannot be restored to the new version.	Učiteľ lekciu zmenil. Svoje odpovede si môžete stiahnuť, do novej verzie sa však nedajú obnoviť.	Мұғалім сабақты өзгертті. Жауаптарыңызды жүктеп алуға болады, бірақ жаңа нұсқаға қалпына келтіру мүмкін емес.
+Answers saved to server	Odpovede sú uložené na serveri	Жауаптар серверге сақталды
+Saving to server…	Ukladá sa na server…	Серверге сақталуда…
+No server confirmation. Your answer is saved on this device and will be sent when the connection returns.	Server uloženie nepotvrdil. Odpoveď je uložená v tomto zariadení a odošle sa po obnovení pripojenia.	Сервер растаған жоқ. Жауабыңыз осы құрылғыда сақталды және байланыс қалпына келгенде жіберіледі.
+Not saved to server; device backup is unavailable. Keep this tab open.	Neuložené na serveri a zálohu v zariadení sa nepodarilo vytvoriť. Nezatvárajte túto kartu.	Серверге сақталмады, құрылғыда көшірме жасау мүмкін болмады. Бұл қойындыны жаппаңыз.

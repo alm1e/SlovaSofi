@@ -80,3 +80,9 @@ test("occurrences respect the requested display range", () => {
     const later = new Date("2026-10-20T00:00:00");
     assert.deepEqual(Array.from(occurrences([event("daily")], later, to), (item) => item.occurrenceAt.getDate()), [20, 21, 22, 23]);
 });
+
+test("a cancelled day disappears while the other days stay", () => {
+    const cancelled = { ...event("custom", [1, 3, 5]), excluded_dates: ["2026-10-19"] };
+    assert.deepEqual(Array.from(occurrences([cancelled], from, to), (item) => item.occurrenceAt.getDate()), [16, 21, 23]);
+    assert.equal(occurrences([{ ...event("none"), excluded_dates: ["2026-10-16"] }], from, to).length, 1);
+});

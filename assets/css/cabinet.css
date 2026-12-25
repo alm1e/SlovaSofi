@@ -83,6 +83,9 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 :root:root .platform :is(.sidebar, .tab-bar) .nav-item .nav-icon { background: none; color: inherit; }
 :root:root .platform .nav-item.active::before { background: var(--side-mark); }
 :root:root .platform .sidebar .teacher-mini { border-color: var(--side-divider); }
+:root:root .platform .sidebar .teacher-mini.profile-trigger:is(:hover, [aria-expanded="true"]) { border-radius: 13px; background: var(--side-hover); }
+:root:root .platform .sidebar .teacher-mini.profile-trigger:focus-visible { border-radius: 13px; outline: 3px solid var(--side-brand); outline-offset: 2px; }
+.platform .rules-section { margin-bottom: 24px; }
 :root:root .platform :is(.panel, .class-card, .course-lesson-list, .stat-card, .unit-card, .student-activity-list > *) { border-color: var(--line); box-shadow: var(--lift); }
 :root:root .platform :is(.modal-card, .popover-panel) { border-color: var(--line); background-color: var(--card); }
 :root:root .platform .lang-switcher { border-color: transparent; background: var(--track); }
@@ -125,7 +128,8 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 
 /* Student home */
 .student-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-.student-home > h1 { margin: 0; }
+.student-home > :is(.profile-hero, .stats-grid, .rules-section) { margin: 0; }
+.platform .profile-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .home-continue { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 32px; border-radius: 20px; background: var(--hero); color: #fff; }
 .home-continue > div { flex: 1 1 auto; min-width: 0; }
 .home-continue h2 { margin: 6px 0 18px; font-size: clamp(1.6rem, 2.6vw, 2.125rem); font-weight: 750; line-height: 1.12; letter-spacing: -.02em; overflow-wrap: anywhere; }
@@ -218,6 +222,9 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 @media (max-width: 700px) {
     .home-continue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 22px; }
     .student-home { gap: 14px; }
+    .platform .profile-stats { gap: 8px; }
+    .platform .profile-stats .stat-card { padding: 12px; overflow-wrap: anywhere; }
+    .platform .profile-stats .stat-icon { display: none; }
     .home-pair { gap: 14px; }
     .platform .home-class { padding: 8px 18px 6px; }
     .platform .home-pair .panel { padding: 18px; }
@@ -349,10 +356,47 @@ body.platform { font-family: "Onest", "Segoe UI", Arial, sans-serif; line-height
 :root .platform .calendar-day.is-outside { background: transparent; color: var(--muted); }
 :root .platform .calendar-event-chip { display: grid; gap: 0; border-radius: 8px; padding: 4px 7px; background: var(--tone); color: var(--tone-ink); font-size: .875rem; }
 .platform .calendar-event-chip:hover { box-shadow: inset 0 0 0 1px currentColor; }
-.platform .calendar-event-chip > span { white-space: nowrap; }
+.platform .calendar-event-chip > span { display: -webkit-box; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 :root .platform .calendar-upcoming-item > time { background: var(--tone); color: var(--tone-ink); }
-.platform .calendar-upcoming-item > div strong { font-size: 1rem; white-space: normal; }
-.platform .calendar-upcoming-item > div small { font-size: .875rem; white-space: normal; }
+.platform .calendar-upcoming-item > span strong { font-size: 1rem; white-space: normal; }
+.platform .calendar-upcoming-item > span small { font-size: .875rem; white-space: normal; }
+:root .platform .calendar-upcoming-item { width: 100%; color: var(--ink); text-align: left; }
+:root .platform .calendar-day.is-selected { border-color: var(--purple); background: var(--soft); box-shadow: inset 0 0 0 1px var(--purple); color: var(--on-soft); }
+.platform .calendar-layout { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1201px) {
+    .platform .calendar-layout { grid-template-columns: minmax(0, 1fr) 360px; }
+}
+.platform .calendar-side h2 { margin: 0; font-size: 1.2rem; }
+.platform .calendar-side { scroll-margin-top: 84px; }
+.platform .calendar-day-title::first-letter { text-transform: uppercase; }
+.calendar-form { display: grid; gap: 16px; }
+.calendar-field { display: grid; gap: 6px; min-width: 0; margin: 0; border: 0; padding: 0; color: var(--muted); font-size: .94rem; font-weight: 600; }
+.calendar-field > legend { float: none; margin-bottom: 6px; padding: 0; font-size: inherit; }
+.platform .calendar-field :is(input:not([type="radio"], [type="checkbox"]), select, .select-trigger) { width: 100%; min-width: 0; min-height: 46px; margin: 0; font-size: 1rem; }
+.platform .calendar-field input:not([type="radio"], [type="checkbox"]) { border: 1px solid var(--field-line); border-radius: 12px; padding: 8px 12px; background: var(--card); color: var(--ink); font-family: inherit; }
+.calendar-pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; }
+.calendar-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.calendar-chips:has([name="days"]) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.calendar-chip { position: relative; }
+.calendar-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.calendar-chip span { display: grid; place-items: center; min-height: 44px; border-radius: 11px; background: var(--track); color: var(--ink); font-weight: 650; text-align: center; }
+.calendar-chip [name="days"] + span { text-transform: capitalize; }
+.calendar-chip:hover span { box-shadow: inset 0 0 0 2px var(--field-line); }
+.calendar-chip input:checked + span { background: var(--on-soft); color: var(--card); }
+.calendar-chip input:focus-visible + span { outline: 3px solid var(--purple); outline-offset: 2px; }
+.calendar-field > .calendar-chips + input { margin-top: 8px; }
+.calendar-total { margin: -4px 0 0; color: var(--ink); font-size: .94rem; }
+.calendar-form summary { min-height: 32px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.calendar-form details[open] { display: grid; gap: 10px; }
+.calendar-form details .calendar-field { margin-top: 10px; }
+.calendar-invite { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; margin: 0; cursor: pointer; }
+.platform .calendar-invite input { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--purple); }
+.calendar-invite small { display: block; color: var(--muted); font-size: .875rem; }
+.calendar-actions { display: grid; gap: 8px; margin-top: 4px; }
+.calendar-side > .calendar-actions { margin-top: 18px; }
+.calendar-extra { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.calendar-extra > * { flex: 1 1 auto; }
+.platform .calendar-teacher { max-width: 360px; margin-bottom: 14px; }
 .platform :is(.calendar-toolbar h2, .calendar-agenda-day > h2) { text-transform: none; }
 .platform :is(.calendar-toolbar h2, .calendar-agenda-day > h2)::first-letter { text-transform: uppercase; }
 

@@ -1,4 +1,4 @@
-/* Cancellation rules on the first page of the student's cabinet, after the school's own poster */
+/* Cancellation rules on the first page of both cabinets, after the school's own poster */
 .rules-section { --rule-ink: #1f2937; --rule-soft: #596270; --rule-green: #3b6549; --rule-ok: #047a55; --rule-warn: #c2410c; --rule-bar-warn: #ea580c; --rule-ok-bg: #dff0e4; --rule-warn-bg: #fee9da; --rule-page: #fffdf1; container-type: inline-size; padding: 0 clamp(18px, 2vw, 24px); border: 1px solid var(--line); border-radius: 20px; background: var(--rule-page); color: var(--rule-ink); }
 .rules-section *, .rules-section *::before, .rules-section *::after { box-sizing: border-box; }
 .rules-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px 40px; }

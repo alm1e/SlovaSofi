@@ -351,6 +351,68 @@ window.qaRunLessonImprovements=async function(){
    reset({type:'multiple-choice',content:'[dom]\nškola',answer:'dom'});const panel=pageContent.querySelector('[data-visual-settings]'),input=panel.querySelector('.visual-setting-row input:not([type=checkbox])');input.value='auto';input.dispatchEvent(new Event('input',{bubbles:true}));
    const form=pageContent.querySelector('#lessonForm');await saveLesson({preventDefault(){},currentTarget:form});const saved=data.lessons[0];assert(saved.sections[0].activities[0].content.includes('auto'),'Saved choice missing');openLessonEditor(saved,'qa-intro',0);assert(pageContent.querySelector('[data-visual-settings] .visual-setting-row input:not([type=checkbox])').value==='auto','Saved choice not restored');
  });
+ await run('Cancellation rules appear on the first page for every staff role and language',async()=>{
+   reset();const before={view:activeView,language:currentLanguage,role:workspaceAccess.role,lesson:lessonWorkspaceMode};
+   const rules=()=>pageContent.querySelector('[data-cancellation-rules]');
+   try{
+     activeView='overview';lessonWorkspaceMode=null;document.body.classList.remove('lesson-focus');
+     for(const role of ['admin','director','teacher'])for(const code of ['ua','ru','en','sk','kk']){
+       workspaceAccess.role=role;currentLanguage=code;render();await new Promise(requestAnimationFrame);
+       assert(rules()&&!rules().open,'Rules are missing for '+role+' '+code);
+       assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Overview is too wide: '+role+' '+code+' '+[...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>document.documentElement.clientWidth+1).slice(0,6).map(el=>el.tagName+'.'+el.className).join(', '));
+     }
+     rules().querySelector('summary').click();await new Promise(resolve=>setTimeout(resolve,30));render();
+     assert(rules().open&&rules().querySelectorAll('.rules-step').length===4,'Redrawing closed the rules');
+     rules().open=false;await new Promise(resolve=>setTimeout(resolve,30));
+     const button=document.querySelector('.sidebar .teacher-mini'),name=button.querySelector('b'),previous=button.getAttribute('aria-expanded');
+     const luminance=color=>{const [r,g,b]=color.match(/[\d.]+/g).map(Number).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};
+     button.setAttribute('aria-expanded','true');
+     const background=getComputedStyle(button).backgroundColor.match(/[\d.]+/g).map(Number),alpha=background[3]??1;
+     const side=getComputedStyle(document.querySelector('.sidebar')).backgroundColor.match(/[\d.]+/g).map(Number);
+     const mixed='rgb('+[0,1,2].map(i=>background[i]*alpha+side[i]*(1-alpha)).join(',')+')';
+     const light=luminance(getComputedStyle(name).color),dark=luminance(mixed);
+     button.setAttribute('aria-expanded',previous||'false');
+     assert((Math.max(light,dark)+.05)/(Math.min(light,dark)+.05)>=4.5,'Profile name is unreadable in the menu');
+   }finally{activeView=before.view;currentLanguage=before.language;workspaceAccess.role=before.role;lessonWorkspaceMode=before.lesson;reset();}
+ });
+ await run('Calendar: planning, cancelling one day, e-mail to the teacher and one teacher at a time',async()=>{
+   reset();const before={view:activeView,language:currentLanguage,role:workspaceAccess.role,rights:workspaceAccess.permissions,lesson:lessonWorkspaceMode,client:window.supabaseClient,user:currentUser,events:calendarEvents,confirm:window.confirm};
+   const wait=(ms=40)=>new Promise(resolve=>setTimeout(resolve,ms)),q=selector=>pageContent.querySelector(selector),calls=[];let rows=[],mailError=null;
+   const set=(name,value)=>{const field=q('[data-calendar-form] [name="'+name+'"]');field.value=value;for(const type of ['input','change'])field.dispatchEvent(new Event(type,{bubbles:true}));};
+   const table={select:()=>table,order:async()=>({data:structuredClone(rows),error:null}),upsert:async row=>{rows=rows.filter(item=>item.id!==row.id).concat(structuredClone(row));return{error:null};},update:change=>({eq:async(_,id)=>{Object.assign(rows.find(row=>row.id===id),change);return{error:null};}}),delete:()=>({eq:async(_,id)=>{calls.push(['delete',id]);rows=rows.filter(row=>row.id!==id);return{error:null};}})};
+   try{
+     window.supabaseClient={from:()=>table,functions:{invoke:async(name,{body})=>{calls.push([name,body.action,body.eventId]);return mailError?{data:null,error:{context:{json:async()=>({code:mailError})}}}:{data:{sentTo:'teacher@example.test'},error:null};}}};
+     window.confirm=()=>true;currentUser={id:'t1',email:'t1@example.test'};workspaceAccess.role='teacher';workspaceAccess.permissions={edit_lessons:true};
+     data.classes=[{id:'c1',name:'A1',teacherId:'t1',teacherName:'Viktoria',students:[],course:'A1'},{id:'c2',name:'B1',teacherId:'t2',teacherName:'Sofia',students:[],course:'B1'}];
+     activeView='calendar';lessonWorkspaceMode=null;document.body.classList.remove('lesson-focus');currentLanguage='ru';calendarEvents=[];calendarPanel={mode:'upcoming'};calendarTeacherId='';calendarMonth=new Date(2027,2,1);render();
+     assert(!q('[data-calendar-teacher]'),'A teacher should not get the list of teachers');
+     q('[data-calendar-day="2027-03-04"]').click();
+     assert(q('[data-calendar-form] [name=day]').value==='2027-03-04','The form did not take the chosen day');
+     set('time','17:00');for(const day of [2,4]){q('[name=days][value="'+day+'"]').click();assert(q('[name=days][value="'+day+'"]').checked&&document.activeElement===q('[name=days][value="'+day+'"]'),'Weekday was lost');}
+     q('[name=minutes][value=other]').click();set('customMinutes','75');set('until','2027-04-01');
+     assert(q('[data-calendar-total]').textContent.includes('Занятий: 9.'),'Wrong total: '+q('[data-calendar-total]').textContent);
+     q('[data-calendar-form]').requestSubmit();await wait();
+     const row=rows[0];assert(rows.length===1&&row.teacher_id==='t1'&&row.title==='A1'&&row.recurrence==='custom'&&row.repeat_days.join()==='2,4'&&row.duration_minutes===75&&new Date(row.starts_at).getHours()===17&&row.invite_teacher===true,'Wrong saved session: '+JSON.stringify(row));
+     assert(calls.at(-1).join()==='calendar-invite,send,'+row.id&&document.body.textContent.includes('teacher@example.test'),'The teacher was not invited');
+     assert(pageContent.querySelectorAll('.calendar-grid .calendar-event-chip').length===9,'Repeats are missing in the month');
+     q('[data-calendar-day="2027-03-09"] .calendar-event-chip').click();
+     assert(q('[data-calendar-form] [name=time]').value==='17:00'&&q('.calendar-extra a').href.startsWith('https://calendar.google.com/'),'The saved session did not open');
+     q('[data-calendar-skip]').click();await wait();
+     assert(rows[0].excluded_dates.join()==='2027-03-09'&&!q('[data-calendar-day="2027-03-09"] .calendar-event-chip')&&calls.at(-1)[1]==='send','One day was not cancelled');
+     mailError='MAIL_NOT_CONFIGURED';q('[data-calendar-day="2027-03-11"] .calendar-event-chip').click();q('[data-calendar-form]').requestSubmit();await wait();
+     assert(rows[0].excluded_dates.length===1&&document.body.textContent.includes(calendarText('mailOff')),'A missing mailbox is not explained');mailError=null;
+     rows.push({...rows[0],id:'e2',class_id:'c2',teacher_id:'t2',title:'B1',excluded_dates:[]});workspaceAccess.role='admin';await loadCalendarEvents();calendarPanel={mode:'upcoming'};
+     for(const code of ['ua','ru','en','sk','kk']){currentLanguage=code;for(const panel of [{mode:'upcoming'},{mode:'day',day:'2027-03-11'},{mode:'form',draft:editCalendarDraft(calendarEvents[0],'2027-03-11')}]){calendarPanel=panel;render();await new Promise(requestAnimationFrame);
+       assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'Calendar is too wide: '+code+' '+panel.mode);assert(q('.calendar-panel').getBoundingClientRect().width>=Math.min(480,innerWidth*.85),'The month is squeezed: '+code+' '+panel.mode);assert(!/undefined|\{\w+\}/.test(pageContent.textContent),'Broken text: '+code+' '+panel.mode);
+       for(const el of pageContent.querySelectorAll('.calendar-side :is(button,.calendar-chip span,summary,h2)'))assert(el.scrollWidth<=el.clientWidth+1,'Text is cut off: '+code+' '+el.textContent);}}
+     const filter=q('[data-calendar-teacher]');assert(filter.options.length===3,'No choice of teacher');filter.value='t2';filter.dispatchEvent(new Event('change',{bubbles:true}));
+     assert(![...pageContent.querySelectorAll('.calendar-event-chip')].some(chip=>chip.textContent.includes('A1')),'Sessions of another teacher stay visible');
+     calendarTeacherId='';workspaceAccess.permissions={};currentLanguage='ru';calendarPanel={mode:'upcoming'};render();q('[data-calendar-day="2027-03-11"]').click();
+     assert(!q('[data-calendar-form]')&&!q('[data-calendar-new]')&&q('.calendar-upcoming-item').disabled,'Planning is open without the right to edit lessons');
+     workspaceAccess.permissions={edit_lessons:true};render();q('.calendar-upcoming-item').click();q('[data-calendar-delete]').click();await wait();
+     assert(rows.length===1&&calls.at(-1)[0]==='delete'&&calls.at(-2)[1]==='cancel','Deleting must first withdraw the invitation');
+   }finally{activeView=before.view;currentLanguage=before.language;workspaceAccess.role=before.role;workspaceAccess.permissions=before.rights;lessonWorkspaceMode=before.lesson;window.supabaseClient=before.client;currentUser=before.user;calendarEvents=before.events;window.confirm=before.confirm;calendarPanel={mode:'upcoming'};calendarTeacherId='';reset();}
+ });
  await run('No horizontal overflow or controls outside viewport',()=>{
    reset();const width=document.documentElement.clientWidth;assert(document.documentElement.scrollWidth<=width+1,'Document overflows '+document.documentElement.scrollWidth+'/'+width);
    const controls=[...pageContent.querySelectorAll('.lesson-tools button,.visual-setting-row input,.rich-toolbar-options button')].filter(el=>el.getBoundingClientRect().width);

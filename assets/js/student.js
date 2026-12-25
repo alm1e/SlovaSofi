@@ -15,7 +15,6 @@
     let calendarAudioContext = null;
     const playedCalendarReminders = new Set();
     let activeView = "classes";
-    let rulesOpen = false;
     let selectedClassId = "";
     let selectedLessonUnit = "";
     let selectedLessonId = "";
@@ -233,6 +232,26 @@
         return `<span class="student-progress-track" aria-hidden="true"><span class="student-progress-fill" style="--progress-width:${percent}%"></span></span>`;
     }
 
+    function greeting(name) {
+        const hour = new Date().getHours();
+        const part = hour >= 5 && hour < 12 ? "morning" : hour >= 12 && hour < 18 ? "day" : hour >= 18 && hour < 23 ? "evening" : "night";
+        return shellText(part, { name });
+    }
+
+    // The same banner and counters as on the teacher's first page.
+    function renderWelcome() {
+        const metadata = user?.user_metadata || {};
+        const firstName = metadata.first_name || metadata.firstName || String(metadata.full_name || metadata.name || "").trim().split(/\s+/)[0];
+        const name = firstName || text("profileRole");
+        const stat = (label, value, icon) => `<article class="stat-card"><span class="stat-icon stat-icon-lessons" aria-hidden="true"><svg viewBox="0 0 24 24">${icon}</svg></span><span>${escapeHtml(shellText(label))}</span><strong>${value}</strong></article>`;
+        return `<section class="profile-hero"><div class="profile-identity"><span class="profile-avatar" aria-hidden="true">${escapeHtml(initialsFor(name))}</span><div><span class="eyebrow">✦ ${escapeHtml(shellText("badge"))}</span><h1>${escapeHtml(greeting(name))}</h1><p>${escapeHtml(user?.email || "")}</p></div></div><div class="profile-role">${escapeHtml(text("profileRole"))}</div></section>
+            <div class="stats-grid profile-stats">
+                ${stat("statClasses", classes.length, '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M8 4.5v15M8 9h12.5M8 14h12.5"/>')}
+                ${stat("statLessons", lessons.length, '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 5h12M9 9h7M9 12.5h7"/>')}
+                ${stat("statFinished", lessons.filter((lesson) => lesson.completed).length, '<circle cx="12" cy="12" r="8.5"/><path d="m8.200 12.300 2.600 2.600 5-5.400"/>')}
+            </div>`;
+    }
+
     function renderContinueCard() {
         const started = lessons.find((lesson) => !lesson.completed && lessonProgress(lesson).done > 0);
         const lesson = started || lessons.find((item) => !item.completed);
@@ -268,15 +287,13 @@
     }
 
     function renderClasses() {
-        const metadata = user?.user_metadata || {};
-        const firstName = metadata.first_name || metadata.firstName || String(metadata.full_name || metadata.name || "").split(" ")[0];
         const content = classes.length
             ? classes.map((group) => `<section class="panel home-class"><button type="button" class="home-class-heading" data-open-class-lessons="${escapeHtml(group.id)}"><h2>${escapeHtml(group.name)}</h2>${group.lessons.length
                 ? `<span class="home-class-count">${escapeHtml(shellText("passed", { done: group.lessons.filter((lesson) => lesson.completed).length, total: group.lessons.length }))}</span>` : ""}</button>
                 ${group.lessons.map(renderHomeLesson).join("") || `<p class="student-muted">${escapeHtml(text("noLessons"))}</p>`}</section>`).join("")
             : `<div class="panel student-empty"><span class="student-empty-icon">▣</span><h2>${escapeHtml(text("noClasses"))}</h2></div>`;
-        return `<div class="student-home"><h1>Ahoj${firstName ? `, ${escapeHtml(firstName)}` : ""}!</h1>${renderContinueCard()}
-            <div class="home-pair">${renderNextClass()}${studentHomeworkMarkup()}</div>${SlovaRules.render(language, rulesOpen)}${content}</div>`;
+        return `<div class="student-home">${renderWelcome()}${renderContinueCard()}
+            <div class="home-pair">${renderNextClass()}${studentHomeworkMarkup()}</div>${SlovaRules.render(language)}${content}</div>`;
     }
 
     function lessonCoverImage(coverUrl, lazy = false) {
@@ -342,7 +359,7 @@
             grouped.set(key, day);
         });
         const content = upcoming.length
-            ? `<div class="calendar-agenda">${[...grouped.values()].map((events) => `<section class="calendar-agenda-day"><h2>${formatScheduledDate(events[0].occurrenceAt, { weekday: "long", day: "numeric", month: "long" })}</h2>${events.map((event) => `<article class="calendar-agenda-event"><time><strong>${formatScheduledDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })}</strong><small>${Number(event.duration_minutes)} ${shellText("minutes")}</small></time><div><h3>${escapeHtml(event.title)}</h3><p>${escapeHtml(classes.find((group) => group.id === event.class_id)?.name || text("calendarClass"))}${calendarRecurrenceLabel(event.recurrence) ? ` · ${calendarRecurrenceLabel(event.recurrence)}` : ""}</p></div></article>`).join("")}</section>`).join("")}</div>`
+            ? `<div class="calendar-agenda">${[...grouped.values()].map((events) => `<section class="calendar-agenda-day"><h2>${formatScheduledDate(events[0].occurrenceAt, { weekday: "long", day: "numeric", month: "long" })}</h2>${events.map((event) => `<article class="calendar-agenda-event"><time><strong>${formatScheduledDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })}</strong><small>${Number(event.duration_minutes)} ${shellText("minutes")}</small></time><div><h3>${escapeHtml(event.title)}</h3><p>${escapeHtml([classes.find((group) => group.id === event.class_id)?.name || text("calendarClass"), calendarRecurrenceLabel(event.recurrence)].filter((part) => part && part !== event.title).join(" · "))}</p></div></article>`).join("")}</section>`).join("")}</div>`
             : `<div class="panel student-empty"><span class="student-empty-icon">▦</span><h2>${escapeHtml(text("calendarEmpty"))}</h2></div>`;
         return `<div class="section-heading"><div><h1>${escapeHtml(text("calendar"))}</h1><p>${escapeHtml(text("calendarHint"))}</p></div></div>${content}`;
     }
@@ -1512,8 +1529,6 @@
                     : `${homeworkTasks.length || homeworkError ? studentHomeworkMarkup() : ""}${renderLessons()}`;
         updateSaveStatus();
         pageHistory?.sync();
-        // The page is redrawn when the schedule changes; keep the rules open if the student is reading them.
-        pageContent.querySelector("[data-cancellation-rules]")?.addEventListener("toggle", (event) => { rulesOpen = event.target.open; });
         window.SlovaFindErrorUI?.bind(pageContent,{send:(event,root)=>saveFindErrorEvent(root,event)});
         pageContent.querySelectorAll('[data-activity-type="image"]').forEach(element=>{
             window.SlovaPhotoEditor?.bind(element,{language});

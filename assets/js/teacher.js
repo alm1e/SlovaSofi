@@ -1547,12 +1547,13 @@ function renderOverview() {
     const initials = userInitials(currentUser);
     const roleLabel = roleLabels[workspaceAccess.role]?.[currentLanguage] || t("teacher.role");
     return `<section class="profile-hero"><div class="profile-identity"><span class="profile-avatar">${escapeHtml(initials)}</span><div><span class="eyebrow">✦ ${t("welcome.badge")}</span><h1 id="welcomeHeading">${escapeHtml(profileGreeting(currentUser))}</h1><p>${escapeHtml(currentUser?.email || t("profile.notSignedIn"))}</p></div></div><div class="profile-role">${roleLabel}</div></section>
-        <div class="profile-welcome"><div><h2>${t("profile.dashboardTitle")}</h2><p>${t("profile.dashboardHint")}</p><span class="storage-note">${t("welcome.storage")}</span></div>${hasPermission("edit_lessons") ? `<button class="button" data-action="new-lesson">${t("action.createLesson")}</button>` : ""}</div>
+        <div class="profile-welcome"><div><h2>${t("profile.dashboardTitle")}</h2><p>${t("profile.dashboardHint")}</p><span class="storage-note">${t(currentUser ? "welcome.database" : "welcome.storage")}</span></div>${hasPermission("edit_lessons") ? `<button class="button" data-action="new-lesson">${t("action.createLesson")}</button>` : ""}</div>
         <div class="stats-grid profile-stats">
             <article class="stat-card"><span class="stat-icon stat-icon-classes" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M8 4.5v15M8 9h12.5M8 14h12.5"/></svg></span><span>${t("stat.classes")}</span><strong>${activeClasses.length}</strong></article>
             <article class="stat-card"><span class="stat-icon stat-icon-students" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.5M17 14a5 5 0 0 1 3.5 5"/></svg></span><span>${t("stat.students")}</span><strong>${studentCount}</strong></article>
             <article class="stat-card"><span class="stat-icon stat-icon-lessons" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 5h12M9 9h7M9 12.5h7"/></svg></span><span>${t("stat.lessons")}</span><strong>${data.lessons.length}</strong></article>
         </div>
+        ${SlovaRules.render(currentLanguage)}
         <div class="overview-grid">
             <section class="panel"><div class="panel-heading"><div><h2>${t("overview.recent")}</h2><p class="hint">${t("overview.recentHint")}</p></div><button class="text-link" data-view-link="lessons">${t("overview.allLessons")}</button></div>
                 <div class="lesson-list">${recentLessons.length ? recentLessons.map((lesson) => lessonRow(lesson)).join("") : emptyMessage(t("lessons.notFound"), t("lessons.notFoundHint"))}</div>
@@ -1594,7 +1595,7 @@ function isMissingCalendarTable(error) {
 async function loadCalendarEvents() {
     if (!window.supabaseClient || !currentUser?.id) return;
     const { data: events, error } = await window.supabaseClient.from("calendar_events")
-        .select("id,teacher_id,class_id,lesson_id,title,starts_at,duration_minutes,recurrence,repeat_until,repeat_days,repeat_dates")
+        .select("id,teacher_id,class_id,lesson_id,title,starts_at,duration_minutes,recurrence,repeat_until,repeat_days,repeat_dates,excluded_dates,invite_teacher")
         .order("starts_at");
     if (error) throw error;
     calendarEvents = events || [];
@@ -1684,277 +1685,6 @@ function checkCalendarReminders() {
         showToast(t("calendar.soundReminder", { title: event.title }));
         playCalendarReminderSound();
     });
-}
-
-function localDateTimeValue(date) {
-    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-    return local.toISOString().slice(0, 16);
-}
-
-function calendarRepeatDays(event) {
-    const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-    return `<fieldset class="calendar-repeat-days" data-repeat-days ${event?.recurrence === "custom" ? "" : "hidden"}>
-        <legend>${t("calendar.repeatDaysLabel")}</legend>
-        <div class="calendar-weekday-options">${weekdays.map((day, index) => `<label class="calendar-weekday-option"><input type="checkbox" name="repeatDays" value="${index}" ${event?.repeat_days?.includes(index) || (!event && index === new Date().getDay()) ? "checked" : ""}><span>${t(`calendar.${day}`)}</span></label>`).join("")}</div>
-        <small>${t("calendar.repeatDaysHint")}</small>
-    </fieldset>`;
-}
-
-function renderSelectedDatesPicker(selectedDates, month, startDate, maxDate) {
-    const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
-    const gridStart = new Date(monthStart);
-    gridStart.setDate(gridStart.getDate() - ((gridStart.getDay() + 6) % 7));
-    const weekdays = Array.from({ length: 7 }, (_, index) => {
-        const weekday = new Date(2024, 0, 1 + index);
-        return `<span>${escapeHtml(new Intl.DateTimeFormat(calendarLocale(), { weekday: "short" }).format(weekday))}</span>`;
-    }).join("");
-    const dates = Array.from({ length: 42 }, (_, index) => {
-        const date = new Date(gridStart);
-        date.setDate(gridStart.getDate() + index);
-        const key = localDateKey(date);
-        const selected = selectedDates.has(key);
-        const unavailable = key < startDate || key > maxDate;
-        return `<button type="button" class="calendar-selected-date ${date.getMonth() === month.getMonth() ? "" : "is-outside"} ${selected ? "is-selected" : ""}" data-selected-date="${key}" aria-pressed="${selected}" aria-label="${escapeHtml(formatCalendarDate(date, { dateStyle: "full" }))}" ${unavailable ? "disabled" : ""}>${date.getDate()}</button>`;
-    }).join("");
-    const monthLabel = new Intl.DateTimeFormat(calendarLocale(), { month: "long", year: "numeric" }).format(month);
-    const minimumMonth = startDate.slice(0, 7);
-    const maximumMonth = maxDate.slice(0, 7);
-    const currentMonth = localDateKey(month).slice(0, 7);
-    const previousDisabled = currentMonth <= minimumMonth;
-    const nextDisabled = currentMonth >= maximumMonth;
-    return `<fieldset class="calendar-repeat-days calendar-selected-dates" data-selected-dates-picker>
-        <legend>${t("calendar.selectedDatesLabel")}</legend>
-        <div class="calendar-selected-dates-toolbar"><button type="button" class="mini-action" data-date-picker-shift="-1" aria-label="←" ${previousDisabled ? "disabled" : ""}>‹</button><strong>${escapeHtml(monthLabel)}</strong><button type="button" class="mini-action" data-date-picker-shift="1" aria-label="→" ${nextDisabled ? "disabled" : ""}>›</button></div>
-        <div class="calendar-selected-dates-weekdays">${weekdays}</div>
-        <div class="calendar-selected-dates-grid">${dates}</div>
-        <small data-selected-dates-count>${t("calendar.selectedDatesCount", { count: selectedDates.size })}</small>
-        <small>${t("calendar.selectedDatesHint")}</small>
-        ${Array.from(selectedDates).sort().map((date) => `<input type="hidden" name="repeatDates" value="${date}">`).join("")}
-    </fieldset>`;
-}
-
-function openCalendarEvent(event = null, selectedDate = new Date()) {
-    if (!hasPermission("manage_classes_students")) return;
-    if (!data.classes.length) {
-        showToast(t("calendar.noClasses"));
-        return;
-    }
-    const startAt = event ? new Date(event.starts_at) : new Date(selectedDate);
-    if (!event) startAt.setHours(10, 0, 0, 0);
-    const selectedClassId = event?.class_id || data.classes[0].id;
-    const classOptions = data.classes.map((group) => `<option value="${escapeHtml(group.id)}" ${group.id === selectedClassId ? "selected" : ""}>${escapeHtml(group.name)}</option>`).join("");
-    const lessonOptions = data.lessons.map((lesson) => `<option value="${escapeHtml(lesson.id)}" ${lesson.id === event?.lesson_id ? "selected" : ""}>${escapeHtml(lesson.title)}</option>`).join("");
-    const repeatUntil = event?.repeat_until || localDateKey(new Date(startAt.getFullYear(), startAt.getMonth(), startAt.getDate() + 56));
-    const recurrence = event?.recurrence || "none";
-    const selectedDates = new Set(event?.repeat_dates || (!event ? [localDateKey(startAt)] : []));
-    let selectedDatesMonth = new Date(startAt.getFullYear(), startAt.getMonth(), 1);
-    const repeatTypes = [
-        ["none", t("calendar.noRepeat")],
-        ["daily", t("calendar.daily")],
-        ["every_other_day", t("calendar.everyOtherDay")],
-        ["weekly", t("calendar.weekly")],
-        ["custom", t("calendar.customDays")],
-        ["selected_dates", t("calendar.selectedDates")]
-    ];
-    const repeatMax = localDateKey(new Date(startAt.getFullYear(), startAt.getMonth(), startAt.getDate() + 365));
-    const title = event ? t("calendar.editEvent") : t("calendar.newEvent");
-    openModal(`${modalHeader(title)}
-        <form id="calendarEventForm">
-            <div class="form-field"><label for="calendarEventTitle">${t("calendar.titleLabel")}</label><input id="calendarEventTitle" name="title" maxlength="120" required value="${escapeHtml(event?.title || "")}"></div>
-            <div class="form-field"><label for="calendarEventClass">${t("calendar.classLabel")}</label><select id="calendarEventClass" name="classId" required>${classOptions}</select></div>
-            <div class="form-field"><label for="calendarEventLesson">${t("calendar.lessonLabel")}</label><select id="calendarEventLesson" name="lessonId"><option value="">${t("calendar.noLesson")}</option>${lessonOptions}</select></div>
-            <div class="form-grid"><div class="form-field"><label for="calendarEventStartsAt">${t("calendar.dateLabel")}</label><input id="calendarEventStartsAt" name="startsAt" type="datetime-local" required value="${localDateTimeValue(startAt)}"></div><div class="form-field"><label for="calendarEventDuration">${t("calendar.duration")}</label><select id="calendarEventDuration" name="duration" required>${[30, 45, 60, 90, 120].map((minutes) => `<option value="${minutes}" ${Number(event?.duration_minutes || 60) === minutes ? "selected" : ""}>${minutes} ${t("calendar.minutes")}</option>`).join("")}</select></div></div>
-            <div class="form-field"><label for="calendarEventRecurrence">${t("calendar.repeat")}</label><select id="calendarEventRecurrence" name="recurrence">${repeatTypes.map(([value, label]) => `<option value="${value}" ${recurrence === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
-            ${calendarRepeatDays(event)}
-            <div data-selected-dates-field ${recurrence === "selected_dates" ? "" : "hidden"}>${renderSelectedDatesPicker(selectedDates, selectedDatesMonth, localDateKey(startAt), repeatMax)}</div>
-            <div class="form-field" data-repeat-until ${recurrence !== "none" ? "" : "hidden"}><label for="calendarEventRepeatUntil">${t("calendar.repeatUntil")}</label><input id="calendarEventRepeatUntil" name="repeatUntil" type="date" value="${repeatUntil}" min="${localDateKey(startAt)}" max="${repeatMax}"></div>
-            <div class="modal-actions">${event ? `<button type="button" class="button danger" data-calendar-delete="${escapeHtml(event.id)}">${t("calendar.delete")}</button>` : ""}<button type="button" class="button secondary" data-close>${t("calendar.cancel")}</button><button type="submit" class="button">${t("calendar.save")}</button></div>
-        </form>`, true);
-    enhanceSelects(modalCard);
-    const form = modalCard.querySelector("#calendarEventForm");
-    const recurrenceSelect = form.elements.recurrence;
-    const repeatUntilField = form.querySelector("[data-repeat-until]");
-    const repeatDaysField = form.querySelector("[data-repeat-days]");
-    const selectedDatesField = form.querySelector("[data-selected-dates-field]");
-    const renderDatePicker = () => {
-        const startsAt = new Date(form.elements.startsAt.value);
-        if (Number.isNaN(startsAt.getTime())) return;
-        const startDate = localDateKey(startsAt);
-        const maxDate = localDateKey(new Date(startsAt.getFullYear(), startsAt.getMonth(), startsAt.getDate() + 365));
-        for (const date of selectedDates) {
-            if (date < startDate || date > maxDate) selectedDates.delete(date);
-        }
-        selectedDatesField.innerHTML = renderSelectedDatesPicker(selectedDates, selectedDatesMonth, startDate, maxDate);
-    };
-    const syncRecurrenceFields = () => {
-        const repeating = recurrenceSelect.value !== "none" && recurrenceSelect.value !== "selected_dates";
-        repeatUntilField.hidden = !repeating;
-        repeatDaysField.hidden = recurrenceSelect.value !== "custom";
-        selectedDatesField.hidden = recurrenceSelect.value !== "selected_dates";
-        form.elements.repeatUntil.required = repeating;
-        renderDatePicker();
-    };
-    recurrenceSelect.addEventListener("change", syncRecurrenceFields);
-    selectedDatesField.addEventListener("click", (clickEvent) => {
-        const shiftButton = clickEvent.target.closest("[data-date-picker-shift]");
-        if (shiftButton && !shiftButton.disabled) {
-            selectedDatesMonth.setMonth(selectedDatesMonth.getMonth() + Number(shiftButton.dataset.datePickerShift));
-            renderDatePicker();
-            return;
-        }
-        const dateButton = clickEvent.target.closest("[data-selected-date]");
-        if (!dateButton || dateButton.disabled) return;
-        const date = dateButton.dataset.selectedDate;
-        if (selectedDates.has(date)) selectedDates.delete(date);
-        else selectedDates.add(date);
-        renderDatePicker();
-    });
-    form.elements.startsAt.addEventListener("change", () => {
-        const startsAt = new Date(form.elements.startsAt.value);
-        if (Number.isNaN(startsAt.getTime())) return;
-        form.elements.repeatUntil.min = localDateKey(startsAt);
-        form.elements.repeatUntil.max = localDateKey(new Date(startsAt.getFullYear(), startsAt.getMonth(), startsAt.getDate() + 365));
-        selectedDatesMonth = new Date(startsAt.getFullYear(), startsAt.getMonth(), 1);
-        if (form.elements.repeatUntil.value < form.elements.repeatUntil.min) {
-            form.elements.repeatUntil.value = form.elements.repeatUntil.min;
-        }
-        renderDatePicker();
-    });
-    syncRecurrenceFields();
-    form.addEventListener("submit", async (submitEvent) => {
-        submitEvent.preventDefault();
-        const values = new FormData(form);
-        const startsAt = new Date(String(values.get("startsAt")));
-        if (Number.isNaN(startsAt.getTime())) {
-            form.elements.startsAt.setCustomValidity(t("calendar.invalidDate"));
-            form.elements.startsAt.reportValidity();
-            return;
-        }
-        form.elements.startsAt.setCustomValidity("");
-        const classId = String(values.get("classId"));
-        const group = data.classes.find((item) => item.id === classId);
-        if (!group) {
-            showToast(t("calendar.invalidClass"));
-            return;
-        }
-        const recurrenceType = String(values.get("recurrence"));
-        const repeating = recurrenceType !== "none" && recurrenceType !== "selected_dates";
-        const repeatDays = values.getAll("repeatDays").map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
-        const selectedDateKeys = values.getAll("repeatDates").map(String).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
-        const repeatDate = String(values.get("repeatUntil") || "");
-        const startDate = localDateKey(startsAt);
-        const maxRepeatDate = localDateKey(new Date(startsAt.getFullYear(), startsAt.getMonth(), startsAt.getDate() + 365));
-        if (repeating && (!repeatDate || repeatDate < startDate || repeatDate > maxRepeatDate)) {
-            form.elements.repeatUntil.setCustomValidity(t("calendar.invalidRepeat"));
-            form.elements.repeatUntil.reportValidity();
-            return;
-        }
-        form.elements.repeatUntil.setCustomValidity("");
-        if (recurrenceType === "custom" && !repeatDays.length) {
-            showToast(t("calendar.invalidRepeatDays"));
-            form.querySelector('[name="repeatDays"]')?.focus();
-            return;
-        }
-        const maxSelectedDate = localDateKey(new Date(startsAt.getFullYear(), startsAt.getMonth(), startsAt.getDate() + 365));
-        if (recurrenceType === "selected_dates" && (
-            !selectedDateKeys.includes(startDate)
-            || selectedDateKeys.some((date) => date < startDate || date > maxSelectedDate)
-        )) {
-            showToast(t("calendar.invalidSelectedDates"));
-            return;
-        }
-        const payload = {
-            ...(event ? { id: event.id } : {}),
-            teacher_id: group.teacherId || currentUser.id,
-            class_id: classId,
-            lesson_id: String(values.get("lessonId") || "") || null,
-            title: String(values.get("title")).trim(),
-            starts_at: startsAt.toISOString(),
-            duration_minutes: Number(values.get("duration")),
-            recurrence: recurrenceType,
-            repeat_until: repeating ? repeatDate : null,
-            repeat_days: recurrenceType === "custom" ? repeatDays : [],
-            repeat_dates: recurrenceType === "selected_dates" ? selectedDateKeys : [],
-            updated_at: new Date().toISOString()
-        };
-        const submitButton = form.querySelector('[type="submit"]');
-        submitButton.disabled = true;
-        try {
-            const { error } = await window.supabaseClient.from("calendar_events").upsert(payload);
-            if (error) throw error;
-            await loadCalendarEvents();
-            closeModal();
-            render();
-            showToast(t(event ? "calendar.updated" : "calendar.saved"));
-        } catch (error) {
-            console.error("Could not save the calendar event.", error);
-            showToast(isMissingCalendarTable(error)
-                ? t("calendar.migrationRequired")
-                : `${t("calendar.saveError")} ${error.message}`);
-            submitButton.disabled = false;
-        }
-    });
-    modalCard.querySelector("[data-calendar-delete]")?.addEventListener("click", async (clickEvent) => {
-        const deleteButton = clickEvent.currentTarget;
-        if (!window.confirm(t("calendar.deleteConfirm"))) return;
-        deleteButton.disabled = true;
-        try {
-            const { error } = await window.supabaseClient.from("calendar_events").delete().eq("id", event.id);
-            if (error) throw error;
-            await loadCalendarEvents();
-            closeModal();
-            render();
-            showToast(t("calendar.deleted"));
-        } catch (error) {
-            console.error("Could not delete the calendar event.", error);
-            showToast(`${t("calendar.saveError")} ${error.message}`);
-            deleteButton.disabled = false;
-        }
-    });
-}
-
-function formatCalendarDate(date, options = { day: "numeric", month: "short" }) {
-    return new Intl.DateTimeFormat(calendarLocale(), options).format(date);
-}
-
-function calendarEventLabel(event) {
-    const group = data.classes.find((item) => item.id === event.class_id);
-    return `${group?.name || t("class.noClass")} · ${event.title}`;
-}
-
-function renderCalendar() {
-    const writable = hasPermission("manage_classes_students");
-    const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-    const gridStart = new Date(monthStart);
-    gridStart.setDate(gridStart.getDate() - ((gridStart.getDay() + 6) % 7));
-    const gridEnd = new Date(gridStart);
-    gridEnd.setDate(gridEnd.getDate() + 41);
-    gridEnd.setHours(23, 59, 59, 999);
-    const occurrences = calendarOccurrences(calendarEvents, gridStart, gridEnd);
-    const eventsByDate = new Map();
-    occurrences.forEach((event) => {
-        const key = localDateKey(event.occurrenceAt);
-        const dayEvents = eventsByDate.get(key) || [];
-        dayEvents.push(event);
-        eventsByDate.set(key, dayEvents);
-    });
-    const weekdays = Array.from({ length: 7 }, (_, index) => {
-        const day = new Date(2024, 0, 1 + index);
-        return `<span>${escapeHtml(new Intl.DateTimeFormat(calendarLocale(), { weekday: "short" }).format(day))}</span>`;
-    }).join("");
-    const cells = Array.from({ length: 42 }, (_, index) => {
-        const date = new Date(gridStart);
-        date.setDate(gridStart.getDate() + index);
-        const key = localDateKey(date);
-        const isCurrentMonth = date.getMonth() === calendarMonth.getMonth();
-        const events = eventsByDate.get(key) || [];
-        return `<button type="button" class="calendar-day ${isCurrentMonth ? "" : "is-outside"} ${key === localDateKey(new Date()) ? "is-today" : ""}" data-calendar-day="${key}" ${writable ? `aria-label="${escapeHtml(formatCalendarDate(date, { dateStyle: "full" }))}"` : "disabled"}><span class="calendar-day-number">${date.getDate()}</span><span class="calendar-day-events">${events.slice(0, 3).map((event) => `<span class="calendar-event-chip ${classTone(event.class_id)}" ${writable ? `data-calendar-event="${escapeHtml(event.id)}"` : ""}><time>${formatCalendarDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })}</time><span>${escapeHtml(calendarEventLabel(event))}</span></span>`).join("")}${events.length > 3 ? `<span class="calendar-more">+${events.length - 3}</span>` : ""}</span></button>`;
-    }).join("");
-    const monthLabel = new Intl.DateTimeFormat(calendarLocale(), { month: "long", year: "numeric" }).format(calendarMonth);
-    const nextEvents = calendarOccurrences(calendarEvents, new Date(), new Date(Date.now() + 30 * 86_400_000)).slice(0, 8);
-    return `<div class="section-heading calendar-heading"><div><h1>${t("calendar.title")}</h1><p>${t("calendar.description")}</p></div>${writable ? `<button class="button" type="button" data-calendar-new>${t("calendar.add")}</button>` : ""}</div>
-        <div class="calendar-layout"><section class="panel calendar-panel"><div class="calendar-toolbar"><div><button class="mini-action" type="button" data-calendar-shift="-1" aria-label="←">‹</button><button class="button secondary small" type="button" data-calendar-today>${t("calendar.today")}</button><button class="mini-action" type="button" data-calendar-shift="1" aria-label="→">›</button></div><h2>${escapeHtml(monthLabel)}</h2></div><div class="calendar-weekdays">${weekdays}</div><div class="calendar-grid">${cells}</div></section>
-        <aside class="panel calendar-upcoming"><div class="panel-heading"><div><h2>${t("calendar.upcoming")}</h2><p class="hint">${t("calendar.upcomingHint")}</p></div><span class="calendar-upcoming-count">${nextEvents.length}</span></div>${nextEvents.length ? `<div class="calendar-upcoming-list">${nextEvents.map((event) => `<article class="calendar-upcoming-item ${classTone(event.class_id)}" ${writable ? `data-calendar-event="${escapeHtml(event.id)}"` : ""}><time><strong>${formatCalendarDate(event.occurrenceAt, { day: "numeric" })}</strong><small>${formatCalendarDate(event.occurrenceAt, { month: "short" })}</small></time><div><strong>${escapeHtml(event.title)}</strong><small>${formatCalendarDate(event.occurrenceAt, { hour: "2-digit", minute: "2-digit" })} · ${escapeHtml(data.classes.find((item) => item.id === event.class_id)?.name || t("class.noClass"))}${calendarRecurrenceLabel(event.recurrence) ? ` · ${calendarRecurrenceLabel(event.recurrence)}` : ""}</small></div></article>`).join("")}</div>` : `<div class="calendar-empty">${t(calendarEvents.length ? "calendar.empty" : "calendar.noEvents")}${!calendarEvents.length ? `<small>${t("calendar.createFirst")}</small>` : ""}</div>`}</aside></div>`;
 }
 
 function homeworkText(key) {
@@ -3179,28 +2909,7 @@ function emptyMessage(title, description) {
 }
 
 function bindPageActions() {
-    pageContent.querySelector("[data-calendar-new]")?.addEventListener("click", () => openCalendarEvent());
-    pageContent.querySelectorAll("[data-calendar-shift]").forEach((button) => button.addEventListener("click", () => {
-        calendarMonth.setMonth(calendarMonth.getMonth() + Number(button.dataset.calendarShift));
-        render();
-    }));
-    pageContent.querySelector("[data-calendar-today]")?.addEventListener("click", () => {
-        calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-        render();
-    });
-    pageContent.querySelectorAll("[data-calendar-day]").forEach((button) => button.addEventListener("click", (event) => {
-        const existing = event.target.closest("[data-calendar-event]");
-        if (existing) {
-            const calendarEvent = calendarEvents.find((item) => item.id === existing.dataset.calendarEvent);
-            if (calendarEvent) openCalendarEvent(calendarEvent);
-            return;
-        }
-        openCalendarEvent(null, new Date(`${button.dataset.calendarDay}T10:00:00`));
-    }));
-    pageContent.querySelectorAll(".calendar-upcoming-item[data-calendar-event]").forEach((item) => item.addEventListener("click", () => {
-        const calendarEvent = calendarEvents.find((event) => event.id === item.dataset.calendarEvent);
-        if (calendarEvent) openCalendarEvent(calendarEvent);
-    }));
+    bindCalendar();
     pageContent.querySelectorAll("[data-open-class-id]").forEach((card) => card.addEventListener("click", (event) => {
         if (event.target.closest("[data-action],button,a,input,select,textarea,details,[role='button']")) return;
         handleAction("class-lessons", card.dataset.openClassId);
@@ -4549,7 +4258,7 @@ function renderLessonWorkspace() {
     const lessonSectionMenu = renderSectionMenu(lessonSections, false);
     const homeworkSectionMenu = renderSectionMenu(homeworkSections, true);
     const sectionBody = isEditing
-        ? `<div class="form-field section-name-field"><label for="sectionTitle">${lessonSectionText("rename")}</label><input id="sectionTitle" data-section-title="${escapeHtml(section.id)}" maxlength="80" value="${escapeHtml(section.title)}"></div><div class="builder-heading"><h3>${isHomework ? lessonSectionText("homeworkActivities") : t("lesson.activities")}</h3><span data-lesson-autosave-status role="status" aria-live="polite"></span><button type="button" class="button secondary small" data-action="choose-activity">${t("activity.addBlock")}</button></div><button type="button" class="button secondary small lesson-import-launch" data-import-lesson>${escapeHtml(window.SlovaLessonImportUI.labels(currentLanguage)[0])}</button><div id="activityBlocks">${renderActivityBlocks(section.activities)}</div>`
+        ? `<div class="form-field section-name-field"><label for="sectionTitle">${lessonSectionText("rename")}</label><input id="sectionTitle" data-section-title="${escapeHtml(section.id)}" maxlength="80" value="${escapeHtml(section.title)}"></div><div class="builder-heading"><h3>${isHomework ? lessonSectionText("homeworkActivities") : t("lesson.activities")}</h3><span data-lesson-autosave-status role="status" aria-live="polite"></span></div><button type="button" class="button secondary small lesson-import-launch" data-import-lesson>${escapeHtml(window.SlovaLessonImportUI.labels(currentLanguage)[0])}</button><div id="activityBlocks">${renderActivityBlocks(section.activities)}</div>`
         : `<p class="preview-note">${liveStudent ? liveStudentText("viewHint") : previewText("practice")}</p><div class="lesson-preview-list">${section.activities.length ? section.activities.map((activity, index) => {
             const insertNote = hasPermission("edit_lessons") ? window.SlovaLessonNotes?.insertButton(index, currentLanguage) || "" : "";
             return insertNote + renderLessonActivity(lesson, section, index, progressIndexes, liveGroup, liveStudent);

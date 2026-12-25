@@ -1,6 +1,6 @@
 # Supabase setup
 
-Apply the database migration and deploy both Edge Functions after updating the application:
+Apply the database migration and deploy the Edge Functions after updating the application:
 
 ```sh
 supabase db push --dry-run
@@ -8,6 +8,7 @@ supabase db push
 supabase functions deploy manage-teachers
 supabase functions deploy invite-student
 supabase functions deploy student-lessons
+supabase functions deploy calendar-invite
 ```
 
 ## Recovering from the duplicate migration version `20261024`
@@ -45,6 +46,8 @@ Add the deployed `teacher.html`, `teacher-setup.html`, and `student.html` URLs t
 
 The migration preserves existing class ownership and lesson records, removes the previous shared-workspace membership table, and enforces access in PostgreSQL row-level security in addition to the dashboard UI.
 
-The calendar migrations add free in-app class scheduling with optional lesson links and one-time, daily, every-other-day, weekly, or selected-weekday recurrence. Run `supabase db push` to create the `calendar_events` table and update its recurrence rules; the dashboard will show a setup message if that table is missing. Redeploy `student-lessons` so students receive the selected weekdays with their class schedules. Calendar changes are delivered through Supabase Realtime; reminder sounds play only while the relevant dashboard is open and the browser allows audio. This calendar does not connect to Google Calendar or create Google Meet links.
+The calendar migrations add free in-app class scheduling with optional lesson links and one-time, daily, every-other-day, weekly, or selected-weekday recurrence. Run `supabase db push` to create the `calendar_events` table and update its recurrence rules; the dashboard will show a setup message if that table is missing. Redeploy `student-lessons` so students receive the selected weekdays with their class schedules. Calendar changes are delivered through Supabase Realtime; reminder sounds play only while the relevant dashboard is open and the browser allows audio. It does not create Google Meet links.
+
+`20261225120000_calendar_invitations.sql` adds single cancelled days and the "e-mail it to the teacher" choice, and limits planning to staff who may edit lessons. Apply it before deploying `student-lessons`, `calendar-invite` and the site, because all three read its columns. `calendar-invite` sends the session to its teacher as a calendar invitation through the school's Gmail. It needs two secrets: `SMTP_USER` (the school's address) and `SMTP_PASSWORD` (a Google app password). Without them sessions are saved and the page says that no e-mail was sent. Check the access rules with `supabase/tests/calendar-access.sql`.
 
 The lesson-media migration creates public playback storage for teacher-uploaded audio and video files (up to 50 MB); only users allowed to edit lessons can upload to it. Apply the migration with `supabase db push` before using the media upload controls.
