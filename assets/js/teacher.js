@@ -683,7 +683,7 @@ function persist(deletedLessonIds = []) {
             const userId = currentUser.id;
             workspaceSaveQueue = workspaceSaveQueue
                 .then(() => window.teacherWorkspaceApi.saveWorkspace(window.supabaseClient, userId, snapshot, workspaceAccess, deletedLessonIds))
-                .then(() => true)
+                .then((joined) => { showJoinedLessons(joined); return true; })
                 .catch((error) => {
                     console.error("Не удалось синхронизировать кабинет с Supabase.", error);
                     showToast(`${t("toast.databaseSaveError")} ${error.message}`);
@@ -806,9 +806,10 @@ function showLessonReadiness() {
     if (!lesson) return;
     const sections=[...(lesson.sections||[]),...(lesson.homeworkSections||[])];
     const problems=sections.flatMap(section=>section.activities.flatMap((activity,index)=>(window.SlovaLessonReadiness?.issues?.(activity,currentLanguage)||[]).map(message=>({section:section.id,index,message,label:`${section.title} · ${index+1}`}))));
+    const advice=sections.flatMap(section=>(window.SlovaLessonCheck?.review(section.activities)||[]).map(item=>({section:section.id,index:item.index,message:window.SlovaLessonImportCheck.advice(item,currentLanguage),label:`${section.title} · ${item.index+1}`})));
     const title = currentLanguage==='ru'?'Проверка урока':currentLanguage==='ua'?'Перевірка уроку':'Lesson check';
-    openModal(`${modalHeader(title)}${problems.length?`<ul class="lesson-check-list">${problems.map((item,index)=>`<li><button type="button" class="text-link" data-readiness-go="${index}">${escapeHtml(item.label)}</button>: ${escapeHtml(item.message)}</li>`).join('')}</ul>`:`<p>${currentLanguage==='ru'?'Задания заполнены. Урок готов к назначению.':currentLanguage==='ua'?'Завдання заповнено. Урок готовий до призначення.':'Activities are complete. The lesson is ready to assign.'}</p>`}<button type="button" class="button secondary" data-close>${t('modal.close')}</button>`,true);
-    modalCard.querySelectorAll('[data-readiness-go]').forEach(button=>button.onclick=()=>{const problem=problems[Number(button.dataset.readinessGo)];closeModal();const homework=(lesson.homeworkSections||[]).some(section=>section.id===problem.section);if(lessonWorkspaceMode==='edit'){lessonWorkspaceTab=homework?'homework':'lesson';setActiveWorkspaceSectionId(problem.section);expandedActivityBlocks.add(activeDraftSection().activities[problem.index]);render();}else openLessonEditor(lesson,problem.section,problem.index,homework?'homework':'lesson');});
+    openModal(`${modalHeader(title)}${problems.length?`<ul class="lesson-check-list">${problems.map((item,index)=>`<li><button type="button" class="text-link" data-readiness-go="${index}">${escapeHtml(item.label)}</button>: ${escapeHtml(item.message)}</li>`).join('')}</ul>`:`<p>${currentLanguage==='ru'?'Задания заполнены. Урок готов к назначению.':currentLanguage==='ua'?'Завдання заповнено. Урок готовий до призначення.':'Activities are complete. The lesson is ready to assign.'}</p>`}${advice.length?`<h3>${window.SlovaLessonImportCheck.texts(currentLanguage).review}</h3><ul class="lesson-check-list">${advice.map((item,index)=>`<li><button type="button" class="text-link" data-readiness-go="${problems.length+index}">${escapeHtml(item.label)}</button>: ${escapeHtml(item.message)}</li>`).join('')}</ul>`:''}<button type="button" class="button secondary" data-close>${t('modal.close')}</button>`,true);
+    modalCard.querySelectorAll('[data-readiness-go]').forEach(button=>button.onclick=()=>{const problem=[...problems,...advice][Number(button.dataset.readinessGo)];closeModal();const homework=(lesson.homeworkSections||[]).some(section=>section.id===problem.section);if(lessonWorkspaceMode==='edit'){lessonWorkspaceTab=homework?'homework':'lesson';setActiveWorkspaceSectionId(problem.section);expandedActivityBlocks.add(activeDraftSection().activities[problem.index]);render();}else openLessonEditor(lesson,problem.section,problem.index,homework?'homework':'lesson');});
 }
 
 function scheduleLessonDraftAutosave() {
@@ -873,12 +874,14 @@ async function persistWorkspaceChange(previousData, deletedLessonIds = []) {
     if (await waitForWorkspaceSave()) return true;
 
     data = previousData;
+    const editedLessonId = editingLessonId, editedLessonBase = window.teacherWorkspaceApi?.lessonBase?.(editedLessonId);
     // A multi-request save may have partially succeeded. Replaying an old
     // snapshot could delete newly invited students and their cascading progress.
     try {
         if (currentUser && window.teacherWorkspaceApi) {
             const loaded = await window.teacherWorkspaceApi.loadWorkspace(window.supabaseClient, currentUser.id, currentUser.email || "");
             data = loaded.data;
+            window.teacherWorkspaceApi.keepLessonBase?.(editedLessonId, editedLessonBase);
         }
     } catch (error) {
         console.error("Could not reload the workspace after a failed save.", error);
@@ -2645,6 +2648,7 @@ function openLessonPreview(id) {
     liveMonitorOpen = false;
     render();
     window.scrollTo({ top: 0, behavior: "instant" });
+    refreshOpenLesson();
 }
 
 function bindSortableActivityCards(container, cardSelector, handleSelector, indexAttribute, onReorder, dropTarget = null) {
@@ -3124,6 +3128,7 @@ function openLessonEditor(item, sectionId = "", activityIndex = -1, tab = "lesso
         activityBlock?.scrollIntoView({ behavior: lessonScrollBehavior(), block: "center" });
         activityBlock?.querySelector("[data-field]")?.focus({ preventScroll: true });
     } else window.scrollTo({ top: 0, behavior: "instant" });
+    if (item) refreshOpenLesson();
 }
 
 function switchLessonWorkspaceMode(mode, activityId = "") {
@@ -5107,9 +5112,19 @@ function openLessonTextImport() {
         openModal, header: modalHeader, modal: modalCard,
         preview: (activity, index) => renderPreviewActivity(activity, index),
         enhance: root => { bindLessonPreviewActions(root); enhanceSelects(root); },
-        append: activities => {
+        existing: () => [...draftSections, ...draftHomeworkSections].flatMap(item => item.activities).map(activity => [activity.prompt, activity.content, activity.settings?.description, activity.settings?.helperText, ...(activity.questions || []).map(question => question.prompt + " " + question.content)].join("\n")).join("\n"),
+        upload: file => uploadLessonImage(file),
+        append: (activities, parts = []) => {
             if (!hasPermission("edit_lessons") || activeDraftSection() !== section) return;
-            section.activities.push(...activities);
+            section.activities.push(...activities.slice(0, parts[0]?.from ?? activities.length));
+            parts.forEach((part, index) => {
+                const added = activities.slice(part.from, parts[index + 1]?.from ?? activities.length), list = part.homework ? draftHomeworkSections : draftSections;
+                if (!added.length) return;
+                // The same title or a section that is still empty is used instead of a new one.
+                const title = part.title || lessonSectionText(part.homework ? "homework" : "newSection"), known = value => value.title.trim().toLowerCase() === title.toLowerCase();
+                const target = list.find(known) || (part.homework ? list.length === 1 && !list[0].activities.length && list[0] : index === 0 && list.includes(section) && !section.activities.length && section);
+                if (target) { target.title = title; target.activities.push(...added); } else list.push({ id: crypto.randomUUID(), title, activities: added });
+            });
             scheduleLessonDraftAutosave();
             closeModal(); render();
             pageContent.querySelector("#activityBlocks")?.lastElementChild?.scrollIntoView({block:"nearest"});
@@ -5254,6 +5269,7 @@ async function saveLesson(event) {
     if (!assignedClassIds.includes(monitorClassId)) monitorClassId = assignedClassIds[0] || "";
     render();
     scrollToFirstWorkspaceActivity();
+    refreshOpenLesson();
     showToast(wasEditing ? t("toast.lessonUpdated") : t("toast.lessonCreated"));
 }
 

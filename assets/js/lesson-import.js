@@ -68,15 +68,44 @@
             && !lines.some((line, index) => places[index] === 'outside' && isHeader(line));
         return lines.map((line, index) => places[index] === 'fence' || (chatter && places[index] === 'outside') ? '' : line).join('\n');
     }
+    // A row of the control list: number | page | title | type | how many items.
+    function planRow(line, registry) {
+        const parts = line.split('|').map(part => part.trim());
+        if (parts.length < 3 || !/^\d+$/.test(parts[0])) return null;
+        const items = parts.length > 4 && /^\d+/.test(parts.at(-1)) ? Number.parseInt(parts.pop(), 10) : 0;
+        const type = parts.length > 3 ? registry.get(key(parts.at(-1))) || '' : '';
+        if (type) parts.pop();
+        return { number: Number(parts[0]), page: Number.parseInt(parts[1].replace(/^\D+/, ''), 10) || 0, title: parts.slice(2).join(' | '), type, items };
+    }
+    // The correct choice is written first; students must not see it there every time.
+    function mixChoices(line, choices) {
+        const [correct, ...rest] = choices;
+        rest.splice([...line].reduce((sum, char) => sum + char.codePointAt(0), 0) % choices.length, 0, correct);
+        return rest;
+    }
+    // Text without the control list, for a comparison with the PDF.
+    function lessonText(source) {
+        return unwrap(String(source || '').replace(/\r\n?/g, '\n')).split(/^(?=#[^:#\n]+:)/m).filter(block => !/^#\s*plan\s*:/i.test(block)).join('');
+    }
+    const structure = new Set(['plan', 'section', 'homework', 'end']);
     function parse(source, options = {}) {
-        const errors = [], warnings = [], activities = [], locations = [];
+        const warnings = [], plan = new Map();
+        let errors = [], pictures = [], stream = [], ended = false, part = 0;
+        const outcome = () => {
+            const activities = [], locations = [], usedKinds = [], refs = [], sections = [];
+            stream.forEach(item => {
+                if (item.section) { sections.push({ ...item.section, from: activities.length }); return; }
+                activities.push(item.activity); locations.push(item.line); usedKinds.push(item.kind); refs.push(item.numbers);
+            });
+            return { activities, errors, warnings, locations, kinds: usedKinds, refs, sections, plan: [...plan.values()].sort((a, b) => a.number - b.number), pictures, ended };
+        };
         const registry = new Map();
         Object.values(kinds).forEach(type => registry.set(key(type), type));
         Object.entries(kinds).forEach(([name, type]) => registry.set(key(name), type));
         Object.entries({ ...aliases, ...options.aliases }).forEach(([name, type]) => registry.set(key(name), type));
         const makeId = options.makeId || (() => root.crypto.randomUUID());
         let input = String(source || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-        if (input.length > 200000) return { activities, errors: [issue('size', 1)], warnings, locations };
+        if (input.length > 200000) { errors.push(issue('size', 1)); return outcome(); }
         input = unwrap(input);
         const blocks = [];
         let block;
@@ -89,18 +118,33 @@
             else if (line.trim()) errors.push(issue('header', index + 1));
         });
         if (!blocks.length) errors.push(issue('empty', 1));
-        if (blocks.length > 100) errors.push(issue('limit', blocks[100].line));
-        for (const raw of blocks.slice(0, 100)) {
+        const tasks = blocks.filter(raw => !structure.has(key(raw.name)));
+        if (tasks.length > 100) errors.push(issue('limit', tasks[100].line));
+        for (const raw of tasks.length > 100 ? [] : blocks) {
+            const special = key(raw.name);
+            if (structure.has(special)) {
+                if (special === 'end') { ended = true; part++; }
+                else if (special === 'plan') raw.lines.map(line => planRow(line, registry)).filter(Boolean).forEach(row => plan.set(row.number, row));
+                else stream.push({ part, section: { title: raw.title.trim().slice(0, 80), homework: special === 'homework' } });
+                if (special !== 'plan' && raw.lines.some(line => line.trim())) errors.push(issue('header', raw.line + 1));
+                continue;
+            }
+            const numbers = [];
             const type = Object.prototype.hasOwnProperty.call(kinds, raw.name) ? kinds[raw.name] : registry.get(key(raw.name));
             if (!type || !Object.values(kinds).includes(type)) { errors.push(issue('type', raw.line, raw.name)); continue; }
             const title = raw.title.split(/\s+\|\s+/), settings = {};
             const body = [];
             for (const line of raw.lines) {
-                if (line.startsWith('++')) settings.helperText = [settings.helperText, line.slice(2).trim()].filter(Boolean).join('\n');
+                const reference = !body.some(text => text.trim()) && line.match(/^@\s*(\d+(?:\s*,\s*\d+)*)\s*$/);
+                if (reference) numbers.push(...reference[1].split(',').map(Number));
+                else if (line.startsWith('++')) settings.helperText = [settings.helperText, line.slice(2).trim()].filter(Boolean).join('\n');
                 else if (line.startsWith('+')) settings.description = [settings.description, line.slice(1).trim()].filter(Boolean).join('\n');
                 else body.push(line);
             }
             let content = body.join('\n').trim();
+            // {p5-1}: a picture that was not cut out of the PDF yet.
+            for (const match of content.matchAll(/\{p(\d+)-(\d+)\}/gi)) pictures.push({ page: Number(match[1]), number: Number(match[2]), line: raw.line, part, numbers });
+            content = content.replace(/\{p(\d+)-(\d+)\}/gi, 'Obrázok $1-$2');
             const activity = { id: makeId(), type, prompt: title[0].trim() || options.titles?.[type] || raw.name, content, answer: '', settings };
             const question = (prompt, content, answer) => ({ id: makeId(), prompt, content, answer });
             const lines = () => content.split('\n').map(line => line.trim()).filter(Boolean);
@@ -133,6 +177,8 @@
                         if (settings.wordBank.length > 100 || settings.wordBank.some(word => word.length > 2000)) throw Error('size');
                         activity.content = content.split('\n').filter(line => !line.trim().startsWith('~')).join('\n').trim();
                     }
+                    // The full stop after a whole-sentence answer is not a part of the answer.
+                    activity.content = activity.content.replace(/\[([^\[\]/]*\s[^\[\]/]*[^\s\[\]/.!?…])([.!?])\]([.!?]?)/g, (_, answer, sign, next) => `[${answer}]${next || sign}`);
                     const blanks = root.SlovaFillBlanks.parse(activity.content, '', settings);
                     if (!blanks.groups.length || blanks.groups.some(group => !group.length)) throw Error('gaps');
                 } else if (type === 'one-of-many') {
@@ -143,10 +189,23 @@
                         if (matches.length !== 1) throw Error('dropdown');
                         const choices = matches[0][1].split('/').map(word => word.trim());
                         if (choices.length < 2 || choices.some(word => !word) || new Set(choices).size !== choices.length) throw Error('dropdown');
-                        return question('', [line.replace(matches[0][0], '___'), ...choices].join('\n'), choices[0]);
+                        return question('', [line.replace(matches[0][0], '___'), ...mixChoices(line, choices)].join('\n'), choices[0]);
                     });
                     activity.content = '';
                 } else if (type === 'multiple-choice') {
+                    // A '?' after an option starts the next question.
+                    const groups = [];
+                    lines().forEach(line => { const last = groups.at(-1); if (!last || (line.startsWith('?') && last.some(text => !text.startsWith('?')))) groups.push([line]); else last.push(line); });
+                    if (groups.length > 1) {
+                        activity.questions = groups.map(group => {
+                            const choices = group.filter(line => !line.startsWith('?')).map(line => ({ text: line.replace(/^\*/, '').trim(), correct: line.startsWith('*') }));
+                            if (choices.length < 2 || choices.some(option => !option.text) || !choices.some(option => option.correct) || new Set(choices.map(option => option.text)).size !== choices.length) throw Error('choice');
+                            const right = choices.filter(option => option.correct);
+                            if (right.length > 1) settings.multipleAnswers = true;
+                            return question(group.filter(line => line.startsWith('?')).map(line => line.slice(1).trim()).join(' '), choices.map(option => option.text).join('\n'), right.map(option => option.text).join(' / '));
+                        });
+                        activity.content = '';
+                    } else {
                     const rows = lines();
                     const firstOption = rows.findIndex(line => line.startsWith('*'));
                     if (firstOption < 0) throw Error('choice');
@@ -163,6 +222,7 @@
                     settings.multipleAnswers = correct.length > 1;
                     if (!settings.description && (explicit.length || questionText)) settings.description = explicit.length ? explicit.map(line => line.slice(1)).join('\n') : questionText;
                     activity.answer = correct.map(option => option.text).join(' / ');
+                    }
                 } else if (type === 'true-false') {
                     const labels = title[1] ? title.slice(1).join(' | ').split('/').map(label => label.trim()) : ['true', 'false'];
                     if (labels.length < 2 || labels.length > 3 || labels.some(label => !label || label.length > 500) || new Set(labels.map(key)).size !== labels.length) throw Error('boolean');
@@ -250,6 +310,10 @@
                     }).join('\n');
                 } else if (type === 'open-answer') {
                     activity.content = content.split('\n').map(line => line.replace(/^\?/, '• ')).join('\n');
+                } else if (type === 'image' && /^Obrázok \d+-\d+$/.test(content)) {
+                    // Without the picture the block becomes a reminder that students do not see.
+                    activity.type = 'text';
+                    Object.assign(settings, { note: true, noteColor: '#e4ae16', studentVisible: false });
                 } else if (['image', 'video', 'audio'].includes(type)) {
                     let url;
                     try { url = new URL(content); } catch { throw Error('url'); }
@@ -258,14 +322,27 @@
                 if (activity.questions?.length > 100 || recordsSafeLength(activity) > 100) throw Error('limit');
                 if (activity.prompt.length > 500 || activity.content.length > 20000 || activity.answer.length > 2000 || Object.values(settings).some(value => typeof value === 'string' && value.length > 2000) || activity.questions?.some(q => q.prompt.length > 500 || q.content.length > 20000 || q.answer.length > 2000)) throw Error('size');
                 if (title.length > 1 && !['text', 'true-false', 'table'].includes(type)) throw Error('metadata');
-                activities.push(activity); locations.push(raw.line);
-            } catch (error) { errors.push(issue(error.message === 'Invalid URL' ? 'url' : error.message, raw.line, raw.name)); }
+                stream.push({ part, activity, line: raw.line, kind: type, numbers });
+            } catch (error) { errors.push({ ...issue(error.message === 'Invalid URL' ? 'url' : error.message, raw.line, raw.name), ...(numbers.length ? { part, numbers } : {}) }); }
         }
-        return { activities, errors, warnings, locations };
+        // The AI was asked to write some blocks again: what stands after #End: replaces the earlier blocks with the same number.
+        if (plan.size) for (let turn = 1; turn <= part; turn++) {
+            const late = stream.filter(item => item.part === turn), again = new Set(late.flatMap(item => item.numbers || []));
+            const old = item => item.part < turn && item.numbers?.length && item.numbers.every(number => again.has(number));
+            stream = stream.filter(item => item.part !== turn);
+            late.filter(item => item.activity).forEach(item => {
+                const number = item.numbers[0];
+                let place = stream.findIndex(other => old(other) && other.numbers[0] === number);
+                if (place < 0 && number) place = stream.findLastIndex(other => other.numbers?.[0] <= number) + 1 || -1;
+                stream.splice(place < 0 ? stream.length : place, 0, item);
+            });
+            stream = stream.filter(item => !old(item)); errors = errors.filter(item => !old(item)); pictures = pictures.filter(item => !old(item));
+        }
+        return outcome();
     }
     function recordsSafeLength(activity) {
         return ['vocabulary', 'flashcards', 'columns', 'match'].includes(activity.type) ? activity.content.split('\n').length : 0;
     }
-    root.SlovaLessonImport = { parse, kinds, records, splitCells };
+    root.SlovaLessonImport = { parse, kinds, records, splitCells, lessonText };
     if (typeof module !== 'undefined') module.exports = root.SlovaLessonImport;
 })(typeof window !== 'undefined' ? window : globalThis);

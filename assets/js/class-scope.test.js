@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const test = require('node:test');
 const read = name => fs.readFileSync(path.join(__dirname,name),'utf8');
 function api() {
- const window={}; vm.runInNewContext(read('teacher-data.js'),{window,console,crypto}); return window.teacherWorkspaceApi;
+ const window={SlovaLessonMerge:require('./lesson-merge.js')}; vm.runInNewContext(read('teacher-data.js'),{window,console,crypto}); return window.teacherWorkspaceApi;
 }
 function clientFor(role) {
  const filters=[];
@@ -26,7 +26,7 @@ test('teacher workspace queries retain ownership filters',async()=>{
 });
 test('director library saves respect disabled management permissions',async()=>{
  const calls=[];
- const client={from(table){calls.push(table);return {upsert:async()=>({error:null})}}};
+ const client={from(table){calls.push(table);const inserted={select:()=>({single:async()=>({data:{updated_at:'1'},error:null})})};return {upsert:async()=>({error:null}),insert:()=>inserted}}};
  await api().saveWorkspace(client,'director',{classes:[{id:'school',students:[]}],lessons:[{id:'lesson',title:'Edited',unit:'A1',activities:[]}]},{role:'director',permissions:{manage_classes_students:false,edit_lessons:true,view_assign_lessons:false}});
  assert(calls.includes('teacher_lessons'));
  for(const table of ['teacher_classes','class_students','class_lesson_assignments']) assert(!calls.includes(table));

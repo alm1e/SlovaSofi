@@ -352,7 +352,6 @@
   try{
    openLessonEditor(data.lessons[0],'qa-intro',0);openLessonTextImport();
    const modal=modalCard,source=modal.querySelector('#lessonImportSource'),wish=modal.querySelector('#lessonImportTopic');
-   assert(!modal.querySelector('input[type="file"]'),'Осталась загрузка PDF');
    wish.value='только страницы 1–5';wish.dispatchEvent(new Event('input'));
    const prompt=modal.querySelector('#lessonImportPrompt').value;
    assert(prompt.includes('только страницы 1–5')&&!prompt.includes('undefined'),'Промпт собран неверно');
@@ -366,6 +365,73 @@
    assert(preview.querySelector('.sequence-letters')&&preview.querySelector('[data-find-errors]')&&preview.querySelector('.lesson-link-button'),'Буквы, ошибки или ссылка не показаны');
    assert(modal.scrollWidth<=modal.clientWidth+1,'Окно шире экрана');
   }finally{closeModal();}
+ });
+ await run('PDF читается в браузере: пропуски подсвечены, картинка вырезана на своё место, разделы и список работают',async()=>{
+  const upload=uploadLessonImage,uploaded=[],wait=async(check,name)=>{for(let i=0;i<150;i++){if(check())return;await new Promise(r=>setTimeout(r,100));}throw Error('Не дождались: '+name);};
+  try{
+   currentLanguage='ru';reset();draftSections.splice(1);draftSections[0].activities=[];draftHomeworkSections.splice(0,9,{id:'hw',title:'Домашнее задание',activities:[]});
+   uploadLessonImage=async file=>{uploaded.push(file);return 'https://school.example/'+uploaded.length+'.png';};
+   openLessonTextImport();const modal=modalCard,$=s=>modal.querySelector(s),source=$('#lessonImportSource');
+   source.value='#Plan:\n1 | 1 | Doplň sloveso | GapFill | 3\n2 | 1 | Obrázky | DragWords | 2\n3 | 2 | Vzor žena | Image | 0\n\n#Section: Rodina\n#GapFill: Moja rodina\n@1\n+Doplň sloveso byť:\nJa [som] doma a ty [si] v škole.\n#DragWords: Spojte slová s obrázkami\n@2\n{p1-1} [otec]\n{p1-2} [mama]\n#Homework: Domáca úloha\n#Writing: Napíš\nOpíš rodinu.\n#End:';
+   source.dispatchEvent(new Event('input'));
+   const bytes=Uint8Array.from(atob('__QA_PDF__'),c=>c.charCodeAt(0)),transfer=new DataTransfer();transfer.items.add(new File([bytes],'lekcia.pdf',{type:'application/pdf'}));
+   $('[data-import-pdf]').open=true;const file=$('[data-import-pdf-file]');file.files=transfer.files;file.dispatchEvent(new Event('change',{bubbles:true}));
+   await wait(()=>$('[data-pdf-view] canvas')||/Не удалось/.test($('[data-import-pdf-status]').textContent),'страница PDF');
+   assert($('[data-pdf-view] canvas'),'PDF не открылся: '+$('[data-import-pdf-status]').textContent);
+   assert(!$('.import-pdf-mark'),'Подсвечен перенесённый текст: '+$('[data-pdf-side]').textContent);
+   assert([...modal.querySelectorAll('[data-pdf-go]')].map(b=>b.textContent).join()==='2,3','Страницы: '+$('[data-pdf-side]').textContent);
+   const view=$('[data-pdf-view]'),canvas=$('[data-pdf-view] canvas'),image=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height),box={l:1e9,t:1e9,r:0,b:0};
+   for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){const i=(y*canvas.width+x)*4,d=image.data;if(Math.abs(d[i]-244)<6&&Math.abs(d[i+1]-211)<6&&Math.abs(d[i+2]-94)<6){box.l=Math.min(box.l,x);box.t=Math.min(box.t,y);box.r=Math.max(box.r,x);box.b=Math.max(box.b,y);}}
+   assert(box.r>box.l,'Картинка не нарисована');
+   const area=canvas.getBoundingClientRect(),k=area.width/canvas.width,go=(type,x,y)=>view.dispatchEvent(new PointerEvent(type,{button:0,pointerId:5,bubbles:true,clientX:area.left+x*k,clientY:area.top+y*k}));
+   go('pointerdown',box.l,box.t);go('pointermove',box.r,box.b);go('pointerup',box.r,box.b);
+   assert(!$('[data-pdf-cut]').hidden&&$('[data-pdf-insert]').textContent.includes('1-1'),'Кнопка: '+$('[data-pdf-insert]').textContent);
+   $('[data-pdf-insert]').click();await wait(()=>source.value.includes('https://school.example/1.png'),'картинка');
+   assert(source.value.includes('![image.png](https://school.example/1.png) [otec]\n{p1-2} [mama]'),'Картинка не на месте');
+   const cut=await createImageBitmap(uploaded[0]),probe=document.createElement('canvas');probe.width=cut.width;probe.height=cut.height;probe.getContext('2d').drawImage(cut,0,0);
+   const corner=probe.getContext('2d').getImageData(12,12,1,1).data,middle=probe.getContext('2d').getImageData(cut.width>>1,cut.height>>1,1,1).data;
+   assert(cut.width>=220&&Math.abs(corner[0]-244)<6&&Math.abs(middle[1]-134)<6,'Вырезано не то: '+[cut.width,cut.height,...corner,...middle]);
+   $('[data-import-check]').click();
+   const list=$('[data-import-list]').textContent;
+   assert(list.includes('нет в уроке')&&list.includes('пунктов 2 из 3')&&/Страницы PDF, которых нет в списке: 3/.test(list)&&list.includes('Не вставлены картинки'),'Список: '+list);
+   modal.querySelector('[data-pdf-go="2"]').click();await wait(()=>modal.querySelectorAll('.import-pdf-mark').length>=5,'подсветка');
+   assert($('[data-pdf-side]').textContent.includes('kaviareň')&&modal.scrollWidth<=modal.clientWidth+1,'Нет списка пропущенного');
+   const paper=$('[data-pdf-view] canvas').getBoundingClientRect(),drag=(type,x,y)=>view.dispatchEvent(new PointerEvent(type,{button:0,pointerId:6,bubbles:true,clientX:paper.left+paper.width*x,clientY:paper.top+paper.height*y}));
+   source.setSelectionRange(source.value.length,source.value.length);drag('pointerdown',.05,.05);drag('pointermove',.95,.5);drag('pointerup',.95,.5);$('[data-pdf-insert]').click();await wait(()=>source.value.includes('/2.png'),'таблица');
+   assert(!$('.import-pdf-mark')&&source.value.includes('#Image: Obrázok\nhttps://school.example/2.png')&&source.value.includes('{p1-2}'),'Текст вырезанной таблицы считается пропущенным');
+   source.value=source.value.replace(/#Image: Obrázok\nhttps:\S+\s*/,'');source.dispatchEvent(new Event('input'));$('[data-import-check]').click();
+   $('[data-import-append]').click();
+   assert(draftSections.length===1&&draftSections[0].title==='Rodina'&&draftSections[0].activities.length===2&&draftHomeworkSections.length===1&&draftHomeworkSections[0].activities.length===1,'Разделы: '+JSON.stringify(draftSections.map(s=>[s.title,s.activities.length])));
+   showLessonReadiness();assert(modalCard.textContent.includes('Стоит проверить')&&modalCard.textContent.includes('Не вставлены картинки'),'Проверка урока молчит');
+  }finally{uploadLessonImage=upload;closeModal();clearTimeout(lessonDraftAutosaveTimer);}
+ });
+ await run('Одно задание изменили двое: оба варианта видны, выбор сохраняется, открытый урок обновляется',async()=>{
+  const before={user:currentUser,api:window.teacherWorkspaceApi,client:window.supabaseClient};const calls=[];let answer;const pause=()=>new Promise(r=>setTimeout(r,60));
+  try{
+   currentLanguage='ru';reset();const lesson=data.lessons[0],id=lesson.id,Merge=window.SlovaLessonMerge;lessonWorkspaceMode='';editingLessonId=null;
+   lesson.sections[0].activities=[{id:'00000000-0000-4000-8000-000000000101',type:'text',prompt:'Моё',content:'мой текст'},{id:'00000000-0000-4000-8000-000000000102',type:'text',prompt:'Два',content:'два'}];ensureActivityBlockIds([...lesson.sections,...(lesson.homeworkSections||[])]);lesson.activities=lesson.sections.flatMap(s=>s.activities);
+   const theirs={id:'00000000-0000-4000-8000-000000000101',type:'text',prompt:'Чужое',content:'<b>чужой</b>'};
+   currentUser={id:'qa-teacher'};window.supabaseClient={};
+   window.teacherWorkspaceApi={acceptLesson:x=>calls.push(['accept',x]),acceptActivity:(x,block)=>calls.push(['activity',x,block.id]),newerLesson:async()=>null,
+    saveWorkspace:async()=>{calls.push(['save',data.lessons[0].sections[0].activities[0].content]);const list=answer?[answer()]:[];answer=null;return list;}};
+   const conflict=()=>{const mine=Merge.clone(Merge.body(data.lessons[0])),joined=Merge.clone(mine);joined.sections[0].activities[0]=theirs;joined.sections[0].activities[1].content='два, новое';return {id,title:lesson.title,mine,lesson:joined,conflicts:[{id:'00000000-0000-4000-8000-000000000101',title:'Моё',mine:mine.sections[0].activities[0],theirs}],fresh:true};};
+   answer=conflict;await persistWorkspaceChange(structuredClone(data));
+   assert(!modalBackdrop.hidden&&modalCard.querySelectorAll('.sync-versions pre').length===2&&modalCard.textContent.includes('<b>чужой</b>'),'Нет окна выбора');
+   assert(data.lessons[0].sections[0].activities[1].content==='два, новое','Правка другого задания не показана');
+   modalCard.querySelector('[data-sync-keep="mine"]').click();await pause();
+   assert(modalBackdrop.hidden&&data.lessons[0].sections[0].activities[0].content==='мой текст'&&calls.at(-1)[1]==='мой текст'&&calls.some(c=>c[0]==='activity'),'Мой вариант не сохранён '+JSON.stringify(calls));
+   answer=conflict;await persistWorkspaceChange(structuredClone(data));modalCard.querySelector('[data-sync-keep="theirs"]').click();await pause();
+   assert(data.lessons[0].sections[0].activities[0].content===theirs.content,'Чужой вариант не взят');
+   // An open lesson takes the newest version, but never over something already typed.
+   const known=Merge.clone(Merge.body(data.lessons[0])),newest=Merge.clone(known);newest.sections[0].activities[1].content='самое новое';
+   window.teacherWorkspaceApi.newerLesson=async()=>({known,lesson:Merge.clone(newest)});
+   openLessonPreview(id);await pause();assert(pageContent.textContent.includes('самое новое'),'Просмотр показывает старый урок ');
+   const second=Merge.clone(Merge.body(data.lessons[0])),later=Merge.clone(second);later.sections[0].activities[1].content='позже';window.teacherWorkspaceApi.newerLesson=async()=>({known:second,lesson:later});
+   openLessonEditor(data.lessons[0],'qa-intro',0);draftSections[0].activities[0].content='печатаю';scheduleLessonDraftAutosave();await pause();
+   assert(draftSections[0].activities[0].content==='печатаю'&&draftSections[0].activities[1].content==='самое новое','Набранное потеряно');
+   clearTimeout(lessonDraftAutosaveTimer);
+   openLessonEditor(data.lessons[0],'qa-intro',0);await pause();assert(draftSections[0].activities[1].content==='позже','Редактор открыл старый урок');
+  }finally{closeModal();clearTimeout(lessonDraftAutosaveTimer);currentUser=before.user;window.teacherWorkspaceApi=before.api;window.supabaseClient=before.client;}
  });
  await run('Нет ошибок JavaScript при работе кнопок',()=>{assert(!window.qaErrors.length,window.qaErrors.join('; '));});
  clearTimeout(lessonDraftAutosaveTimer);

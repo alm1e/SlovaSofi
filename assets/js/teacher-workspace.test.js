@@ -26,7 +26,7 @@ function savingContext() {
         lessonClassIds:lesson=>lesson.classIds||[],persistWorkspaceChange:async()=>true,
         clearNewLessonDraft(){ctx.clearedNewDraft=true;}, stopLiveProgressSubscription(){ctx.stopped=true;},
         render(){ctx.rendered={mode:ctx.lessonWorkspaceMode,id:ctx.workspaceLessonId,tab:ctx.lessonWorkspaceTab};},
-        scrollToFirstWorkspaceActivity(){ctx.scrolled=true;},t:key=>key,lessonText:key=>key,showToast(message){ctx.toast=message;}
+        scrollToFirstWorkspaceActivity(){ctx.scrolled=true;},refreshOpenLesson(){ctx.refreshed=true;},t:key=>key,lessonText:key=>key,showToast(message){ctx.toast=message;}
     });
     vm.runInContext(readFunction('lessonCategories')+readFunction('saveLesson'),ctx);
     ctx.save=()=>ctx.saveLesson({preventDefault(){},currentTarget:{querySelector:()=>button}});

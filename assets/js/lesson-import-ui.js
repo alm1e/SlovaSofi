@@ -25,11 +25,11 @@
     const mistakeErrors = { ru: 'Отметьте каждую ошибку так: [ошибка/исправление].', ua: 'Позначте кожну помилку так: [помилка/виправлення].', en: 'Mark every mistake as [mistake/correction].', sk: 'Každú chybu označte takto: [chyba/oprava].', kk: 'Әр қатені былай белгілеңіз: [қате/түзету].' };
     Object.entries(mistakeErrors).forEach(([language, message]) => { errorCopy[language].mistakes = message; });
     const steps = {
-        ru: ['Нажмите «Скопировать промпт».', 'Откройте чат Claude или ChatGPT, прикрепите PDF, вставьте промпт и отправьте.', 'Скопируйте ответ целиком в поле «Текст урока» и нажмите «Проверить и посмотреть».', 'Если ответ оборвался, напишите в чате «продолжай» и вставьте продолжение ниже. Картинки и звук прикрепите в редакторе. Не отправляйте в чат файлы с личными данными учеников.'],
-        ua: ['Натисніть «Скопіювати промпт».', 'Відкрийте чат Claude або ChatGPT, прикріпіть PDF, вставте промпт і надішліть.', 'Скопіюйте відповідь повністю в поле «Текст уроку» й натисніть «Перевірити й переглянути».', 'Якщо відповідь обірвалася, напишіть у чаті «продовжуй» і вставте продовження нижче. Картинки та звук прикріпіть у редакторі. Не надсилайте в чат файли з особистими даними учнів.'],
-        en: ['Press “Copy prompt”.', 'Open a Claude or ChatGPT chat, attach the PDF, paste the prompt and send it.', 'Copy the whole answer into “Lesson text” and press “Validate and preview”.', 'If the answer was cut off, write “continue” in the chat and paste the rest below. Attach pictures and audio in the editor. Do not send files with students’ personal data to the chat.'],
-        sk: ['Stlačte „Kopírovať prompt“.', 'Otvorte chat Claude alebo ChatGPT, priložte PDF, vložte prompt a odošlite ho.', 'Celú odpoveď skopírujte do poľa „Text lekcie“ a stlačte „Overiť a zobraziť“.', 'Ak sa odpoveď prerušila, napíšte do chatu „pokračuj“ a zvyšok vložte nižšie. Obrázky a zvuk pripojte v editore. Neposielajte do chatu súbory s osobnými údajmi žiakov.'],
-        kk: ['«Промптты көшіру» түймесін басыңыз.', 'Claude немесе ChatGPT чатын ашып, PDF тіркеңіз, промптты қойып, жіберіңіз.', 'Жауапты толығымен «Сабақ мәтіні» өрісіне көшіріп, «Тексеру және қарау» түймесін басыңыз.', 'Жауап үзілсе, чатқа «жалғастыр» деп жазып, жалғасын төменге қойыңыз. Суреттер мен дыбысты редакторда тіркеңіз. Оқушылардың жеке деректері бар файлдарды чатқа жібермеңіз.']
+        ru: ['Нажмите «Скопировать промпт», откройте чат Claude или ChatGPT, прикрепите PDF, вставьте промпт и отправьте.', 'Сначала ИИ пришлёт контрольный список всех заданий. Посмотрите, все ли страницы в нём есть, и напишите «продолжай». Повторяйте «продолжай», пока не придёт строка #End:.', 'Вставьте все ответы (вместе со списком) один под другим в поле «Текст урока» и нажмите «Проверить и посмотреть». Сайт покажет, чего не хватает.', 'Ниже можно выбрать тот же PDF: сайт подсветит пропущенный текст, а картинки вырезаются прямо со страницы. Не отправляйте в чат файлы с личными данными учеников.'],
+        ua: ['Натисніть «Скопіювати промпт», відкрийте чат Claude або ChatGPT, прикріпіть PDF, вставте промпт і надішліть.', 'Спочатку ШІ надішле контрольний список усіх завдань. Перевірте, чи всі сторінки в ньому є, і напишіть «продовжуй». Повторюйте «продовжуй», доки не прийде рядок #End:.', 'Вставте всі відповіді (разом зі списком) одну під одною в поле «Текст уроку» й натисніть «Перевірити й переглянути». Сайт покаже, чого бракує.', 'Нижче можна вибрати той самий PDF: сайт підсвітить пропущений текст, а картинки вирізаються прямо зі сторінки. Не надсилайте в чат файли з особистими даними учнів.'],
+        en: ['Press “Copy prompt”, open a Claude or ChatGPT chat, attach the PDF, paste the prompt and send it.', 'First the AI sends a control list of all activities. Check that every page is in it and write “continue”. Repeat “continue” until the line #End: arrives.', 'Paste all answers (with the list) one below another into “Lesson text” and press “Validate and preview”. The site shows what is missing.', 'Below you can choose the same PDF: the site highlights missing text, and pictures can be cut out of the page. Do not send files with students’ personal data to the chat.'],
+        sk: ['Stlačte „Kopírovať prompt“, otvorte chat Claude alebo ChatGPT, priložte PDF, vložte prompt a odošlite ho.', 'Najprv AI pošle kontrolný zoznam všetkých úloh. Skontrolujte, či sú v ňom všetky strany, a napíšte „pokračuj“. Opakujte „pokračuj“, kým nepríde riadok #End:.', 'Všetky odpovede (aj so zoznamom) vložte pod seba do poľa „Text lekcie“ a stlačte „Overiť a zobraziť“. Stránka ukáže, čo chýba.', 'Nižšie môžete vybrať to isté PDF: stránka zvýrazní chýbajúci text a obrázky vystrihnete priamo zo strany. Neposielajte do chatu súbory s osobnými údajmi žiakov.'],
+        kk: ['«Промптты көшіру» түймесін басып, Claude немесе ChatGPT чатын ашыңыз, PDF тіркеңіз, промптты қойып, жіберіңіз.', 'Алдымен ЖИ барлық тапсырманың бақылау тізімін жібереді. Онда барлық бет бар-жоғын тексеріп, «жалғастыр» деп жазыңыз. #End: жолы келгенше «жалғастыр» деп қайталаңыз.', 'Барлық жауапты (тізіммен бірге) «Сабақ мәтіні» өрісіне бірінің астына бірін қойып, «Тексеру және қарау» түймесін басыңыз. Сайт не жетіспейтінін көрсетеді.', 'Төменде сол PDF файлын таңдауға болады: сайт жетіспейтін мәтінді белгілейді, ал суреттер беттен тікелей қиып алынады. Оқушылардың жеке деректері бар файлдарды чатқа жібермеңіз.']
     };
     const noteLanguages = { ru: 'Russian', ua: 'Ukrainian', en: 'English', sk: 'Slovak', kk: 'Kazakh' };
     let draft = '', topic = '';
@@ -44,7 +44,7 @@
     }
     function prompt(language, names, requirements) {
         const n = names, wish = String(requirements || '').trim();
-        return `You prepare lessons for SlovaSofi, a site for learning Slovak. Your answer is pasted into the site and read by a program, so the format below must be followed exactly.
+        return `You prepare lessons for SlovaSofi, a site for learning Slovak. Your answers are pasted into the site and read by a program, so the format below must be followed exactly. The program compares the lesson with your own control list and with the text of the PDF, so anything left out is found.
 
 TASK
 - If a file or pictures are attached, transfer ALL their exercises and learning texts into the format, page by page, in the original order. Look at the page images as well as the text layer: gaps, tables, word boxes and checkboxes are often visible only there.
@@ -54,16 +54,25 @@ TASK
 TEACHER'S REQUEST (has priority over the general rules, but never over the format)
 ${wish || 'Transfer everything.'}
 
-STEP 1. TRANSFER THE TEXT EXACTLY
+STEP 1. CONTROL LIST (your FIRST answer is only this list)
+Go through the file page by page, from the first page to the last. List every exercise, reading text, dialogue, word list, grammar rule, table and picture group, in the original order. Do not group several exercises into one row and do not write "and so on".
+Answer with one code block and nothing else:
+#Plan:
+number | page | title | type | items
+- number: 1, 2, 3… without gaps. page: the page of the PDF file, counted from 1, not the printed number (0 without a file). title: the original one. type: a type name from STEP 3. items: how many gaps, questions, pairs or words it has, COUNTED on the page; 0 for texts and free answers.
+- A page with nothing to transfer gets a row too: title "nothing to transfer", type ${n['teacher-note']}, items 0. In the lesson write a #${n['teacher-note']} block for it that says why.
+Then stop and wait. When I write "continue", write the lesson in parts of about 10 rows, one part per answer, following STEPS 2–5.
+
+STEP 2. TRANSFER THE TEXT EXACTLY
 - Copy wording, punctuation and Slovak letters exactly (á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž). Do not translate, shorten, correct or improve it. Add no exercises of your own.
 - Join words and sentences broken by line or page breaks. If something is unreadable, do not guess: put it in a #${n['teacher-note']} block.
 - Skip page numbers, menus, buttons, scores, student names and other interface text.
 - Answers already filled in may be a student's and may be wrong. Trust only an answer key or marks that clearly show the correct answer. Otherwise solve the exercise yourself and add a #${n['teacher-note']} block right after it asking to check the answers, naming the page.
 
-STEP 2. CHOOSE THE TYPE
+STEP 3. CHOOSE THE TYPE
 For every exercise ask: what does the student DO? Decide by that action and by how the exercise looks, not by its title. Take the first line that fits:
 1. Types a missing word, no choices shown (___, empty box, "put the verb in the correct form") -> ${n['fill-blank']}
-2. Fills gaps from a list of words printed for the whole exercise -> ${n['word-bank']}
+2. Fills gaps from a list of words printed for the whole exercise (if the basic form stands in brackets after every gap, it is line 1) -> ${n['word-bank']}
 3. Picks one of 2 or more choices printed for each gap inside a sentence (som/si/je) -> ${n['one-of-many']}
 4. Answers a question by ticking one or several of the listed options (A, B, C) -> ${n['multiple-choice']}
 5. Decides whether statements are true, false or not stated -> ${n['true-false']}
@@ -81,17 +90,21 @@ Not an exercise:
 - link to a page or game -> ${n['link-button']}; direct link to a file -> ${n.image}, ${n.audio} or ${n.video}
 - information only for the teacher -> ${n['teacher-note']}
 If one exercise mixes two actions, split it into two blocks. A reading text and the questions about it are separate blocks: text first. If nothing fits, use ${n['open-answer']} and explain in a #${n['teacher-note']} block.
-Pictures, audio and video cannot be transferred. Where they are needed, put a #${n['teacher-note']} block directly before the exercise: the page and what to attach. Never invent a link.
+Pictures: write {p5-1} where the first picture of page 5 belongs, {p5-2} for the second (left to right, top to bottom); the teacher cuts them out of the PDF on the site. Name words to pictures -> one line per picture in ${n['fill-blank']} or ${n['word-bank']}: {p5-1} [dedko]. A picture for a text -> a #${n.image} block with only {p5-3}. Never leave out a picture an exercise needs.
+A table that only shows information (for example a declension table) has nothing to fill in: transfer it as a #${n.image} block with only {p7-1}.
+Audio and video cannot be transferred: put a #${n['teacher-note']} block before the exercise with the page and what to attach. Never invent a link.
 
-STEP 3. WRITE THE BLOCKS
+STEP 4. WRITE THE BLOCKS
 Every block starts with a line #Type: title. Use only these type names, letter for letter. The title is the original one or a few words in the language of the lesson.
+The next line is @number: the row of the control list this block belongs to (@4). Two blocks made from one row have the same number.
+Start each part of the lesson (vocabulary, reading, grammar, …) with a line #Section: title. Tasks marked as homework come last, after a line #Homework: title. These two lines have no content.
 A line starting with + directly under the header is the instruction for the student (copy the original one). A line starting with ++ is a small extra hint. Both are optional.
 Remove the original numbering (1., a), •) from items. Write teacher notes in ${noteLanguages[language] || 'English'}.
 
-#${n['fill-blank']}: the full text with every gap written as [answer]: Ja [som] (byť) doma. One correct answer in each bracket, without / inside. Never leave ___ or [].
+#${n['fill-blank']}: the full text with every gap written as [answer]: Ja [som] (byť) doma. One correct answer in each bracket, without / inside. Never leave ___ or []. The full stop stands after the bracket: [Lekári sú tu].
 #${n['word-bank']}: the same [answer] gaps. The words appear in the bank by themselves, so do not repeat the list. Words that fit no gap go in a first line: ~extra, words
 #${n['one-of-many']}: one sentence per line with exactly one [correct/wrong/wrong]. The CORRECT choice is always first. Split a sentence with two gaps into two lines.
-#${n['multiple-choice']}: ONE question per block. ?question, then one option per line, at least two; * directly before every correct option. Ten questions make ten blocks.
+#${n['multiple-choice']}: ?question, then one option per line, at least two; * directly before every correct option. The next question starts with ? again. All questions of one exercise stay in one block.
 #${n['true-false']}: header "#${n['true-false']}: title | Pravda / Nepravda", with a third label only if the exercise has "not stated". Then one statement per line: statement / label. Use exactly the labels from the header.
 #${n.table}: one row per line, the first row is the column headings, cells separated by " / ". Every row has the same number of cells. Cells the student fills are [answer]; write — in a cell that stays empty. No other / in the cells.
 #${n.match}: left — right, one pair per line, all right sides different, no = sign.
@@ -101,22 +114,24 @@ Remove the original numbering (1., a), •) from items. Write teacher notes in $
 #${n['sentence-order']}: one sentence per line in the CORRECT order, at least two; the site mixes them.
 #${n['find-error']}: the full text, every mistake written as [mistake/correction].
 #${n['open-answer']}: the task text; every question on its own line starting with ?
-#${n.vocabulary}: word — translation, then an example in < > if there is one.
+#${n.vocabulary}: word — translation (every word has all translations that the list gives), then an example in < > if there is one.
 #${n.flashcards}: front [back], one card per line, no | sign.
 #${n['hidden-text']}: first line =button label, then the text.
 #${n['link-button']}: the address on the first line, the button label on the second.
-#${n.image}, #${n.audio}, #${n.video}: only one real http(s) address.
+#${n.image}, #${n.audio}, #${n.video}: only one real http(s) address; #${n.image} may hold a picture place such as {p5-1} instead.
 #${n.text}, #${n.note}, #${n['teacher-note']}: plain text.
 Do not use [ ], < > or / for anything else in exercises. If a line of content starts with #, write \\#. At most 100 blocks and 100 lines per block; split longer ones.
 
-STEP 4. CHECK BEFORE ANSWERING
-- Every exercise of every page is there, in order. Anything left out is named in a #${n['teacher-note']} block.
+STEP 5. CHECK BEFORE EVERY ANSWER
+- Every row of the control list has its block with the @number, in order. Never shorten, merge or skip rows to save space.
+- The number of gaps, questions, pairs and words is the same as in the control list. Count them again.
+- Slovak spelling is correct in what you wrote yourself (length marks and soft consonants).
 - The type matches what the student does; especially ${n['fill-blank']} / ${n['word-bank']} / ${n['one-of-many']}.
 - Every gap has an answer, and the answers are correct in the language of the exercise.
 - Every table row has the same number of cells.
 
 ANSWER
-Return the lesson in ONE code block (three backticks, no language name) and write nothing before or after it. No bold, no Markdown headings or lists inside. If the lesson does not fit in one answer, stop after a complete block; when I write "continue", go on with the next block in a new code block without repeating anything.
+First answer: only the control list. Every next answer: ONE code block (three backticks, no language name) with the next part and nothing before or after it. No bold, no Markdown headings or lists inside. Stop only after a complete block and repeat nothing. After the very last block of the lesson write a line #End:
 
 EXAMPLE OF THE FORMAT (all types; never copy its content into the lesson)
 \`\`\`
@@ -127,15 +142,16 @@ ${template(names)}
         const text = labels(hooks.language), names = namesFor(hooks.language, hooks.types, hooks.translate);
         const aliases = Object.fromEntries(Object.entries(names).map(([type, name]) => [name, type]));
         const guide = steps[hooks.language] || steps.en;
-        hooks.openModal(`${hooks.header(text[0])}<section class="lesson-import-prompt"><ol>${guide.slice(0, 3).map(step => `<li>${escape(step)}</li>`).join('')}</ol><p class="muted">${escape(guide[3])}</p><div class="form-field"><label for="lessonImportTopic">${escape(text[1])}</label><input id="lessonImportTopic" value="${escape(topic)}" placeholder="${escape(text[2])}" maxlength="2000"></div><button type="button" class="button small" data-copy-import-prompt>${escape(text[4])}</button> <span data-import-copy-status role="status"></span><details data-import-prompt-details><summary>${escape(text[3])}</summary><textarea id="lessonImportPrompt" readonly aria-label="${escape(text[3])}">${escape(prompt(hooks.language, names, topic))}</textarea></details></section><div class="lesson-import-layout"><div class="form-field"><label for="lessonImportSource">${escape(text[5])}</label><textarea id="lessonImportSource" maxlength="200000" spellcheck="false" placeholder="${escape(text[6])}">${escape(draft)}</textarea><div class="modal-actions"><button type="button" class="button secondary small" data-import-example ${draft.trim() ? 'disabled' : ''}>${escape(text[9])}</button><button type="button" class="button small" data-import-check>${escape(text[7])}</button></div></div><div><h3>${escape(text[10])}</h3><p data-import-status role="status">${escape(text[11])}</p><div data-import-errors></div><div class="lesson-import-preview" data-import-preview></div></div></div><div class="modal-actions"><button type="button" class="button" data-import-append disabled>${escape(text[8])}</button></div>`, true);
+        hooks.openModal(`${hooks.header(text[0])}<section class="lesson-import-prompt"><ol>${guide.slice(0, 3).map(step => `<li>${escape(step)}</li>`).join('')}</ol><p class="muted">${escape(guide[3])}</p><div class="form-field"><label for="lessonImportTopic">${escape(text[1])}</label><input id="lessonImportTopic" value="${escape(topic)}" placeholder="${escape(text[2])}" maxlength="2000"></div><button type="button" class="button small" data-copy-import-prompt>${escape(text[4])}</button> <span data-import-copy-status role="status"></span><details data-import-prompt-details><summary>${escape(text[3])}</summary><textarea id="lessonImportPrompt" readonly aria-label="${escape(text[3])}">${escape(prompt(hooks.language, names, topic))}</textarea></details></section>${root.SlovaLessonImportCheck.pdfMarkup(hooks.language)}<div class="lesson-import-layout"><div class="form-field"><label for="lessonImportSource">${escape(text[5])}</label><textarea id="lessonImportSource" maxlength="200000" spellcheck="false" placeholder="${escape(text[6])}">${escape(draft)}</textarea><div class="modal-actions"><button type="button" class="button secondary small" data-import-example ${draft.trim() ? 'disabled' : ''}>${escape(text[9])}</button><button type="button" class="button small" data-import-check>${escape(text[7])}</button></div></div><div><h3>${escape(text[10])}</h3><p data-import-status role="status">${escape(text[11])}</p><div data-import-errors></div><div data-import-list></div><div class="lesson-import-preview" data-import-preview></div></div></div><div class="modal-actions"><button type="button" class="button" data-import-append disabled>${escape(text[8])}</button></div>`, true);
         const modal = hooks.modal, source = modal.querySelector('#lessonImportSource'), append = modal.querySelector('[data-import-append]');
         const parse = () => root.SlovaLessonImport.parse(source.value, { aliases, titles: names });
-        let validated = null, validatedSource = '';
+        let validated = null, validatedSource = '', result = null;
         const invalidate = () => {
             draft = source.value; validated = null; append.disabled = true;
             modal.querySelector('[data-import-status]').textContent = text[16];
             modal.querySelector('[data-import-preview]').replaceChildren();
             modal.querySelector('[data-import-errors]').replaceChildren();
+            modal.querySelector('[data-import-list]').replaceChildren(); result = null;
             modal.querySelector('[data-import-example]').disabled = Boolean(draft.trim());
         };
         source.addEventListener('input', invalidate);
@@ -148,9 +164,16 @@ ${template(names)}
             try { await navigator.clipboard.writeText(field.value); modal.querySelector('[data-import-copy-status]').textContent = text[12]; }
             catch { modal.querySelector('[data-import-prompt-details]').open = true; field.focus(); field.select(); modal.querySelector('[data-import-copy-status]').textContent = 'Ctrl+C / ⌘C'; }
         });
-        modal.querySelector('[data-import-example]').addEventListener('click', () => { if (source.value.trim()) return; source.value = template(names); invalidate(); });
+        modal.querySelector('[data-import-example]').addEventListener('click', () => { if (source.value.trim()) return; source.value = template(names); invalidate(); pdf.refresh(); });
+        const showList = () => {
+            const host = modal.querySelector('[data-import-list]');
+            if (!result) return;
+            host.innerHTML = result.activities.length || result.plan.length ? root.SlovaLessonImportCheck.listMarkup(result, hooks.language) : '';
+            root.SlovaLessonImportCheck.bindList(host, result, hooks.language);
+        };
+        const pdf = root.SlovaLessonImportCheck.bindPdf(modal, source, { language: hooks.language, aliases, existing: hooks.existing, upload: hooks.upload, changed: invalidate, checked: showList });
         modal.querySelector('[data-import-check]').addEventListener('click', () => {
-            const result = parse();
+            result = parse(); showList();
             const messages = errorCopy[hooks.language] || errorCopy.en;
             modal.querySelector('[data-import-errors]').innerHTML = result.errors.map(error => `<p class="lesson-readiness-warning">${escape(text[13])} ${error.line}: ${escape(messages[error.code] || messages.body)}${error.detail ? ` (${escape(error.detail)})` : ''}</p>`).join('');
             modal.querySelector('[data-import-status]').textContent = result.errors.length ? text[15] : `${text[14]}: ${result.activities.length}`;
@@ -158,11 +181,12 @@ ${template(names)}
             hooks.enhance?.(modal.querySelector('[data-import-preview]'));
             validated = result.errors.length ? null : result.activities;
             validatedSource = source.value; append.disabled = !validated?.length;
+            pdf.refresh();
         });
         append.addEventListener('click', () => {
             if (!validated?.length || source.value !== validatedSource) return;
             append.disabled = true;
-            hooks.append(validated); draft = '';
+            hooks.append(validated, result.sections); draft = '';
         });
     }
     root.SlovaLessonImportUI = { open, labels, namesFor, template, prompt };

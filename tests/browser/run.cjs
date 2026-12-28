@@ -12,7 +12,7 @@ teacher=teacher.replace(teacherStart,'')+read('tests/browser/teacher-fixture.js'
 let html=isolate('teacher.html').replace(/src="[^"]*\/assets\/js\/teacher.js"/,`src="${url('teacher-fixture.js')}"`);
 html=html.replace('</body>','<pre id="qa-log"></pre></body>');
 const child=html.replace('</body>',"<script>openLessonEditor(data.lessons[0],'qa-intro',0);</script></body>");
-write('teacher-ui.js',read('tests/browser/teacher-ui.js').replace('__QA_CHILD_HTML__',JSON.stringify(child)));
+write('teacher-ui.js',read('tests/browser/teacher-ui.js').replace('__QA_CHILD_HTML__',JSON.stringify(child)).replace('__QA_PDF__',fs.readFileSync(path.join(root,'tests/browser/lesson.pdf')).toString('base64')));
 write('teacher.html',html.replace('</body>',`<script src="${url('teacher-ui.js')}"></script></body>`));
 function workspaceReport(testFunction) {
     return `<pre id="qa-report"></pre><script>

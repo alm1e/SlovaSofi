@@ -104,6 +104,7 @@ test('import UI requires a current successful preview and appends only on explic
     const fields = new Map();
     const modal = {querySelector(selector){if(!fields.has(selector))fields.set(selector,new Field());return fields.get(selector);}};
     context.window.SlovaLessonImport=importer;
+    context.window.SlovaLessonImportCheck={pdfMarkup:()=>'',bindPdf:()=>({refresh(){}}),listMarkup:()=>'',bindList(){}};
     let appended=[];
     ui.open({language:'en',types:[],translate:x=>x,header:x=>x,openModal(){},modal,preview:a=>a.prompt,append:items=>appended.push(...items)});
     const source=modal.querySelector('#lessonImportSource'),check=modal.querySelector('[data-import-check]'),append=modal.querySelector('[data-import-append]');

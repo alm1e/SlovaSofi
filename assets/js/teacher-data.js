@@ -1,4 +1,120 @@
 (() => {
+    // What this page last received from or sent to the database. A save writes only the difference, so a page that
+    // was opened long ago can neither bring back old lessons nor remove classes and students it has never seen.
+    // Lessons: id -> { sent: the lesson as this page has it, server: the lesson in the database, revision }.
+    let known = null;
+    const lessonState = new Map();
+    const mergeTool = () => window.SlovaLessonMerge;
+    const classRow = (group, owner) => ({ id: group.id, teacher_id: owner, name: group.name, class_scope: group.classScope || "school", course: group.course });
+    const studentKey = (student) => `${student.class_id}\u0000${student.display_name}`;
+    const assignmentKey = (classId, lessonId) => `${classId}\u0000${lessonId}`;
+
+    function lessonFromRow(row) {
+        const visit = value => {
+            if (Array.isArray(value)) { value.forEach(visit); return; }
+            if (!value || typeof value !== "object") return;
+            if (value.type === "text" && typeof row.note_visibility?.[value.id] === "boolean") value.settings = { ...value.settings, studentVisible: row.note_visibility[value.id] };
+            Object.values(value).forEach(visit);
+        };
+        visit(row.activities);
+        const isSectionFormat = row.activities?.format === "sections-v1";
+        const sections = isSectionFormat && Array.isArray(row.activities.sections) ? row.activities.sections : [];
+        const homeworkSections = isSectionFormat && Array.isArray(row.activities.homeworkSections) ? row.activities.homeworkSections : [];
+        return {
+            title: row.title, unit: row.unit, teacherId: row.teacher_id, sections, homeworkSections,
+            activities: sections.length
+                ? sections.flatMap((section) => Array.isArray(section.activities) ? section.activities : [])
+                : Array.isArray(row.activities) ? row.activities : []
+        };
+    }
+
+    function lessonRow(lesson, userId) {
+        const { title, unit, teacherId, sections, homeworkSections, activities } = mergeTool().body(lesson);
+        const texts = [...sections, ...homeworkSections].flatMap((section) => section.activities || []).concat(activities).filter((item) => item.id && item.type === "text");
+        return {
+            teacher_id: teacherId || userId, title, unit,
+            activities: sections.length || homeworkSections.length ? { format: "sections-v1", sections, homeworkSections } : activities,
+            note_visibility: Object.fromEntries(texts.map((item) => [item.id, item.settings?.studentVisible !== false])),
+            updated_at: new Date().toISOString()
+        };
+    }
+
+    const lessonColumns = "id,title,unit,activities,teacher_id,updated_at,note_visibility";
+    async function readLesson(client, id) {
+        const { data, error } = await client.from("teacher_lessons").select(lessonColumns).eq("id", id).maybeSingle();
+        fail(error, "Не удалось прочитать урок перед сохранением");
+        return data && { server: mergeTool().clone(mergeTool().body(lessonFromRow(data))), revision: data.updated_at };
+    }
+
+    // Returns null when there was nothing to join, otherwise the joined lesson and the activities changed by both people.
+    async function saveLesson(client, userId, lesson) {
+        const { same, body, merge, clone } = mergeTool(), mine = clone(body(lesson));
+        let state = lessonState.get(lesson.id);
+        if (state && same(state.sent, mine)) return null;
+        let fresh = false;
+        for (let attempt = 0; attempt < 5; attempt++) {
+            if (!state) {
+                // A new lesson, or one deleted by somebody while it was being edited here: work in progress is kept.
+                const { data, error } = await client.from("teacher_lessons").insert({ id: lesson.id, ...lessonRow(mine, userId) }).select("updated_at").single();
+                fail(error, "Не удалось сохранить уроки");
+                lessonState.set(lesson.id, { sent: mine, server: mine, revision: data.updated_at });
+                return null;
+            }
+            const joined = merge(state.sent, mine, state.server);
+            let revision = state.revision;
+            if (!same(joined.lesson, state.server)) {
+                const { data, error } = await client.from("teacher_lessons").update(lessonRow(joined.lesson, userId))
+                    .eq("id", lesson.id).eq("updated_at", state.revision).select("updated_at");
+                fail(error, "Не удалось сохранить уроки");
+                if (!data?.length) {
+                    // Somebody has saved this lesson after this page read it.
+                    const latest = await readLesson(client, lesson.id);
+                    if (latest && latest.revision === state.revision) throw new Error("Не удалось сохранить уроки: недостаточно прав.");
+                    state = latest && { sent: state.sent, ...latest };
+                    fresh = true;
+                    continue;
+                }
+                revision = data[0].updated_at;
+            }
+            lessonState.set(lesson.id, { sent: mine, server: joined.lesson, revision });
+            if (same(joined.lesson, mine)) return null;
+            return { id: lesson.id, title: joined.lesson.title, mine, lesson: joined.lesson, conflicts: joined.conflicts, fresh };
+        }
+        throw new Error("Не удалось сохранить уроки: урок одновременно меняют несколько человек. Повторите через минуту.");
+    }
+
+    // The page now shows the lesson from the database.
+    function acceptLesson(id) {
+        const state = lessonState.get(id);
+        if (state) state.sent = state.server;
+    }
+    // The person has seen the other version of this activity, so the next save may replace it.
+    function acceptActivity(id, activity) {
+        const state = lessonState.get(id);
+        if (!state) return;
+        state.sent = mergeTool().clone(state.sent);
+        mergeTool().replaceBlock(state.sent, activity);
+    }
+    function acceptWholeLesson(id, lesson) {
+        const state = lessonState.get(id);
+        if (state) state.sent = mergeTool().clone(lesson);
+    }
+    // While the editor is open, a reload of the workspace must not change what its text is compared with.
+    const lessonBase = (id) => lessonState.get(id)?.sent;
+    function keepLessonBase(id, base) {
+        const state = lessonState.get(id);
+        if (state && base) state.sent = base;
+    }
+    // The newest version of a lesson, or null when the page already has it.
+    async function newerLesson(client, id) {
+        const state = lessonState.get(id);
+        if (!state) return null;
+        const latest = await readLesson(client, id);
+        if (!latest || lessonState.get(id) !== state) return null;
+        Object.assign(state, latest);
+        return mergeTool().same(state.sent, state.server) ? null : { known: state.sent, lesson: mergeTool().clone(state.server) };
+    }
+
     function fail(error, operation) {
         if (error) throw new Error(`${operation}: ${error.message || error.details || "Неизвестная ошибка базы данных."}`);
     }
@@ -68,28 +184,24 @@
             ids.push(classId);
             assignmentsByLesson.set(lessonId, ids);
         });
-        const lessons = lessonsResult.data.map((lesson) => {
-            const visit=value=>{if(Array.isArray(value)){value.forEach(visit);return;}if(!value||typeof value!=='object')return;
-                if(value.type==='text'&&typeof lesson.note_visibility?.[value.id]==='boolean')value.settings={...value.settings,studentVisible:lesson.note_visibility[value.id]};Object.values(value).forEach(visit);
-            };visit(lesson.activities);
-            const isSectionFormat = lesson.activities?.format === "sections-v1";
-            const sections = isSectionFormat && Array.isArray(lesson.activities.sections)
-                ? lesson.activities.sections
-                : [];
-            const homeworkSections = isSectionFormat && Array.isArray(lesson.activities.homeworkSections)
-                ? lesson.activities.homeworkSections
-                : [];
+        const lessons = lessonsResult.data.map((row) => {
+            const lesson = lessonFromRow(row);
             return {
+                ...row,
                 ...lesson,
-                coverUrl: lesson.cover_url || "",
-                teacherId: lesson.teacher_id,
-                classIds: assignmentsByLesson.get(lesson.id) || [],
-                sections,
-                homeworkSections,
-                activities: sections.length
-                    ? sections.flatMap((section) => Array.isArray(section.activities) ? section.activities : [])
-                    : Array.isArray(lesson.activities) ? lesson.activities : []
+                coverUrl: row.cover_url || "",
+                classIds: assignmentsByLesson.get(row.id) || []
             };
+        });
+        known = {
+            classes: new Map(classes.map((group) => [group.id, JSON.stringify(classRow(group, group.teacherId))])),
+            students: new Map(rosterResult.data.map((student) => [student.id, studentKey(student)])),
+            assignments: new Set(assignmentsResult.data.map((row) => assignmentKey(row.class_id, row.lesson_id)))
+        };
+        lessonState.clear();
+        if (mergeTool()) lessons.forEach((lesson) => {
+            const body = mergeTool().clone(mergeTool().body(lesson));
+            lessonState.set(lesson.id, { sent: body, server: body, revision: lesson.updated_at });
         });
         const settings = settingsResult.data;
 
@@ -197,40 +309,27 @@
             { onConflict: "class_id,lesson_id", ignoreDuplicates: true }
         );
         fail(error, "Не удалось добавить уроки в класс");
+        ids.forEach((lessonId) => known?.assignments.add(assignmentKey(classId, lessonId)));
     }
 
     async function saveWorkspace(client, userId, data, access, deletedLessonIds = []) {
         const permissions = access?.permissions || {};
         const managesVisibleSchool = ["admin","director"].includes(access?.role);
+        const joined = [];
         if (permissions.manage_classes_students) {
-            const classes = data.classes.map(({ id, name, course, teacherId, classScope }) => ({
-                id,
-                teacher_id: managesVisibleSchool ? teacherId || userId : userId,
-                name,
-                class_scope: classScope || "school",
-                course
-            }));
-            await upsertRows(client, "teacher_classes", classes, "Не удалось сохранить классы");
+            const rows = data.classes.map((group) => classRow(group, managesVisibleSchool ? group.teacherId || userId : userId));
+            await upsertRows(client, "teacher_classes", rows.filter((row) => known?.classes.get(row.id) !== JSON.stringify(row)), "Не удалось сохранить классы");
             await syncRoster(client, userId, managesVisibleSchool, data.classes);
-            await deleteMissing(client, "teacher_classes", userId, classes.map((row) => row.id), "Не удалось удалить классы", managesVisibleSchool);
+            const present = new Set(rows.map((row) => row.id));
+            // Only a class that was on this page and was removed on this page.
+            await deleteIds(client, "teacher_classes", [...known?.classes.keys() || []].filter((id) => !present.has(id)), "Не удалось удалить классы");
+            if (known) known.classes = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
         }
         if (permissions.edit_lessons) {
-            const lessons = data.lessons.map(({ id, title, unit, activities, sections, homeworkSections, teacherId }) => ({
-                id,
-                teacher_id: teacherId || userId,
-                title,
-                unit,
-                activities: (Array.isArray(sections) && sections.length > 0) || (Array.isArray(homeworkSections) && homeworkSections.length > 0)
-                    ? {
-                        format: "sections-v1",
-                        sections: Array.isArray(sections) ? sections : [],
-                        homeworkSections: Array.isArray(homeworkSections) ? homeworkSections : []
-                    }
-                    : Array.isArray(activities) ? activities : [],
-                note_visibility: Object.fromEntries([...(sections||[]).flatMap(s=>s.activities||[]),...(homeworkSections||[]).flatMap(s=>s.activities||[]),...(Array.isArray(activities)?activities:[])].filter(a=>a.id&&a.type==='text').map(a=>[a.id,a.settings?.studentVisible!==false])),
-                updated_at: new Date().toISOString()
-            }));
-            await upsertRows(client, "teacher_lessons", lessons, "Не удалось сохранить уроки");
+            for (const lesson of data.lessons) {
+                const result = await saveLesson(client, userId, lesson);
+                if (result) joined.push(result);
+            }
         }
         if (permissions.view_assign_lessons) {
             await syncAssignments(client, userId, managesVisibleSchool, data.classes, data.lessons);
@@ -238,8 +337,10 @@
         if (deletedLessonIds.length) {
             const { error } = await client.from("teacher_lessons").delete().in("id", deletedLessonIds);
             fail(error, "Не удалось удалить уроки");
+            deletedLessonIds.forEach((id) => lessonState.delete(id));
         }
         await saveSettings(client, userId, true);
+        return joined;
     }
 
     async function invokeStudentFunction(client, body) {
@@ -383,17 +484,15 @@
                 linked_user_id: priorRecord?.linked_user_id || null
             };
         }));
-        await upsertRows(client, "class_students", desired, "Не удалось сохранить учеников");
+        // A student untouched on this page is not written back: the row may have been changed or removed elsewhere.
+        await upsertRows(client, "class_students", desired.filter((student) => known?.students.get(student.id) !== studentKey(student)), "Не удалось сохранить учеников");
         const desiredIds = new Set(desired.map((student) => student.id));
-        const staleIds = existing.filter((student) => !desiredIds.has(student.id)).map((student) => student.id);
-        await deleteIds(client, "class_students", staleIds, "Не удалось удалить учеников из списка");
+        const removedIds = existing.filter((student) => !desiredIds.has(student.id) && known?.students.has(student.id)).map((student) => student.id);
+        await deleteIds(client, "class_students", removedIds, "Не удалось удалить учеников из списка");
+        if (known) known.students = new Map(desired.map((student) => [student.id, studentKey(student)]));
     }
 
     async function syncAssignments(client, userId, isAdmin, classes, lessons) {
-        let query = client.from("class_lesson_assignments").select("class_id,lesson_id,teacher_id");
-        if (!isAdmin) query = query.eq("teacher_id", userId);
-        const { data: existing, error: readError } = await query;
-        fail(readError, "Не удалось прочитать назначения уроков перед сохранением");
         const desired = lessons.flatMap((lesson) => {
             const classIds = Array.isArray(lesson.classIds) ? lesson.classIds : lesson.classId ? [lesson.classId] : [];
             return classIds.filter((classId) => classes.some((group) => group.id === classId))
@@ -403,29 +502,22 @@
                     teacher_id: classes.find((group) => group.id === classId)?.teacherId || userId
                 }));
         });
-        if (desired.length) {
-            const { error } = await client.from("class_lesson_assignments").upsert(desired, { onConflict: "class_id,lesson_id" });
+        const added = desired.filter((row) => !known?.assignments.has(assignmentKey(row.class_id, row.lesson_id)));
+        if (added.length) {
+            const { error } = await client.from("class_lesson_assignments").upsert(added, { onConflict: "class_id,lesson_id" });
             fail(error, "Не удалось назначить уроки классам");
         }
-        const desiredKeys = new Set(desired.map((row) => `${row.class_id}\u0000${row.lesson_id}`));
-        for (const row of existing) {
-            if (desiredKeys.has(`${row.class_id}\u0000${row.lesson_id}`)) continue;
+        const desiredKeys = new Set(desired.map((row) => assignmentKey(row.class_id, row.lesson_id)));
+        for (const key of known?.assignments || []) {
+            if (desiredKeys.has(key)) continue;
+            const [classId, lessonId] = key.split("\u0000");
             let query = client.from("class_lesson_assignments").delete()
-                .eq("class_id", row.class_id).eq("lesson_id", row.lesson_id);
+                .eq("class_id", classId).eq("lesson_id", lessonId);
             if (!isAdmin) query = query.eq("teacher_id", userId);
             const { error } = await query;
             fail(error, "Не удалось снять назначение урока");
         }
-    }
-
-    async function deleteMissing(client, table, userId, desiredIds, operation, isAdmin = false) {
-        let query = client.from(table).select("id");
-        if (!isAdmin) query = query.eq("teacher_id", userId);
-        const { data: existing, error: readError } = await query;
-        fail(readError, operation);
-        const desired = new Set(desiredIds);
-        const staleIds = existing.filter((row) => !desired.has(row.id)).map((row) => row.id);
-        await deleteIds(client, table, staleIds, operation);
+        if (known) known.assignments = desiredKeys;
     }
 
     async function deleteIds(client, table, ids, operation) {
@@ -465,6 +557,12 @@
         deleteLessonCategory,
         setLessonCover,
         saveWorkspace,
+        acceptLesson,
+        acceptActivity,
+        acceptWholeLesson,
+        lessonBase,
+        keepLessonBase,
+        newerLesson,
         assignLessonsToClass,
         setClassArchived,
         inviteStudent,
