@@ -172,7 +172,9 @@
                     activity.content = records(content).map(record => {
                         const parts = pair(record.text);
                         if (!parts) throw Error('pair');
-                        return `${parts[0]} / ${parts[1]}${record.extra ? ` <${record.extra}>` : ''}`;
+                        // "slovo / a / b": the first slash ends the word, so several translations need the | sign.
+                        const several = parts[1].replace(/\s+\/\s+https?:\/\/\S+$/i, '').includes('/');
+                        return `${parts[0]} ${several ? '|' : '/'} ${several ? parts[1].replace(/\s+\/\s+(https?:\/\/\S+)$/i, ' | $1') : parts[1]}${record.extra ? ` <${record.extra}>` : ''}`;
                     }).join('\n');
                 } else if (type === 'fill-blank' || type === 'word-bank') {
                     if (type === 'word-bank') {

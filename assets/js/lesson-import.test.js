@@ -75,6 +75,11 @@ test('invalid and unsupported syntax reports original block lines without invent
     assert.ok(importer.parse('#Table: Invalid\nA / B\nx / [y] / z').errors.length);
     assert.ok(importer.parse('#FlipCards: Bad\nQuestion <unfinished').errors.length);
 });
+test('a word with several translations keeps all of them out of the word', () => {
+    const { activities: [block], errors } = importer.parse('#Vocabulary: Words\nrodina / сім’я / отбасы / family <Moja rodina.>\ndom — дім\nauto — авто / car / https://example.com/a.mp3');
+    assert.deepEqual(errors, []);
+    assert.equal(block.content, 'rodina | сім’я / отбасы / family <Moja rodina.>\ndom / дім\nauto | авто / car | https://example.com/a.mp3');
+});
 test('multiline vocabulary examples and flip-card backs retain text and diacritics', () => {
     const result=importer.parse('#Vocabulary: Words\nĎakujem — Дякую <First.\nSecond.>\nProsím / Будь ласка\n#FlipCards: Cards\nQuestion? <First.\nSecond.>');
     assert.deepEqual(result.errors,[]);

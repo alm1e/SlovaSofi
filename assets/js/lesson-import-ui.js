@@ -114,7 +114,7 @@ Remove the original numbering (1., a), •) from items. Write teacher notes in $
 #${n['sentence-order']}: one sentence per line in the CORRECT order, at least two; the site mixes them.
 #${n['find-error']}: the full text, every mistake written as [mistake/correction].
 #${n['open-answer']}: the task text; every question on its own line starting with ?
-#${n.vocabulary}: word — translation (every word has all translations that the list gives), then an example in < > if there is one.
+#${n.vocabulary}: word — translation (every word has all translations that the list gives, separated with " / "; add the missing ones so that every word has Ukrainian / Russian / English, in this order), then an example in < > if there is one.
 #${n.flashcards}: front [back], one card per line, no | sign.
 #${n['hidden-text']}: first line =button label, then the text.
 #${n['link-button']}: the address on the first line, the button label on the second.
