@@ -1,6 +1,6 @@
 // Runs isolated production UI fixtures in an installed Chromium browser.
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),{spawn}=require('node:child_process');
-const root=path.resolve(__dirname,'../..'),out=path.join(root,'artifacts/private-backups/browser-qa');
+const root=path.resolve(__dirname,'../..'),out=path.join(root,'artifacts/private-backups/browser-qa'+(process.env.QA_PORT?'-'+process.env.QA_PORT:''));// QA_PORT lets several runs with different QA_PAGES work at the same time.
 fs.mkdirSync(out,{recursive:true});
 for(const [name,width,height] of [['wide',1200,600],['tall',600,1200]])fs.writeFileSync(path.join(out,name+'.svg'),`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#f4d35e"/><circle cx="100" cy="100" r="60" fill="#168653"/></svg>`);
 const read=name=>fs.readFileSync(path.join(root,name),'utf8'),write=(name,text)=>fs.writeFileSync(path.join(out,name),text),url=name=>pathToFileURL(path.join(out,name)).href;
@@ -51,21 +51,18 @@ const pages=${JSON.stringify(publicPages).replace(/</g,'\\u003c')},results=[],re
    const booking=d.querySelector('#home a');
    if(d.querySelector('#teachers, .teacher-card, a[href="#teachers"]'))throw Error('Hidden teachers are visible');
    if(booking?.href!=='https://t.me/slovasofii')throw Error('Booking does not open the school contact');
-   const menu=d.querySelector('[data-site-menu-toggle]'),nav=d.querySelector('#mainNav');
-   if(width<992){
-      menu.click();
-      if(menu.getAttribute('aria-expanded')!=='true'||!nav.classList.contains('show'))throw Error('Mobile menu did not open');
-      if(nav.getBoundingClientRect().bottom>height+1)throw Error('Menu is taller than the screen');
-      d.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-      if(nav.classList.contains('show')||d.activeElement!==menu)throw Error('Escape did not close the menu and restore focus');
-      menu.click();
-      const link=nav.querySelector('a[href^="#"]');
-      if(link){
-      link.addEventListener('click',event=>event.preventDefault(),{once:true});
-      link.click();
-      if(nav.classList.contains('show')||d.activeElement!==d.querySelector(link.hash))throw Error('Section navigation did not close the menu and move focus');
-      }
+   const bar=d.querySelector('.custom-nav'),toggle=d.querySelector('[data-language-toggle]'),menu=d.querySelector('#languageMenu'),account=d.querySelector('.nav-account');
+   for(const lang of ['ua','ru','en','sk','kk']){
+      toggle.click();if(menu.hidden||toggle.getAttribute('aria-expanded')!=='true')throw Error('Language menu did not open');
+      const box=menu.getBoundingClientRect();if(box.left<0||box.right>width||box.bottom>height)throw Error('Language menu is off the screen');
+      menu.querySelector('[data-lang="'+lang+'"]').click();if(!menu.hidden||d.activeElement!==toggle)throw Error('Choosing a language did not close the menu');
+      const items=[...bar.querySelectorAll('.navbar-brand,.nav-button,.site-theme-toggle,.nav-account')].map(e=>e.getBoundingClientRect());
+      if(items.some((r,i)=>i&&(r.left<items[i-1].right||Math.abs(r.top+r.height/2-items[0].top-items[0].height/2)>4)))throw Error('Header items overlap or wrap in '+lang);
+      if(!account.innerText.trim()||account.scrollWidth>account.clientWidth+1)throw Error('Account button is cut in '+lang);
    }
+   toggle.click();d.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+   if(!menu.hidden||d.activeElement!==toggle)throw Error('Escape did not close the language menu and restore focus');
+   toggle.click();d.querySelector('h1').click();if(!menu.hidden)throw Error('A click outside did not close the language menu');
  }
  if(name==='reset-password.html'){
    d.querySelector('[data-lang="en"]').click();
@@ -84,7 +81,7 @@ const mobileStudent=read('assets/js/student.js').replace(studentStart,read('test
 write('mobile-student-fixture.js',mobileStudent);
 write('mobile-student.html',isolate('student.html').replace(/src="[^"]*\/assets\/js\/student.js"/,`src="${url('mobile-student-fixture.js')}"`).replace('</head>',mobileScripts+'</head>'));
 const browser=process.env.QA_BROWSER||'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe';
-const port=19346,proc=spawn(browser,['--headless=new','--no-first-run','--no-default-browser-check','--disable-gpu','--allow-file-access-from-files',`--remote-debugging-port=${port}`,`--user-data-dir=${path.join(out,'profile')}`],{stdio:'ignore',windowsHide:true});
+const port=Number(process.env.QA_PORT||19346),proc=spawn(browser,['--headless=new','--no-first-run','--no-default-browser-check','--disable-gpu','--allow-file-access-from-files',`--remote-debugging-port=${port}`,`--user-data-dir=${path.join(out,'profile')}`],{stdio:'ignore',windowsHide:true});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 let seq=0,ws,pending=new Map();
 async function send(method,params={}){const id=++seq;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout: '+method));},15000);pending.set(id,{resolve:r=>{clearTimeout(timer);resolve(r);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({id,method,params}));});}

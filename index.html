@@ -24,7 +24,7 @@
 </head>
 <body class="home-page">
 
-<nav class="navbar navbar-expand-lg sticky-top custom-nav navbar-light">
+<nav class="navbar sticky-top custom-nav">
   <div class="container">
     
     <a class="navbar-brand d-flex align-items-center logo-wrap" href="#home">
@@ -37,32 +37,34 @@
         </div>
     </a>
     
-    <button class="navbar-toggler" type="button" data-site-menu-toggle
-            aria-controls="mainNav" aria-expanded="false" aria-label="Відкрити меню">
-        <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <div class="collapse navbar-collapse justify-content-end" id="mainNav">
-        <div class="navbar-nav align-items-lg-center">
-            <!-- Teachers are hidden for now; restore together with the section below and its texts in script.js.
-            <a class="nav-link" href="#teachers" data-key="nav_teachers">Викладачі</a>
-            -->
-            <div class="lang-switcher d-flex gap-1">
-                <button type="button" class="btn-lang-item active" data-lang="ua" aria-pressed="true">UA</button>
-                <button type="button" class="btn-lang-item" data-lang="ru" aria-pressed="false">RU</button>
-                <button type="button" class="btn-lang-item" data-lang="en" aria-pressed="false">EN</button>
-                <button type="button" class="btn-lang-item" data-lang="sk" aria-pressed="false">SK</button>
-                <button type="button" class="btn-lang-item" data-lang="kk" aria-pressed="false">ҚАЗ</button>
-            </div>
-            <button class="site-theme-toggle ms-2" type="button" data-theme-toggle aria-label="Увімкнути темну тему" title="Увімкнути темну тему" aria-pressed="false">
-                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/><path d="M16.5 3.5v4M14.5 5.5h4"/></svg>
-                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+    <!-- Teachers are hidden for now; restore together with the section below and its texts in script.js.
+    <a class="nav-link" href="#teachers" data-key="nav_teachers">Викладачі</a>
+    -->
+    <div class="nav-actions">
+        <div class="nav-languages">
+            <button type="button" class="nav-button" data-language-toggle aria-controls="languageMenu" aria-expanded="false" aria-label="Мова: Українська">
+                <span data-language-code>UA</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
-            <a href="login.html" class="btn btn-card-green-cta ms-lg-2" data-key="account">
-                Особистий кабінет
-            </a>
+            <div class="language-menu" id="languageMenu" hidden>
+                <button type="button" data-lang="ua" lang="uk" aria-pressed="true">Українська</button>
+                <button type="button" data-lang="ru" lang="ru" aria-pressed="false">Русский</button>
+                <button type="button" data-lang="en" lang="en" aria-pressed="false">English</button>
+                <button type="button" data-lang="sk" lang="sk" aria-pressed="false">Slovenčina</button>
+                <button type="button" data-lang="kk" lang="kk" aria-pressed="false">Қазақша</button>
+            </div>
         </div>
+        <button class="site-theme-toggle" type="button" data-theme-toggle aria-label="Увімкнути темну тему" title="Увімкнути темну тему" aria-pressed="false">
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/><path d="M16.5 3.5v4M14.5 5.5h4"/></svg>
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+        </button>
+        <a href="login.html" class="btn btn-card-green-cta nav-account">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.6-6.5 8-6.5s7.4 2.1 8 6.5"/></svg>
+            <span class="nav-account-full" data-key="account">Особистий кабінет</span>
+            <span class="nav-account-short" data-key="account_short">Кабінет</span>
+        </a>
     </div>
+  </div>
 </nav>
 
     <main>

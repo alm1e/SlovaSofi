@@ -22,20 +22,71 @@ body {
     box-shadow: 0 4px 18px rgba(31, 70, 52, 0.06);
 }
 
-.custom-nav .navbar-toggler {
-    border-color: var(--sage-line);
-    min-width: 44px;
+.custom-nav .container { flex-wrap: nowrap; gap: 8px; }
+.custom-nav .navbar-brand { margin-right: 0; }
+.nav-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.nav-languages { position: relative; }
+.nav-actions svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.nav-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     min-height: 44px;
-    padding: 8px 10px;
+    padding: 0 11px;
+    border: 1px solid var(--sage-line);
+    border-radius: 12px;
+    background: #fff;
+    color: #116d44;
+    font-size: .875rem;
+    font-weight: 650;
 }
-
-.custom-nav .navbar-toggler:focus {
-    box-shadow: 0 0 0 3px rgba(43, 100, 70, 0.16);
+.nav-actions .nav-button svg { width: 14px; height: 14px; transition: transform .2s ease; }
+.nav-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nav-button:hover, .nav-button[aria-expanded="true"] { border-color: #a9d3be; background: #e7f4ed; }
+.language-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 10;
+    width: 200px;
+    padding: 8px;
+    border: 1px solid var(--sage-line);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 14px 36px #1f46342e;
 }
-
-#mainNav .navbar-nav {
-    gap: 4px;
+.language-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--sage-deep);
+    font-weight: 550;
+    text-align: left;
 }
+.language-menu button:hover { background: #f1f6f3; }
+.language-menu button[aria-pressed="true"] { background: #e7f4ed; color: #116d44; }
+.language-menu button[aria-pressed="true"]::after { content: "✓"; }
+.nav-button:focus-visible, .language-menu button:focus-visible, .site-theme-toggle:focus-visible { outline: 3px solid #145c39; outline-offset: 2px; }
+.nav-actions .nav-account { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; white-space: nowrap; }
+.nav-account-short { display: none; }
+@media (max-width: 575.98px) {
+    .nav-account-full { display: none; }
+    .nav-account-short { display: inline; }
+    .nav-actions .nav-account { padding: 0 13px; font-size: .875rem; }
+}
+:root[data-theme="dark"] .nav-button { border-color: #31444b; background: #17242a; color: #b9d5c6; }
+:root[data-theme="dark"] .nav-button:hover, :root[data-theme="dark"] .nav-button[aria-expanded="true"] { border-color: #39a873; background: #20372f; }
+:root[data-theme="dark"] .language-menu { border-color: #31444b; background: #17242a; box-shadow: 0 14px 36px #0008; }
+:root[data-theme="dark"] .language-menu button { color: #dce8eb; }
+:root[data-theme="dark"] .language-menu button:hover { background: #1d2f35; }
+:root[data-theme="dark"] .language-menu button[aria-pressed="true"] { background: #20372f; color: #8fe4b7; }
+:root[data-theme="dark"] :is(.nav-button, .language-menu button, .site-theme-toggle):focus-visible { outline-color: #8fe4b7; }
 
 .nav-link {
     color: var(--primary-green) !important;
@@ -234,34 +285,13 @@ body {
 .btn-lang-item:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 :root:not([data-theme="dark"]) .btn-lang-item:not(.active) { color: #116d44; }
 @media (max-width: 991.98px) {
-    #mainNav:not(.show) { display: none; }
-    #mainNav {
-        max-height: calc(100dvh - 84px);
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-
     .lang-switcher {
         margin-left: 0;
         margin-top: 8px;
         display: inline-flex; 
         align-self: flex-start; 
     } 
-
-    #mainNav .navbar-nav {
-        align-items: stretch;
-        padding: 10px 0 4px;
-    }
-
-    #mainNav .lang-switcher {
-        margin-bottom: 8px;
-    }
-
-    #mainNav .btn-card-green-cta {
-        margin-top: 4px;
-    }
 }
-@media (min-width: 992px) { [data-site-menu-toggle] { display: none; } }
 
 #home, #prices, #teachers { scroll-margin-top: 85px; }
 .price-card:not(.free-trial-wide) > .card-body { display: flex; flex-direction: column; min-width: 0; }
@@ -767,8 +797,6 @@ html {
 :root[data-theme="dark"] .logo-s,
 :root[data-theme="dark"] .logo-text-stack { color: #dce8eb !important; }
 :root[data-theme="dark"] .nav-link:hover { color: #54e29b !important; }
-:root[data-theme="dark"] .custom-nav .navbar-toggler { border-color: #31444b; }
-:root[data-theme="dark"] .custom-nav .navbar-toggler-icon { filter: invert(1) grayscale(1) brightness(1.7); }
 :root[data-theme="dark"] .price-card,
 :root[data-theme="dark"] .teacher-card,
 :root[data-theme="dark"] .free-trial-wide {
@@ -861,11 +889,11 @@ html {
 .site-theme-toggle {
     display: grid;
     place-items: center;
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--sage-line);
-    border-radius: 50%;
+    border-radius: 12px;
     padding: 0;
     background: #fff;
     color: var(--primary-green);
@@ -891,14 +919,22 @@ html {
 
 @media (max-width: 480px) {
     .custom-nav .container { padding-right: 16px; padding-left: 16px; }
-    .custom-nav .logo-s { font-size: 3.5rem; }
+    .custom-nav .logo-s { font-size: 2.7rem; }
     .custom-nav .logo-lova,
-    .custom-nav .logo-sofi { font-size: 1.45rem; }
-    .custom-nav .logo-sub { font-size: 0.5rem; }
+    .custom-nav .logo-sofi { font-size: 1.12rem; }
+    .custom-nav .logo-sub { font-size: 0.4rem; }
     #prices .free-trial-wide .card-body { padding: 1.25rem !important; }
     .price-card { padding: 18px; }
     .price-tag { font-size: 2.1rem; }
     .teacher-avatar-container { width: 150px; height: 150px; }
+}
+
+/* The smallest phones: the logo loses its caption and the account button its icon, so everything stays on one row. */
+@media (max-width: 385px) {
+    .custom-nav .logo-sub, .nav-account svg { display: none; }
+    .custom-nav .container { gap: 6px; padding-right: 12px; padding-left: 12px; }
+    .nav-actions { position: relative; gap: 6px; }
+    .nav-languages { position: static; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -48,6 +48,7 @@ const translations = SlovaI18n.locales({
     // 'team_others_title': 'Інші викладачі нашої команди',
     // 'team_footer': 'Кожен викладач проходить відбір та навчання за нашою методикою, тому ти отримуєш однаково високий результат.',
     'account': "Особистий кабінет",
+    'account_short': "Кабінет",
     'login_title': "Вхід до кабінету",
     'login_subtitle': "Увійдіть, щоб переглянути свої курси та уроки.",
     'email_label': "Електронна пошта",
@@ -104,6 +105,7 @@ const translations = SlovaI18n.locales({
     // 'team_others_title': 'Другие преподаватели нашей команды',
     // 'team_footer': 'Каждый преподаватель проходит отбор и обучение по нашей методике, поэтому вы получаете стабильный результат.',
     'account': "Личный кабинет",
+    'account_short': "Кабинет",
     'login_title': "Вход в личный кабинет",
     'login_subtitle': "Войдите, чтобы посмотреть свои курсы и уроки.",
     'email_label': "Электронная почта",
@@ -159,6 +161,7 @@ const translations = SlovaI18n.locales({
     // 'team_others_title': 'Other teachers of our team',
     // 'team_footer': 'Every teacher undergoes selection and training according to our methodology, ensuring a stable result.',
     'account': "Student portal",
+    'account_short': "Portal",
     'login_title': "Sign in",
     'login_subtitle': "Sign in to view your courses and lessons.",
     'email_label': "Email address",
@@ -167,32 +170,28 @@ const translations = SlovaI18n.locales({
     'back_home': "Back to home"
     }
 });
-const menu = document.getElementById("mainNav");
-const menuToggle = document.querySelector("[data-site-menu-toggle]");
-const wideMenu = window.matchMedia("(min-width: 992px)");
-const menuLabels = {
-    ua: ["Відкрити меню", "Закрити меню"], ru: ["Открыть меню", "Закрыть меню"],
-    en: ["Open menu", "Close menu"], sk: ["Otvoriť ponuku", "Zavrieť ponuku"],
-    kk: ["Мәзірді ашу", "Мәзірді жабу"]
-};
-let displayedLanguage = "ua";
+translations.sk.account_short = "Portál";
+translations.kk.account_short = "Кабинет";
 
-function setMenuOpen(open, returnFocus = false) {
-    const expanded = open && !wideMenu.matches;
-    menu.classList.toggle("show", expanded);
-    menuToggle.setAttribute("aria-expanded", String(expanded));
-    menuToggle.setAttribute("aria-label", menuLabels[displayedLanguage][expanded ? 1 : 0]);
-    if (returnFocus) menuToggle.focus();
+const languageMenu = document.getElementById("languageMenu");
+const languageToggle = document.querySelector("[data-language-toggle]");
+const languageWords = { ua: "Мова", ru: "Язык", en: "Language", sk: "Jazyk", kk: "Тіл" };
+const languageCodes = { ua: "UA", ru: "RU", en: "EN", sk: "SK", kk: "ҚАЗ" };
+
+function setLanguageMenuOpen(open, returnFocus = false) {
+    languageMenu.hidden = !open;
+    languageToggle.setAttribute("aria-expanded", String(open));
+    if (returnFocus) languageToggle.focus();
 }
 
 function changeLanguage(lang) {
-    if (!Object.hasOwn(menuLabels, lang)) return;
-    displayedLanguage = lang;
-    document.querySelectorAll('.btn-lang-item').forEach(btn => {
-        const selected = btn.dataset.lang === lang;
-        btn.classList.toggle('active', selected);
-        btn.setAttribute('aria-pressed', String(selected));
+    if (!Object.hasOwn(languageWords, lang)) return;
+    languageMenu.querySelectorAll("button").forEach(button => {
+        const selected = button.dataset.lang === lang;
+        button.setAttribute("aria-pressed", String(selected));
+        if (selected) languageToggle.setAttribute("aria-label", `${languageWords[lang]}: ${button.textContent}`);
     });
+    languageToggle.querySelector("[data-language-code]").textContent = languageCodes[lang];
 
     document.querySelectorAll('[data-key]').forEach(element => {
         const key = element.getAttribute('data-key');
@@ -202,27 +201,25 @@ function changeLanguage(lang) {
 
     try { localStorage.setItem("siteLanguage", lang); } catch { /* The selected language still applies to this page. */ }
     document.documentElement.lang = lang === "ua" ? "uk" : lang;
-    setMenuOpen(menu.classList.contains("show"));
 }
 
-document.querySelectorAll(".lang-switcher button").forEach(button => {
-    button.addEventListener("click", () => changeLanguage(button.dataset.lang));
+languageToggle.addEventListener("click", () => setLanguageMenuOpen(languageMenu.hidden));
+languageMenu.addEventListener("click", event => {
+    const button = event.target.closest("[data-lang]");
+    if (!button) return;
+    changeLanguage(button.dataset.lang);
+    setLanguageMenuOpen(false, true);
 });
-menuToggle.addEventListener("click", () => setMenuOpen(!menu.classList.contains("show")));
-wideMenu.addEventListener("change", () => setMenuOpen(false));
+document.addEventListener("click", event => {
+    if (!event.target.closest(".nav-languages")) setLanguageMenuOpen(false);
+});
 document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && menu.classList.contains("show")) setMenuOpen(false, true);
+    if (event.key === "Escape" && !languageMenu.hidden) setLanguageMenuOpen(false, true);
 });
-menu.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener("click", () => {
-    if (wideMenu.matches) return;
-    setMenuOpen(false);
-    const target = document.querySelector(link.hash);
-    if (target) {
-        target.tabIndex = -1;
-        target.focus({preventScroll: true});
-    }
-}));
+languageMenu.addEventListener("focusout", event => {
+    if (event.relatedTarget && !event.relatedTarget.closest(".nav-languages")) setLanguageMenuOpen(false);
+});
 
 let savedLanguage;
 try { savedLanguage = localStorage.getItem("siteLanguage"); } catch { /* The default remains available. */ }
-changeLanguage(Object.hasOwn(menuLabels, savedLanguage) ? savedLanguage : "ua");
+changeLanguage(Object.hasOwn(languageWords, savedLanguage) ? savedLanguage : "ua");
