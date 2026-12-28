@@ -433,6 +433,39 @@
    openLessonEditor(data.lessons[0],'qa-intro',0);await pause();assert(draftSections[0].activities[1].content==='позже','Редактор открыл старый урок');
   }finally{closeModal();clearTimeout(lessonDraftAutosaveTimer);currentUser=before.user;window.teacherWorkspaceApi=before.api;window.supabaseClient=before.client;}
  });
+ await run('Блок на нескольких языках: вкладки, карточка-правило и перевод',()=>{
+  const site=localStorage.getItem('siteLanguage');localStorage.removeItem('lessonLanguage');localStorage.setItem('siteLanguage','ru');currentLanguage='ru';
+  try{
+   reset();draftSections[0].activities=[{id:crypto.randomUUID(),type:'text',prompt:'Заметка',content:'Правило є тут',answer:'',settings:{note:true,studentVisible:true}}];expandedActivityBlocks.add(draftSections[0].activities[0]);render();
+   const box=()=>pageContent.querySelector('.builder-block'),$=s=>box().querySelector(s),block=()=>draftSections[0].activities[0],type=html=>{const field=$('.visual-rich-editor');field.innerHTML=html;field.dispatchEvent(new Event('input',{bubbles:true}));};
+   $('[data-edit-language="ru"]').click();assert(block().content==='[ua]\nПравило є тут','Текст не стал украинской версией: '+block().content);
+   assert(!$('.visual-rich-editor').textContent.trim(),'Новая версия не пустая');type('<h1>Правило</h1><p><b>stretn</b><i>em</i></p>');
+   assert(block().content==='[ua]\nПравило є тут\n[ru]\n# Правило\n**stretn***em*','Версии: '+block().content);
+   $('[data-rule-card]').click();assert(block().content.startsWith('[rule]\n[ua]')&&$('[data-builder-preview] .rule-card'),'Нет карточки: '+block().content);
+   const visible=()=>[...$('[data-builder-preview]').querySelectorAll('[data-lesson-version]')].filter(x=>!x.hidden).map(x=>x.dataset.lessonVersion).join();
+   assert(visible()==='ru','Показана версия '+visible());$('[data-builder-preview] [data-lesson-language="ua"]').click();assert(visible()==='ua','Кнопка языка не работает');
+   $('[data-edit-language="ua"]').click();assert($('.visual-rich-editor').textContent.includes('Правило є тут'),'Не открылась украинская версия');
+   $('[data-translation-answer]').value='```\n@1\n[en]\n# Rule\n[ru]\nчужое\n```';$('[data-translation-apply]').click();
+   assert(block().content.endsWith('[en]\n# Rule')&&!block().content.includes('чужое'),'Перевод: '+block().content);assert($('[data-translation-status]').textContent.includes('1'),'Нет сообщения');
+   $('[data-rule-card]').click();assert(block().content.startsWith('[ua]'),'Карточка не выключилась');
+   draftSections[0].activities=[{id:crypto.randomUUID(),type:'text',prompt:'',content:'| Pád | Sg. |\n| --- | --- |\n| N | pes |',answer:'',settings:{note:true}}];expandedActivityBlocks.add(block());render();
+   $('.visual-rich-editor').dispatchEvent(new Event('input',{bubbles:true}));assert(block().content==='| Pád | Sg. |\n| --- | --- |\n| N | pes |','Таблица: '+block().content);
+   showLessonReadiness();assert(!modalCard.querySelector('[data-lesson-translation]'),'Словацкий текст просят перевести');closeModal();
+   block().content='Правило ы';showLessonReadiness();const form=modalCard.querySelector('[data-lesson-translation]');assert(form,'Нет перевода урока');
+   form.querySelector('[data-translation-answer]').value='@1\n[ua]\nПравило є\n[en]\nRule';form.querySelector('[data-translation-apply]').click();
+   assert(modalBackdrop.hidden&&block().content==='[ua]\nПравило є\n[ru]\nПравило ы\n[en]\nRule','Урок: '+block().content);
+  }finally{closeModal();clearTimeout(lessonDraftAutosaveTimer);localStorage.removeItem('lessonLanguage');site===null?localStorage.removeItem('siteLanguage'):localStorage.setItem('siteLanguage',site);}
+ });
+ await run('Язык фото и слова под фото',()=>{
+  const site=localStorage.getItem('siteLanguage');localStorage.setItem('siteLanguage','ru');currentLanguage='ru';
+  try{
+   reset();draftSections[0].activities=[{id:crypto.randomUUID(),type:'image',prompt:'',content:'https://school.example/ua.png\nhttps://school.example/ru.png',answer:'',settings:{}}];expandedActivityBlocks.add(draftSections[0].activities[0]);render();
+   const block=()=>draftSections[0].activities[0],$=s=>pageContent.querySelector('.builder-block '+s),pick=(n,v)=>{const field=$('[data-strip-language="'+n+'"]');field.value=v;field.dispatchEvent(new Event('change',{bubbles:true}));};
+   pick(0,'ua');assert(block().content==='https://school.example/ua.png#lang=ua\nhttps://school.example/ru.png','Язык: '+block().content);assert($('[data-strip-language="0"]').value==='ua','Выбор не показан');
+   const words=$('[data-photo-caption="en"]');words.value='cena — price';words.dispatchEvent(new Event('input',{bubbles:true}));assert(block().settings.description==='[en]\ncena — price','Слова: '+block().settings.description);
+   const html=renderPreviewActivity(block(),0);assert(html.includes('data-picture-languages="ua"')&&html.includes('cena — price'),'Просмотр без версий');
+  }finally{clearTimeout(lessonDraftAutosaveTimer);site===null?localStorage.removeItem('siteLanguage'):localStorage.setItem('siteLanguage',site);}
+ });
  await run('Нет ошибок JavaScript при работе кнопок',()=>{assert(!window.qaErrors.length,window.qaErrors.join('; '));});
  clearTimeout(lessonDraftAutosaveTimer);
  lessonWorkspaceMode='';data=structuredClone(original);activeView='lessons';selectedLessonUnit='A1';searchQuery='';render();

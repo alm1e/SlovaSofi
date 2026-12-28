@@ -37,10 +37,10 @@
     function namesFor(language, types, translate) {
         const names = Object.fromEntries(types.map(type => [type.id, translate(type.nameKey)]));
         const text = labels(language);
-        return { ...names, 'word-bank': text[19], 'teacher-note': text[20], 'hidden-text': text[21], note: text[22] };
+        return { ...names, 'word-bank': text[19], 'teacher-note': text[20], 'hidden-text': text[21], note: text[22], rule: root.SlovaLessonLanguages.text(language).rule };
     }
     function template(names) {
-        return `#${names.text}: Téma lekcie\nDnes si precvičíme každodenné činnosti.\n\n#${names.vocabulary}: Nové slová\n+Základná slovná zásoba\n++Prečítaj si aj príklady.\njablko — яблоко <Jem jablko.\nJablko je sladké.>\nmrkva — морковь\n\n#${names['fill-blank']}: Doplň slová\nJa [bývam] v Bratislave.\nRáno [jem] raňajky.\n\n#${names['one-of-many']}: Vyber správny tvar\nOna [má/majú] knihu.\nMy [sme/je] doma.\n\n#${names['word-bank']}: Presuň slová\n~spí, píše\nJa [čítam] knihu.\nOna [má] jablko.\n\n#${names['multiple-choice']}: Vyber ovocie\n?Ktoré slová označujú ovocie?\n*jablko\n*hruška\nmrkva\n\n#${names['true-false']}: Pravda alebo nepravda | Pravda / Nepravda / Nevieme\nSlon je malý. / Nepravda\nStrom je vysoký. / Pravda\nPeter má psa. / Nevieme\n\n#${names.table}: Doplň tabuľku\nNeurčitok / Ja\nbyť / [som]\nmať / [mám]\n\n#${names.match}: Spoj slová\njablko — яблоко\nmrkva — морковь\n\n#${names['drag-words']}: Zostav vety\nJa bývam v Bratislave. <Kde bývaš?>\nKaždý_deň čítam knihu. <Čo čítaš?>\n\n#${names['word-letters']}: Zlož slovo\njablko [ovocie]\nškola [miesto, kde sa učíme]\n\n#${names['find-error']}: Nájdi chyby\nJa [bývať/bývam] v Bratislave.\nOna [ma/má] knihu.\n\n#${names['sentence-order']}: Zoraď vety\nRáno vstávam.\nRaňajkujem.\nIdem do školy.\n\n#${names.columns}: Roztrieď slová\nOvocie: [jablko/hru\u0161ka]\nZelenina: [mrkva/paradajka]\n\n#${names.flashcards}: Otázky a odpovede\nKde bývaš? [V Bratislave.]\nČo ješ? [Jablko.]\n\n#${names['open-answer']}: Opíš svoj deň\n+Napíš aspoň päť viet.\n++Použi slová zo slovníka.\n?Kedy vstávaš?\n?Čo robíš ráno?\n\n#${names['hidden-text']}: Odpovede\n=Ukázať vysvetlenie\nPo ja používame tvar bývam.\n\n#${names['teacher-note']}: Príprava\nPred cvičením zopakovať slovnú zásobu.\n\n#${names.note}: Zapamätaj si\nSloveso sa mení podľa osoby.\n\n#${names['link-button']}: Hra na opakovanie\nhttps://example.com/hra\nOtvoriť hru`;
+        return `#${names.text}: Téma lekcie\nDnes si precvičíme každodenné činnosti.\n\n#${names.vocabulary}: Nové slová\n+Základná slovná zásoba\n++Prečítaj si aj príklady.\njablko — яблоко <Jem jablko.\nJablko je sladké.>\nmrkva — морковь\n\n#${names['fill-blank']}: Doplň slová\nJa [bývam] v Bratislave.\nRáno [jem] raňajky.\n\n#${names['one-of-many']}: Vyber správny tvar\nOna [má/majú] knihu.\nMy [sme/je] doma.\n\n#${names['word-bank']}: Presuň slová\n~spí, píše\nJa [čítam] knihu.\nOna [má] jablko.\n\n#${names['multiple-choice']}: Vyber ovocie\n?Ktoré slová označujú ovocie?\n*jablko\n*hruška\nmrkva\n\n#${names['true-false']}: Pravda alebo nepravda | Pravda / Nepravda / Nevieme\nSlon je malý. / Nepravda\nStrom je vysoký. / Pravda\nPeter má psa. / Nevieme\n\n#${names.table}: Doplň tabuľku\nNeurčitok / Ja\nbyť / [som]\nmať / [mám]\n\n#${names.match}: Spoj slová\njablko — яблоко\nmrkva — морковь\n\n#${names['drag-words']}: Zostav vety\nJa bývam v Bratislave. <Kde bývaš?>\nKaždý_deň čítam knihu. <Čo čítaš?>\n\n#${names['word-letters']}: Zlož slovo\njablko [ovocie]\nškola [miesto, kde sa učíme]\n\n#${names['find-error']}: Nájdi chyby\nJa [bývať/bývam] v Bratislave.\nOna [ma/má] knihu.\n\n#${names['sentence-order']}: Zoraď vety\nRáno vstávam.\nRaňajkujem.\nIdem do školy.\n\n#${names.columns}: Roztrieď slová\nOvocie: [jablko/hru\u0161ka]\nZelenina: [mrkva/paradajka]\n\n#${names.flashcards}: Otázky a odpovede\nKde bývaš? [V Bratislave.]\nČo ješ? [Jablko.]\n\n#${names['open-answer']}: Opíš svoj deň\n+Napíš aspoň päť viet.\n++Použi slová zo slovníka.\n?Kedy vstávaš?\n?Čo robíš ráno?\n\n#${names['hidden-text']}: Odpovede\n=Ukázať vysvetlenie\nPo ja používame tvar bývam.\n\n#${names['teacher-note']}: Príprava\nPred cvičením zopakovať slovnú zásobu.\n\n#${names.note}: Zapamätaj si\nSloveso sa mení podľa osoby.\n\n#${names.rule}: Slovesá na -núť\n[ua]\n# ДІЄСЛОВА НА -NÚŤ\n> stretnúť → stretn + *e* + закінчення\n## STRETNÚŤ (зустріти)\n| ja | **stretn***em* | my | **stretn***eme* |\n| ty | **stretn***eš* | vy | **stretn***ete* |\n| on / ona / ono | **stretn***e* | oni / ony | **stretn***ú* |\n[ru]\n# ГЛАГОЛЫ НА -NÚŤ\n> stretnúť → stretn + *e* + окончание\n## STRETNÚŤ (встретить)\n| ja | **stretn***em* | my | **stretn***eme* |\n| ty | **stretn***eš* | vy | **stretn***ete* |\n| on / ona / ono | **stretn***e* | oni / ony | **stretn***ú* |\n[en]\n# VERBS IN -NÚŤ\n> stretnúť → stretn + *e* + ending\n## STRETNÚŤ (to meet)\n| ja | **stretn***em* | my | **stretn***eme* |\n| ty | **stretn***eš* | vy | **stretn***ete* |\n| on / ona / ono | **stretn***e* | oni / ony | **stretn***ú* |\n\n#${names['link-button']}: Hra na opakovanie\nhttps://example.com/hra\nOtvoriť hru`;
     }
     function prompt(language, names, requirements) {
         const n = names, wish = String(requirements || '').trim();
@@ -64,7 +64,7 @@ number | page | title | type | items
 Then stop and wait. When I write "continue", write the lesson in parts of about 10 rows, one part per answer, following STEPS 2–5.
 
 STEP 2. TRANSFER THE TEXT EXACTLY
-- Copy wording, punctuation and Slovak letters exactly (á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž). Do not translate, shorten, correct or improve it. Add no exercises of your own.
+- Copy wording, punctuation and Slovak letters exactly (á ä č ď é í ĺ ľ ň ó ô ŕ š ť ú ý ž). Do not translate, shorten, correct or improve it. Add no exercises of your own. The only thing you translate are explanations, see LANGUAGES in STEP 4.
 - Join words and sentences broken by line or page breaks. If something is unreadable, do not guess: put it in a #${n['teacher-note']} block.
 - Skip page numbers, menus, buttons, scores, student names and other interface text.
 - Answers already filled in may be a student's and may be wrong. Trust only an answer key or marks that clearly show the correct answer. Otherwise solve the exercise yourself and add a #${n['teacher-note']} block right after it asking to check the answers, naming the page.
@@ -86,12 +86,12 @@ For every exercise ask: what does the student DO? Decide by that action and by h
 13. Writes or says a free answer, essay, translation or description with no single correct answer -> ${n['open-answer']}
 Not an exercise:
 - list of new words with translations -> ${n.vocabulary}; cards to turn over -> ${n.flashcards}
-- reading text, dialogue, explanation -> ${n.text}; short grammar rule or tip -> ${n.note}; answer or hint the student opens -> ${n['hidden-text']}
+- reading text, dialogue, explanation -> ${n.text}; grammar rule, conjugation or declension -> ${n.rule}; short tip -> ${n.note}; answer or hint the student opens -> ${n['hidden-text']}
 - link to a page or game -> ${n['link-button']}; direct link to a file -> ${n.image}, ${n.audio} or ${n.video}
 - information only for the teacher -> ${n['teacher-note']}
 If one exercise mixes two actions, split it into two blocks. A reading text and the questions about it are separate blocks: text first. If nothing fits, use ${n['open-answer']} and explain in a #${n['teacher-note']} block.
 Pictures: write {p5-1} where the first picture of page 5 belongs, {p5-2} for the second (left to right, top to bottom); the teacher cuts them out of the PDF on the site. Name words to pictures -> one line per picture in ${n['fill-blank']} or ${n['word-bank']}: {p5-1} [dedko]. A picture for a text -> a #${n.image} block with only {p5-3}. Never leave out a picture an exercise needs.
-A table that only shows information (for example a declension table) has nothing to fill in: transfer it as a #${n.image} block with only {p7-1}.
+A table that only shows information (for example a declension table) has nothing to fill in: write it out as a #${n.rule} block. Only if it cannot be written as a table, use a #${n.image} block with only {p7-1}.
 Audio and video cannot be transferred: put a #${n['teacher-note']} block before the exercise with the page and what to attach. Never invent a link.
 
 STEP 4. WRITE THE BLOCKS
@@ -120,6 +120,8 @@ Remove the original numbering (1., a), •) from items. Write teacher notes in $
 #${n['link-button']}: the address on the first line, the button label on the second.
 #${n.image}, #${n.audio}, #${n.video}: only one real http(s) address; #${n.image} may hold a picture place such as {p5-1} instead.
 #${n.text}, #${n.note}, #${n['teacher-note']}: plain text.
+#${n.rule}: a card in several languages. Inside a version: "# " the heading of the card, "> " the main formula, "## " the heading of a part, plain lines, "- " lists, and tables with every row written as | cell | cell |. For column headings write | --- | --- | under the first row. **bold** for Slovak forms, *asterisks* for the ending or letters to notice: **stretn***em*. No + lines.
+LANGUAGES: students read explanations in Ukrainian, Russian or English. Write every #${n.rule}, and every #${n.note} and #${n['hidden-text']} that explains something in Ukrainian, Russian or English, in all three languages: a line [ua], then the Ukrainian version, a line [ru], then the Russian one, a line [en], then the English one. All versions are complete and have the same lines; Slovak words and examples stay the same in each. If the file has the same rule in two languages, make ONE block from them. Notes, texts and dialogues written only in Slovak stay in Slovak without these lines.
 Do not use [ ], < > or / for anything else in exercises. If a line of content starts with #, write \\#. At most 100 blocks and 100 lines per block; split longer ones.
 
 STEP 5. CHECK BEFORE EVERY ANSWER
@@ -129,6 +131,7 @@ STEP 5. CHECK BEFORE EVERY ANSWER
 - The type matches what the student does; especially ${n['fill-blank']} / ${n['word-bank']} / ${n['one-of-many']}.
 - Every gap has an answer, and the answers are correct in the language of the exercise.
 - Every table row has the same number of cells.
+- Every ${n.rule} and every translated explanation has [ua], [ru] and [en].
 
 ANSWER
 First answer: only the control list. Every next answer: ONE code block (three backticks, no language name) with the next part and nothing before or after it. No bold, no Markdown headings or lists inside. Stop only after a complete block and repeat nothing. After the very last block of the lesson write a line #End:

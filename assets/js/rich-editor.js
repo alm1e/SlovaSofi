@@ -40,7 +40,7 @@
         if (/^h[123]$/.test(tag)) text = '#'.repeat(Number(tag[1])) + ' ' + text;
         if (tag === 'blockquote') text = text.trim().split('\n').map(line => '> ' + line).join('\n');
         if (tag === 'li') text = (node.parentElement.tagName === 'OL' ? '1. ' : '- ') + text.trim();
-        if (tag === 'tr') text = '| ' + [...node.children].map(cell => [...cell.childNodes].map(child => serialize(child, styles)).join('')).join(' | ') + ' |';
+        if (tag === 'tr') text = '| ' + [...node.children].map(cell => [...cell.childNodes].map(child => serialize(child, styles)).join('')).join(' | ') + ' |' + (node.children[0]?.tagName === 'TH' ? '\n|' + ' --- |'.repeat(node.children.length) : '');
         if (['left','center','right'].includes(node.style.textAlign)) text = text.trim().split('\n').map(line => `[align=${node.style.textAlign}]${line}[/align]`).join('\n');
         return /^(p|div|h[123]|blockquote|li|ul|ol|tr)$/.test(tag) ? text + '\n' : text;
     }
@@ -59,18 +59,33 @@
         const refresh = () => {
             if (last === source.value) return;
             last = source.value;
-            note = source.value.match(/^\s*\[(info|star)\]\s*\n?/i)?.[0] || '';
-            editor.innerHTML = render(source.value.slice(note.length));
+            note = source.value.match(/^\s*\[(info|star|rule)\]\s*\n?/i)?.[0] || '';
+            editor.innerHTML = render(tabs ? tabs.view(source.value.slice(note.length)) : source.value.slice(note.length));
+            editor.classList.toggle('is-rule', /rule/i.test(note));
+            tabs?.draw();
         };
+        // The same block in several languages: the tabs decide which version the field shows.
+        const tabs = images.languages && window.SlovaLessonLanguages ? window.SlovaLessonLanguages.tabs(toolbar, {
+            ...images.languages,
+            read: () => source.value.slice(note.length),
+            write: body => { source.value = note + body; source.dispatchEvent(new Event('input', { bubbles: true })); },
+            changed: () => { last = null; range = null; refresh(); },
+            isCard: () => /rule/i.test(note),
+            card: () => { const body = source.value.slice(note.length); note = /rule/i.test(note) ? '' : '[rule]\n'; source.value = note + body; last = source.value; editor.classList.toggle('is-rule', Boolean(note));
+                const block = images.languages.activity(); if (note) block.settings = { ...block.settings, note: true };
+                source.dispatchEvent(new Event('input', { bubbles: true })); }
+        }) : null;
         refresh();
         const saveRange = () => {
             const selection = window.getSelection();
             if (selection.rangeCount && editor.contains(selection.anchorNode)) range = selection.getRangeAt(0).cloneRange();
         };
         const sync = () => {
-            source.value = note + [...editor.childNodes].map(serialize).join('').trimEnd();
+            const text = [...editor.childNodes].map(serialize).join('').trimEnd();
+            source.value = note + (tabs ? tabs.store(text) : text);
             last = source.value;
             source.dispatchEvent(new Event('input', { bubbles: true }));
+            tabs?.draw();
             saveRange();
         };
         editor.addEventListener('input', sync);

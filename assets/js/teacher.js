@@ -807,9 +807,29 @@ function showLessonReadiness() {
     const sections=[...(lesson.sections||[]),...(lesson.homeworkSections||[])];
     const problems=sections.flatMap(section=>section.activities.flatMap((activity,index)=>(window.SlovaLessonReadiness?.issues?.(activity,currentLanguage)||[]).map(message=>({section:section.id,index,message,label:`${section.title} · ${index+1}`}))));
     const advice=sections.flatMap(section=>(window.SlovaLessonCheck?.review(section.activities)||[]).map(item=>({section:section.id,index:item.index,message:window.SlovaLessonImportCheck.advice(item,currentLanguage),label:`${section.title} · ${item.index+1}`})));
+    const untranslated=sections.flatMap(section=>section.activities).filter(activity=>window.SlovaLessonLanguages?.missing(activity).length);
+    const translation=untranslated.length&&hasPermission('edit_lessons')?`<details class="lesson-translation-box" data-lesson-translation><summary>${escapeHtml(window.SlovaLessonLanguages.fill(window.SlovaLessonLanguages.text(currentLanguage).missing,untranslated.length))}</summary>${window.SlovaLessonLanguages.translationMarkup(currentLanguage)}</details>`:'';
     const title = currentLanguage==='ru'?'Проверка урока':currentLanguage==='ua'?'Перевірка уроку':'Lesson check';
-    openModal(`${modalHeader(title)}${problems.length?`<ul class="lesson-check-list">${problems.map((item,index)=>`<li><button type="button" class="text-link" data-readiness-go="${index}">${escapeHtml(item.label)}</button>: ${escapeHtml(item.message)}</li>`).join('')}</ul>`:`<p>${currentLanguage==='ru'?'Задания заполнены. Урок готов к назначению.':currentLanguage==='ua'?'Завдання заповнено. Урок готовий до призначення.':'Activities are complete. The lesson is ready to assign.'}</p>`}${advice.length?`<h3>${window.SlovaLessonImportCheck.texts(currentLanguage).review}</h3><ul class="lesson-check-list">${advice.map((item,index)=>`<li><button type="button" class="text-link" data-readiness-go="${problems.length+index}">${escapeHtml(item.label)}</button>: ${escapeHtml(item.message)}</li>`).join('')}</ul>`:''}<button type="button" class="button secondary" data-close>${t('modal.close')}</button>`,true);
+    openModal(`${modalHeader(title)}${problems.length?`<ul class="lesson-check-list">${problems.map((item,index)=>`<li><button type="button" class="text-link" data-readiness-go="${index}">${escapeHtml(item.label)}</button>: ${escapeHtml(item.message)}</li>`).join('')}</ul>`:`<p>${currentLanguage==='ru'?'Задания заполнены. Урок готов к назначению.':currentLanguage==='ua'?'Завдання заповнено. Урок готовий до призначення.':'Activities are complete. The lesson is ready to assign.'}</p>`}${advice.length?`<h3>${window.SlovaLessonImportCheck.texts(currentLanguage).review}</h3><ul class="lesson-check-list">${advice.map((item,index)=>`<li><button type="button" class="text-link" data-readiness-go="${problems.length+index}">${escapeHtml(item.label)}</button>: ${escapeHtml(item.message)}</li>`).join('')}</ul>`:''}${translation}<button type="button" class="button secondary" data-close>${t('modal.close')}</button>`,true);
+    const translationBox=modalCard.querySelector('[data-lesson-translation]');
+    if(translationBox)window.SlovaLessonLanguages.bindTranslation(translationBox,()=>untranslated,currentLanguage,result=>addLessonTranslations(lesson,result));
     modalCard.querySelectorAll('[data-readiness-go]').forEach(button=>button.onclick=()=>{const problem=[...problems,...advice][Number(button.dataset.readinessGo)];closeModal();const homework=(lesson.homeworkSections||[]).some(section=>section.id===problem.section);if(lessonWorkspaceMode==='edit'){lessonWorkspaceTab=homework?'homework':'lesson';setActiveWorkspaceSectionId(problem.section);expandedActivityBlocks.add(activeDraftSection().activities[problem.index]);render();}else openLessonEditor(lesson,problem.section,problem.index,homework?'homework':'lesson');});
+}
+
+// Translations from the AI go into the lesson being edited, so they are saved and can be undone like any other change.
+function addLessonTranslations(lesson, result) {
+    closeModal();
+    if (lessonWorkspaceMode !== 'edit') openLessonEditor(lesson, activeWorkspaceSectionId(), -1, lessonWorkspaceTab);
+    const blocks = [...draftSections, ...draftHomeworkSections].flatMap(section => section.activities);
+    let added = 0;
+    result.forEach(({ item, content, added: count }) => {
+        const block = blocks.find(activity => activity.id === item.id);
+        if (!block || block.content !== item.content) return;
+        block.content = content; added += count;
+    });
+    scheduleLessonDraftAutosave();
+    render();
+    showToast(window.SlovaLessonLanguages.fill(window.SlovaLessonLanguages.text(currentLanguage).added, added));
 }
 
 function scheduleLessonDraftAutosave() {
@@ -4532,7 +4552,7 @@ function activityMetadataEditor(activity) {
     const headerLabels={ru:'Названия столбцов через /',ua:'Назви стовпців через /',en:'Column names separated by /',sk:'Názvy stĺpcov oddelené /',kk:'Баған атаулары / арқылы'};
     const headers=activity.type==='table'?`<div class="form-field"><label>${escapeHtml(headerLabels[currentLanguage]||headerLabels.en)}<input data-table-headers maxlength="2000" value="${escapeHtml(window.SlovaTable.parse(activity.content,activity.answer,activity.settings).headers.join(' / '))}" placeholder="Meno / Mesto / Jazyk"></label></div>`:'';
     // Only a block that already has these student texts shows them, so they can still be corrected or cleared.
-    const texts=['description','helperText'].map((field,index)=>activity.settings?.[field]?`<div class="form-field"><label>${escapeHtml(text[17+index])}<textarea data-activity-meta="${field}" maxlength="2000">${escapeHtml(activity.settings[field])}</textarea></label></div>`:'').join('');
+    const texts=['description','helperText'].map((field,index)=>activity.settings?.[field]&&!(field==='description'&&activity.type==='image'&&window.SlovaLessonLanguages.split(activity.settings[field]).versions.length)?`<div class="form-field"><label>${escapeHtml(text[17+index])}<textarea data-activity-meta="${field}" maxlength="2000">${escapeHtml(activity.settings[field])}</textarea></label></div>`:'').join('');
     return headers+texts;
 }
 
@@ -4662,7 +4682,7 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
     });
     const contentField = currentBlock().questions?.length ? null : blockElement.querySelector('.builder-block-editor textarea[data-field="content"]');
     const uploadImage = (...args) => trackInlineActivityUpload(blockElement, () => uploadLessonImage(...args));
-    if (["text", "fill-blank"].includes(currentBlock().type) || currentBlock().settings?.essay === true) visualEditor = window.SlovaRichEditor?.attach(blockElement, contentField, window.SlovaActivityUI.renderRichText, { upload: uploadImage, error: error => showToast(error.message || String(error)) });
+    if (["text", "fill-blank"].includes(currentBlock().type) || currentBlock().settings?.essay === true) visualEditor = window.SlovaRichEditor?.attach(blockElement, contentField, window.SlovaActivityUI.renderRichText, { upload: uploadImage, error: error => showToast(error.message || String(error)), languages: currentBlock().type === "text" && !currentBlock().settings?.essay ? { language: currentLanguage, activity: currentBlock } : null });
     contentField?.addEventListener('slova-source-sync', () => visualEditor?.refresh());
     if (previewBox && blockElement.classList.contains("is-expanded")) bindLessonPreviewActions(previewBox);
     const applyRichFormat = (prefix, suffix = "", linePrefix = false) => {
@@ -4927,6 +4947,14 @@ function bindActivityEditor(blockElement, currentBlock, onChange = scheduleLesso
             savePhotoSettings({photoInteractive: photoEnabled.checked});
         });
         contentField.after(photoInteraction);
+        const captions = document.createElement('div');
+        captions.innerHTML = window.SlovaLessonLanguages.wordsEditor(currentBlock(), currentLanguage);
+        captions.addEventListener('input', (event) => {
+            event.stopPropagation();
+            savePhotoSettings({ description: window.SlovaLessonLanguages.readWords(captions) });
+            refreshRichPreview();
+        });
+        photoInteraction.after(captions);
         previewBox?.addEventListener("photo-change", () => {
             savePhotoSettings({imageAnnotations: window.SlovaPhotoEditor.value(previewBox)});
             photoEnabled.checked = window.SlovaPhotoAnnotations.isInteractive(currentBlock());
@@ -5083,7 +5111,7 @@ function bindLessonNotes(root) {
         if (!activity) return;
         if (inline && previewActivityEdit.uploads) return;
         activity.settings = { ...activity.settings, [input.dataset.noteSetting]: input.type === 'checkbox' ? input.checked : input.value };
-        if (input.dataset.noteSetting === 'note' && !input.checked) activity.content = activity.content.replace(/^\s*\[(info|star)\]\s*\n?/i, '');
+        if (input.dataset.noteSetting === 'note' && !input.checked) activity.content = activity.content.replace(/^\s*\[(info|star|rule)\]\s*\n?/i, '');
         if (inline) renderInlineActivityEditor(block);
         else if (block) { scheduleLessonDraftAutosave(); render(); }
     }));

@@ -31,7 +31,14 @@
 
     const chevron = (direction) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${direction < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+    // Photos with a language are shown in the language of the page; the others stay for everybody.
     function html(images, fallbackAlt, imageClass) {
+        const versions = window.SlovaLessonLanguages?.pictures(images);
+        if (!versions) return gallery(images, fallbackAlt, imageClass);
+        return `<div data-picture-languages="${versions.map((version) => version.language).join(" ")}">${window.SlovaLessonLanguages.render(versions.map((version) => ({ language: version.language, html: gallery(version.images, fallbackAlt, imageClass) })), "is-photo")}</div>`;
+    }
+
+    function gallery(images, fallbackAlt, imageClass) {
         if (!images.length) return "";
         const slides = images.map((image, index) => `<img class="slova-gallery-image ${escape(imageClass || "")}"${index ? " hidden" : ""} src="${escape(image.url)}" alt="${escape(image.alt || fallbackAlt || "")}" title="${escape(label("zoom"))}" data-gallery-zoom draggable="false">`).join("");
         if (images.length === 1) return `<figure class="slova-gallery" data-gallery data-gallery-index="0">${slides}</figure>`;

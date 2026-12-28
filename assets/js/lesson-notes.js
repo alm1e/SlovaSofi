@@ -7,7 +7,9 @@
         kk: ['Ескертпе', 'Ескертпе түсі', 'Оқушыға көрсету', 'Алғаш ашқанда жинау', 'Тек мұғалімге', 'Осында ескертпе қосу']
     });
     const text = language => labels[language] || labels.ru;
-    const isNote = activity => activity?.type === 'text' && (activity.settings?.note === true || /^\s*\[(info|star)\]/i.test(activity.content || ''));
+    const isNote = activity => activity?.type === 'text' && (activity.settings?.note === true || /^\s*\[(info|star|rule)\]/i.test(activity.content || ''));
+    // «Заметка», «Note»… is only the name of the block; it is shown in the language of the page.
+    const isGenericTitle = title => !String(title || '').trim() || Object.values(labels).some(words => words[0].toLowerCase() === String(title).trim().toLowerCase());
     const color = settings => /^#[\da-f]{6}$/i.test(settings?.noteColor || '') ? settings.noteColor : '#e4ae16';
     const eyeWords = SlovaI18n.locales({
         ru: ['Скрыто от ученика', 'Показать ученику', 'Скрыть от ученика'],
@@ -31,5 +33,5 @@
     function insertButton(index, language) {
         return `<div class="lesson-note-insert"><button type="button" data-insert-note="${index}" title="${text(language)[5]}">＋ ${text(language)[0]}</button></div>`;
     }
-    window.SlovaLessonNotes = { text, isNote, color, controls, insertButton, hiddenBadge, eyeButton };
+    window.SlovaLessonNotes = { text, isNote, isGenericTitle, color, controls, insertButton, hiddenBadge, eyeButton };
 })();

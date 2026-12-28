@@ -5,7 +5,7 @@
         DragWords: 'word-bank', MultipleChoice: 'multiple-choice', TrueFalse: 'true-false',
         Table: 'table', Matching: 'match', Unscramble: 'drag-words', SortSentences: 'sentence-order',
         ColumnSort: 'columns', FlipCards: 'flashcards', Writing: 'open-answer',
-        HiddenText: 'hidden-text', TeacherNote: 'teacher-note', Note: 'note',
+        HiddenText: 'hidden-text', TeacherNote: 'teacher-note', Note: 'note', Rule: 'rule',
         Image: 'image', Audio: 'audio', Video: 'video',
         WordLetters: 'word-letters', FindError: 'find-error', Link: 'link-button'
     };
@@ -21,7 +21,7 @@
         'Выбрать вариант': 'multiple-choice', 'Вибрати варіант': 'multiple-choice', 'Choose an answer': 'multiple-choice',
         'Кнопки с ответами': 'multiple-choice', 'Кнопки з відповідями': 'multiple-choice',
         'Правильный порядок': 'sentence-order', 'Правильний порядок': 'sentence-order',
-        'Заметка': 'note', 'Нотатка': 'note',
+        'Заметка': 'note', 'Нотатка': 'note', 'Правило': 'rule', 'Pravidlo': 'rule', 'Ереже': 'rule',
         'Порядок предложений':'sentence-order','Порядок речень':'sentence-order','Sentence order':'sentence-order','Poradie viet':'sentence-order','Сөйлемдердің реті':'sentence-order'
     };
     const issue = (code, line, detail = '') => ({ code, line, detail });
@@ -110,7 +110,9 @@
         const blocks = [];
         let block;
         input.split('\n').forEach((line, index) => {
-            const header = line.match(/^#([^:#]+):\s*(.*)$/);
+            // Inside a rule card "# Title: more" is a heading, not the next block.
+            const heading = block && /^#\s/.test(line) && (registry.get(key(block.name)) === 'rule') && !registry.has(key(line.slice(1).split(':')[0]));
+            const header = !heading && line.match(/^#([^:#]+):\s*(.*)$/);
             if (header) {
                 block = { name: header[1].trim(), title: header[2], line: index + 1, lines: [] };
                 blocks.push(block);
@@ -137,6 +139,7 @@
             for (const line of raw.lines) {
                 const reference = !body.some(text => text.trim()) && line.match(/^@\s*(\d+(?:\s*,\s*\d+)*)\s*$/);
                 if (reference) numbers.push(...reference[1].split(',').map(Number));
+                else if (type === 'rule') body.push(line);
                 else if (line.startsWith('++')) settings.helperText = [settings.helperText, line.slice(2).trim()].filter(Boolean).join('\n');
                 else if (line.startsWith('+')) settings.description = [settings.description, line.slice(1).trim()].filter(Boolean).join('\n');
                 else body.push(line);
@@ -155,9 +158,10 @@
                         if (!['tip', 'note', 'совет', 'порада'].includes(title[1].toLowerCase())) throw Error('metadata');
                         Object.assign(settings, { note: true, noteColor: '#e4ae16', studentVisible: true });
                     }
-                } else if (['hidden-text', 'teacher-note', 'note'].includes(type)) {
+                } else if (['hidden-text', 'teacher-note', 'note', 'rule'].includes(type)) {
                     activity.type = 'text';
                     Object.assign(settings, { note: true, noteColor: '#e4ae16', studentVisible: type !== 'teacher-note', noteCollapsed: type === 'hidden-text' });
+                    if (type === 'rule') activity.content = `[rule]\n${content}`;
                     if (type === 'hidden-text' && /^=/.test(content)) {
                         const [caption, ...rest] = content.split('\n');
                         activity.prompt = caption.slice(1).trim() || activity.prompt;

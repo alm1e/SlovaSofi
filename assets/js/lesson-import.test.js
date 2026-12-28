@@ -5,17 +5,19 @@ const vm = require('node:vm');
 require('./fill-blanks.js'); require('./table.js'); require('./exercise-format.js');
 const importer = require('./lesson-import.js');
 const context = vm.createContext({window:{}});
+const languages = require('./lesson-languages.js');
+context.window.SlovaLessonLanguages = languages;
 vm.runInContext(fs.readFileSync(`${__dirname}/lesson-import-ui.js`, 'utf8'), context);
 const ui = context.window.SlovaLessonImportUI;
 
 test('generated prompt examples import all supported kinds in each interface language', () => {
-    const types = Object.keys(importer.kinds).filter(kind => !['HiddenText','TeacherNote','Note','DragWords'].includes(kind)).map(kind => ({id:importer.kinds[kind],nameKey:kind}));
+    const types = Object.keys(importer.kinds).filter(kind => !['HiddenText','TeacherNote','Note','Rule','DragWords'].includes(kind)).map(kind => ({id:importer.kinds[kind],nameKey:kind}));
     for (const language of ['ru','ua','en','sk','kk']) {
         const names = ui.namesFor(language, types, name => name);
         const aliases = Object.fromEntries(Object.entries(names).map(([type,name]) => [name,type]));
         const result = importer.parse(ui.template(names), {aliases});
         assert.deepEqual(result.errors, [], language);
-        assert.equal(result.activities.length, 20);
+        assert.equal(result.activities.length, 21);
         const ids = result.activities.flatMap(activity => [activity.id, ...(activity.questions || []).map(q=>q.id)]);
         assert.equal(new Set(ids).size, ids.length);
         assert.equal(result.activities.find(a=>a.settings.studentVisible===false).type, 'text');
@@ -128,7 +130,7 @@ test('the prompt names every importable type, carries the request and its own ex
         const aliases = Object.fromEntries(Object.entries(names).map(([type,name]) => [name,type]));
         const result = importer.parse(text.slice(text.indexOf('```')), {aliases});
         assert.deepEqual(result.errors, []);
-        assert.equal(result.activities.length, 20);
+        assert.equal(result.activities.length, 21);
     }
 });
 test('a chat answer imports with sentences around it, in several parts and when it is cut off', () => {
@@ -149,4 +151,14 @@ test('letters, mistakes and link buttons become the matching blocks', () => {
     assert.equal(format.findErrors.spec(mistakes).expected.size, 2);
     assert.deepEqual([link.type,link.content,link.settings.buttonText], ['link-button','https://example.com/hra','Otvoriť hru']);
     assert.deepEqual(importer.parse('#WordLetters: L\na\n#FindError: E\nJa [bývam] tu.\n#Link: X\njavascript:alert(1)').errors.map(e=>e.code), ['words','mistakes','url']);
+});
+test('a rule card keeps its headings, tables and languages', () => {
+    const result = importer.parse('#Plan:\n1 | 2 | Vzor žena | Rule | 0\n\n#Rule: Vzor žena\n@1\n[ua]\n# Відмінювання: жіночий рід\n> žen + *a*\n+ приклад\n| N | **žen***a* |\n[ru]\n# Склонение\n| N | **žen***a* |\n\n#Note: Tip\nKrátko\n#End:');
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.activities.map(activity => activity.settings.note), [true, true]);
+    assert.equal(result.activities[0].content, '[rule]\n[ua]\n# Відмінювання: жіночий рід\n> žen + *a*\n+ приклад\n| N | **žen***a* |\n[ru]\n# Склонение\n| N | **žen***a* |');
+    assert.equal(result.plan[0].type, 'rule');
+    assert.deepEqual([...languages.missing(result.activities[0])], ['en']);
+    const { review } = require('./lesson-check.js');
+    assert.deepEqual(review(result.activities).map(item => [item.index, item.code, item.detail]), [[0, 'language', 'English']]);
 });

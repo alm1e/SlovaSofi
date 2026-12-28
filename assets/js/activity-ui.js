@@ -161,19 +161,23 @@
         const source = String(content || "");
         if (!source.trim()) return "";
         if (depth > 20) return `<p>${escapeNote(source)}</p>`;
+        const parts = depth ? null : window.SlovaLessonLanguages?.split(source);
+        if (parts?.versions.length) return renderRichText(parts.common) + window.SlovaLessonLanguages.render(parts.versions.map(part => ({ language: part.language, html: renderRichText(part.content) })));
         const lines = source.replace(/\r/g, "").split("\n");
         const blocks = [];
         let listItems = [];
         let listType = "";
         let tableRows = [];
+        let tableHead = 0;
         const flushList = () => {
             if (listItems.length) blocks.push(`<${listType}>${listItems.map((item) => `<li>${noteInline(item)}</li>`).join("")}</${listType}>`);
             listItems = [];
             listType = "";
         };
         const flushTable = () => {
-            if (tableRows.length) blocks.push(`<div class="preview-table-wrap"><table><tbody>${tableRows.map((row) => `<tr>${row.map((cell) => `<td>${noteInline(cell.trim())}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+            if (tableRows.length) blocks.push(`<div class="preview-table-wrap"><table><tbody>${tableRows.map((row, index) => { const tag = index < tableHead ? "th" : "td"; return `<tr>${row.map((cell) => `<${tag}>${noteInline(cell.trim())}</${tag}>`).join("")}</tr>`; }).join("")}</tbody></table></div>`);
             tableRows = [];
+            tableHead = 0;
         };
         for (const rawLine of lines) {
             const line = rawLine.trim();
@@ -188,6 +192,7 @@
             if (cells) {
                 flushList();
                 if (!cells.every((cell) => /^[-:\s]+$/.test(cell))) tableRows.push(cells);
+                else if (tableRows.length === 1 && cells.some((cell) => cell.includes("---"))) tableHead = 1;
                 continue;
             }
             flushTable();
@@ -226,16 +231,18 @@
         return `<div class="activity-rich-text">${blocks.join("")}</div>`;
     }
 
-    // A text block becomes a note when its content starts with [info] or [star].
+    // A text block becomes a note when its content starts with [info] or [star], and a rule card when it starts with [rule].
     function renderNote(content, title, settings = {}) {
-        const match = String(content || "").match(/^\s*\[(info|star)\]\s*\n?([\s\S]*)$/i);
+        const match = String(content || "").match(/^\s*\[(info|star|rule)\]\s*\n?([\s\S]*)$/i);
         if (!match && settings.note !== true) return "";
         const kind = match ? match[1].toLowerCase() : 'info';
-        const icon = kind === "info" ? "i" : "★";
+        const icon = kind === "star" ? "★" : "i";
         if (window.SlovaLessonNotes) {
             const language = typeof localStorage !== 'undefined' ? localStorage.getItem('siteLanguage') || 'ua' : 'ru';
             const words = window.SlovaLessonNotes.text(language);
-            return `<details class="activity-note customizable-note" style="--note-color:${window.SlovaLessonNotes.color(settings)}" ${settings.noteCollapsed ? '' : 'open'}><summary><span aria-hidden="true">${icon}</span> ${noteInline(title || words[0])}${settings.studentVisible === false ? `<small class="note-private">◉ ${words[4]}</small>` : ''}</summary><div class="activity-note-body">${renderMetadata({settings})}${renderRichText(match ? match[2] : content)}</div></details>`;
+            const rule = kind === 'rule', generic = window.SlovaLessonNotes.isGenericTitle(title);
+            title = generic ? (rule ? window.SlovaLessonLanguages?.text(language).rule : words[0]) : title;
+            return `<details class="activity-note customizable-note${rule ? ' rule-card' : ''}" style="--note-color:${window.SlovaLessonNotes.color(settings)}" ${settings.noteCollapsed ? '' : 'open'}><summary><span aria-hidden="true">${icon}</span> ${noteInline(title || words[0])}${settings.studentVisible === false ? `<small class="note-private">◉ ${words[4]}</small>` : ''}</summary><div class="activity-note-body">${renderMetadata({settings})}${renderRichText(match ? match[2] : content)}</div></details>`;
         }
         return `<aside class="activity-note activity-note-${kind}"><span class="activity-note-icon" aria-hidden="true">${icon}</span><div class="activity-note-body">${title ? `<h4>${noteInline(title)}</h4>` : ""}${renderRichText(match ? match[2] : content)}</div></aside>`;
     }
@@ -249,9 +256,19 @@
             return punctuation ? `<span class="gap-with-punctuation">${input}${punctuation}</span>` : input;
         });
     }
+    function description(activity) {
+        const value = activity.settings?.description;
+        if (!value) return '';
+        const html = part => `<p class="activity-description">${escapeNote(part).replace(/\n/g, '<br>')}</p>`;
+        const parts = window.SlovaLessonLanguages?.split(value);
+        if (!parts?.versions.length) return html(value);
+        // The words of a picture stand under it, see photoFrame.
+        if (activity.type === 'image') return parts.common ? html(parts.common) : '';
+        return (parts.common ? html(parts.common) : '') + window.SlovaLessonLanguages.render(parts.versions.map(part => ({ language: part.language, html: html(part.content) })));
+    }
     function renderMetadata(activity) {
         const settings = activity.settings || {};
-        return `${settings.description ? `<p class="activity-description">${escapeNote(settings.description).replace(/\n/g, '<br>')}</p>` : ''}${settings.helperText ? `<p class="activity-helper">${escapeNote(settings.helperText).replace(/\n/g, '<br>')}</p>` : ''}`;
+        return `${description(activity)}${settings.helperText ? `<p class="activity-helper">${escapeNote(settings.helperText).replace(/\n/g, '<br>')}</p>` : ''}`;
     }
     const interfaceWords = {
         ru: { characters: 'Символов', words: 'Слов', open: 'Открыть ссылку', link: 'Добавьте ссылку http:// или https://.' },
@@ -268,7 +285,7 @@
     }
     function photoFrame(html, settings) {
         const size = ['medium', 'small'].includes(settings?.imageSize) ? settings.imageSize : 'full';
-        return `<div class="lesson-photo is-${size}">${html}</div>`;
+        return `<div class="lesson-photo is-${size}">${window.SlovaLessonLanguages?.withWords(html, settings?.description) ?? html}</div>`;
     }
     function renderLinkButton(activity, language) {
         const words = interfaceWords[language] || interfaceWords.en;

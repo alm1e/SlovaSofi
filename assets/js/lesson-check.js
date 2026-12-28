@@ -69,8 +69,10 @@
                     if (last - index > 1) add(index, 'split', String(last - index + 1));
                 }
             }
+            const untranslated = root.SlovaLessonLanguages?.missing(activity) || [];
+            if (untranslated.length) add(index, 'language', untranslated.map(language => root.SlovaLessonLanguages.names[language]).join(', '));
             const text = `${activity.prompt || ''} ${settings.description || ''}`;
-            if (settings.studentVisible !== false && /tabu[lľ]k|табли[цч]/i.test(text) && ![-1, 0, 1, 2].some(step => /table|image/.test(activities[index + step]?.type || '') || /!\[/.test(activities[index + step]?.content || ''))) add(index, 'table');
+            if (settings.studentVisible !== false && /tabu[lľ]k|табли[цч]/i.test(text) && ![-1, 0, 1, 2].some(step => /table|image/.test(activities[index + step]?.type || '') || /!\[|^\s*\|.*\|\s*$/m.test(activities[index + step]?.content || ''))) add(index, 'table');
         });
         return found;
     }

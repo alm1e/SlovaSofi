@@ -160,6 +160,10 @@
 
     // hooks: language, content(), change(content, marks), upload(file), marks(), size(), resize(value), error(error), plainLines, sizes
     function mount(anchor, hooks) {
+        const pictureLanguageField = (url, index) => {
+            const tongues = root.SlovaLessonLanguages, words = tongues.text(hooks.language), own = tongues.pictureLanguage(url);
+            return `<label class="image-strip-language">${escape(words.picture)} <select data-strip-language="${index}"><option value="">${escape(words.any)}</option>${tongues.languages.map(language => `<option value="${language}" ${language === own ? 'selected' : ''}>${tongues.names[language]}</option>`).join('')}</select></label>`;
+        };
         const t = copy[hooks.language] || copy.en, strip = document.createElement('div');
         strip.className = 'image-strip'; anchor.after(strip);
         let shown = null, busy = false;
@@ -167,8 +171,15 @@
             const list = urls(hooks.content(), hooks.plainLines), signature = JSON.stringify(list);
             if (signature === shown) return;
             shown = signature; strip.hidden = !list.length;
-            strip.innerHTML = `<div class="image-strip-items">${list.map((url, index) => `<figure><img src="${escape(url)}" alt="" loading="lazy"><figcaption><button type="button" class="button secondary small" data-strip-crop="${index}">${escape(t.crop)}</button><button type="button" class="mini-action" data-strip-remove="${index}" aria-label="${escape(t.remove)} ${index + 1}" title="${escape(t.remove)}">×</button></figcaption></figure>`).join('')}</div>${hooks.sizes ? `<label class="image-strip-size">${escape(t.size)}<select data-strip-size>${['full', 'medium', 'small'].map(size => `<option value="${size}" ${hooks.size() === size ? 'selected' : ''}>${escape(t[size])}</option>`).join('')}</select></label>` : ''}`;
+            strip.innerHTML = `<div class="image-strip-items">${list.map((url, index) => `<figure><img src="${escape(url)}" alt="" loading="lazy"><figcaption><button type="button" class="button secondary small" data-strip-crop="${index}">${escape(t.crop)}</button><button type="button" class="mini-action" data-strip-remove="${index}" aria-label="${escape(t.remove)} ${index + 1}" title="${escape(t.remove)}">×</button>${hooks.plainLines && root.SlovaLessonLanguages ? pictureLanguageField(url, index) : ''}</figcaption></figure>`).join('')}</div>${hooks.sizes ? `<label class="image-strip-size">${escape(t.size)}<select data-strip-size>${['full', 'medium', 'small'].map(size => `<option value="${size}" ${hooks.size() === size ? 'selected' : ''}>${escape(t[size])}</option>`).join('')}</select></label>` : ''}`;
         }
+        strip.addEventListener('change', event => {
+            const field = event.target.closest('[data-strip-language]');
+            if (!field) return;
+            event.stopPropagation();
+            const url = urls(hooks.content(), hooks.plainLines)[Number(field.dataset.stripLanguage)];
+            hooks.change(replaceUrl(hooks.content(), url, root.SlovaLessonLanguages.setPictureLanguage(url, field.value))); refresh();
+        });
         strip.addEventListener('change', event => { if (event.target.matches('[data-strip-size]')) { event.stopPropagation(); hooks.resize(event.target.value); } });
         strip.addEventListener('click', async event => {
             const list = urls(hooks.content(), hooks.plainLines);
@@ -187,7 +198,7 @@
                 const marks = hooks.marks?.() || {}, own = Object.keys(marks).find(key => key === url || key === new URL(url).href);
                 let nextMarks;
                 if (own) { const { [own]: old, ...others } = marks; nextMarks = { ...others, [new URL(next).href]: cropMarks(old, result.area) }; }
-                hooks.change(replaceUrl(hooks.content(), url, next), nextMarks); refresh();
+                hooks.change(replaceUrl(hooks.content(), url, root.SlovaLessonLanguages ? root.SlovaLessonLanguages.setPictureLanguage(next, root.SlovaLessonLanguages.pictureLanguage(url)) : next), nextMarks); refresh();
             } catch (error) { hooks.error?.(error); }
             finally { busy = false; strip.removeAttribute('aria-busy'); }
         });
