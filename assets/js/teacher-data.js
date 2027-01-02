@@ -416,32 +416,12 @@
 
     async function saveLessonAnswerReview(client, classId, lessonId, studentId, answerKey, review = {}) {
         if (!answerKey) throw new Error("Не указан ключ ответа для рецензии.");
-        const { data: row, error: readError } = await client.from("student_lesson_progress")
-            .select("answers")
-            .eq("class_id", classId)
-            .eq("lesson_id", lessonId)
-            .eq("student_id", studentId)
-            .maybeSingle();
-        fail(readError, "Не удалось загрузить ответ для рецензии");
-        if (!row?.answers || typeof row.answers !== "object") {
-            throw new Error("Не удалось найти ответ ученика для рецензии.");
-        }
-        const answers = structuredClone(row.answers);
-        const entry = answers?.[answerKey];
-        if (!entry || typeof entry !== "object") {
-            throw new Error("Ответ ученика для рецензии не найден.");
-        }
-        entry.teacher_feedback = String(review.feedback || "").trim().slice(0, 2000);
-        entry.teacher_correction = String(review.correction || "").trim().slice(0, 2000);
-        const score = String(review.score || "").trim();
-        entry.teacher_score = score ? score.slice(0, 50) : "";
-        entry.reviewed_at = new Date().toISOString();
-        entry.feedback = entry.teacher_feedback;
-        const { error } = await client.from("student_lesson_progress")
-            .update({ answers, updated_at: new Date().toISOString() })
-            .eq("class_id", classId)
-            .eq("lesson_id", lessonId)
-            .eq("student_id", studentId);
+        // The database checks who may review and changes this one answer only, so the student's other answers stay as they are.
+        const { data: answers, error } = await client.rpc("review_lesson_answer", {
+            target_class: classId, target_lesson: lessonId, target_student: studentId, answer_key: answerKey,
+            review_feedback: String(review.feedback || ""), review_correction: String(review.correction || ""), review_score: String(review.score || "")
+        });
+        if (error?.code === "P0002") throw new Error("Ответ ученика для рецензии не найден.");
         fail(error, "Не удалось сохранить рецензию преподавателя");
         return answers;
     }

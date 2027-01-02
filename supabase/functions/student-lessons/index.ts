@@ -151,9 +151,7 @@ function publicActivitySettings(type: string, settings: JsonRecord | undefined):
         "fill-blank": ["hints", "wordBank"],
         "multiple-choice": ["multipleAnswers"],
         "one-of-many": ["multipleAnswers"],
-        "order-items": ["items", "groups"],
-        "sentence-order": ["items", "groups"],
-        "true-false": ["allowNotStated", "explanation", "choiceLabels"],
+        "true-false": ["allowNotStated", "choiceLabels"],
         table: ["cellOptions", "hints"],
         columns: ["categories"],
         "open-answer": ["allowAttachments", "essay", "hints"],
@@ -508,9 +506,9 @@ function safeActivity(activity: Activity): Record<string, unknown> {
             return {
                 type: activity.type,
                 prompt,
-                options: answerOptions.map(({ text, media, explanation }) => ({ text, media, explanation })),
+                // Explanations are sent together with the result, not before the student answers.
+                options: answerOptions.map(({ text, media }) => ({ text, media })),
                 choicesByBlank: Array.isArray(settings?.choicesByBlank) ? settings.choicesByBlank : [],
-                explanations: settingStrings(settings, "explanations"),
                 multipleAnswers: settings?.multipleAnswers === true,
                 gradable: Boolean(activity.answer.trim()) || options.some((option) => option.correct)
             };
@@ -518,7 +516,7 @@ function safeActivity(activity: Activity): Record<string, unknown> {
         case "true-false": {
             const options = [{ value: "true", label: "true" }, { value: "false", label: "false" }];
             if (settings?.allowNotStated === true) options.push({ value: "not-stated", label: "not-stated" });
-            return { type: activity.type, prompt, content: activity.content, options, choiceLabels: settingStrings(settings, "choiceLabels").slice(0, 3), explanation: stringValue(settings?.explanation), gradable: Boolean(activity.answer.trim()) };
+            return { type: activity.type, prompt, content: activity.content, options, choiceLabels: settingStrings(settings, "choiceLabels").slice(0, 3), gradable: Boolean(activity.answer.trim()) };
         }
         case "order-items":
         case "sentence-order": {
@@ -532,7 +530,8 @@ function safeActivity(activity: Activity): Record<string, unknown> {
             const groupedItems = activity.type === "sentence-order"
                 ? groupItems(items, settings?.groups).map((item) => typeof item === "string" ? { text: item, media: "" } : item)
                 : items;
-            return { type: activity.type, prompt, items: exerciseFormat.shuffleSequence(groupedItems.map((item, sourceIndex) => ({ ...item, sourceIndex })), item => item.text), groups: settings?.groups || [], gradable: activity.answer.trim().length > 0 || groupedItems.length > 0 };
+            // Pages opened before this change compare items by the presence of sourceIndex. The real index would be the answer.
+            return { type: activity.type, prompt, items: exerciseFormat.shuffleSequence(groupedItems.map((item) => ({ ...item, sourceIndex: 0 })), item => item.text), gradable: activity.answer.trim().length > 0 || groupedItems.length > 0 };
         }
         case "match": {
             const configuredPairs = Array.isArray(settings?.pairs) ? settings.pairs.map((raw) => record(raw))
@@ -971,9 +970,10 @@ Deno.serve(async (request: Request) => {
         return jsonResponse(500, { error: "Could not load the class schedule." }, allowedOrigin);
     }
 
-    const { data: assignments, error: assignmentsError } = await admin.from("class_lesson_assignments")
+    const assignmentQuery = admin.from("class_lesson_assignments")
         .select("class_id,lesson_id,teacher_lessons(id,title,unit,activities,updated_at,note_visibility,cover_url)")
         .in("class_id", classIds);
+    const { data: assignments, error: assignmentsError } = await (action === "list" ? assignmentQuery : assignmentQuery.eq("lesson_id", lessonId));
     if (assignmentsError) {
         console.error("Could not load assigned lessons.", assignmentsError);
         return jsonResponse(500, { error: "Could not load assigned lessons." }, allowedOrigin);
@@ -1066,11 +1066,13 @@ Deno.serve(async (request: Request) => {
     const assignment = assignmentRows.find((row) => String(row.lesson.id) === lessonId && (!requestedClassId || row.classId === requestedClassId));
     if (!assignment) return jsonResponse(404, { error: "This lesson is not assigned to your classes." }, allowedOrigin);
     const allActivities = flattenActivities(assignment.lesson.activities);
-    const progress = progressByLesson.get(`${assignment.memberId}:${lessonId}`);
-    if (progress) {
-        progress.answers = canonicalProgress(allActivities, progress.answers);
-        if(activityProgressItems(allActivities).some(item=>item.activity.type==='find-error')&&!allGradableAnswersCorrect(allActivities,progress.answers))progress.completed_at=null;
-    }
+    const withCurrentAnswers = (row: ReturnType<typeof progressByLesson.get>) => {
+        if (!row) return undefined;
+        row.answers = canonicalProgress(allActivities, row.answers);
+        if(activityProgressItems(allActivities).some(item=>item.activity.type==='find-error')&&!allGradableAnswersCorrect(allActivities,row.answers))row.completed_at=null;
+        return row;
+    };
+    const progress = withCurrentAnswers(progressByLesson.get(`${assignment.memberId}:${lessonId}`));
     if (action === "load") {
         const safeLesson = {
             id: lessonId,
@@ -1111,147 +1113,131 @@ Deno.serve(async (request: Request) => {
         return jsonResponse(400, { error: "This activity does not contain separate items." }, allowedOrigin);
     }
     const response = payload.response;
-    if(action==='find-error-event'&&answerActivity.type!=='find-error')return jsonResponse(400,{error:'This action is only available for error-finding activities.'},allowedOrigin);
-    if(answerActivity.type==='find-error'){
-        const answers=publicProgress(progress?.answers),previous=answers[answerKey];
-        let state:JsonRecord;
-        try{
-            if(action==='find-error-event')state=exerciseFormat.findErrors.event(answerActivity,previous?.response,payload.errorEvent,previous);
-            else if(action==='save-draft')state=exerciseFormat.findErrors.draft(answerActivity,previous?.response,response,previous);
-            else {
-                // Old clients submit one index and correction; migrate it into the same cumulative state.
-                const legacy=exerciseFormat.findErrors.parse(response);
-                if(!legacy||legacy.index===''||legacy.index===undefined)throw Error('Choose an incorrect word first.');
-                state=exerciseFormat.findErrors.event(answerActivity,previous?.response,{id:crypto.randomUUID(),kind:'select',index:legacy.index},previous);
-                if(record(state.selected)[String(Number(legacy.index))]===true&&stringValue(legacy.correction).trim())state=exerciseFormat.findErrors.event(answerActivity,state,{id:crypto.randomUUID(),kind:'correction',index:legacy.index,value:legacy.correction});
+    type StoredProgress = NonNullable<typeof progress>;
+    // The whole set of answers is one value, so a second tab or a teacher's review may have changed it after it was read.
+    // Returns null in that case, and the answer is then applied again to the newer value.
+    const saveAnswer = async (progress: StoredProgress | undefined): Promise<Response | null> => {
+        const store = async (answers: Record<string, ProgressAnswer>, completed: boolean, result: JsonRecord): Promise<Response | null> => {
+            const now = new Date().toISOString();
+            const saved = { answers, completed_at: completed ? progress?.completed_at || now : null, updated_at: now };
+            const table = admin.from("student_lesson_progress");
+            const { data, error } = progress
+                ? await table.update(saved).eq("student_id", assignment.memberId).eq("lesson_id", lessonId).eq("updated_at", progress.updated_at).select("student_id")
+                : await table.insert({ student_id: assignment.memberId, class_id: assignment.classId, lesson_id: lessonId, ...saved }).select("student_id");
+            if (error?.code === "23505" || (!error && !data?.length)) return null;
+            if (error) {
+                console.error("Could not save the student's answer.", error);
+                return jsonResponse(500, { error: "Could not save your answer. Please try again." }, allowedOrigin);
             }
-        }catch(error){return jsonResponse(400,{error:error instanceof Error?error.message:'Invalid error-check event.'},allowedOrigin);}
-        answers[answerKey]={response:JSON.stringify(state),correct:state.complete===true,submitted_at:new Date().toISOString()};
-        const completed=allGradableAnswersCorrect(allActivities,answers);
-        const {error}=await admin.from('student_lesson_progress').upsert({student_id:assignment.memberId,class_id:assignment.classId,lesson_id:lessonId,answers,completed_at:completed?(progress?.completed_at||new Date().toISOString()):null,updated_at:new Date().toISOString()},{onConflict:'student_id,lesson_id'});
-        if(error){console.error('Could not save error-finding progress.',error);return jsonResponse(500,{error:'Could not save your progress. Please try again.'},allowedOrigin);}
-        return jsonResponse(200,{correct:state.complete===true,errorState:state,answers,completed,reviewRequired:false},allowedOrigin);
-    }
-    if (action === "save-draft") {
-        if (!acceptsAnswer(answerActivity)) return jsonResponse(400, { error: "This activity does not accept a saved answer." }, allowedOrigin);
-        if (answerActivity.type === "pronunciation-recording"
-            && !validRecordingPath(response, user.id, assignment.classId, lessonId)) {
-            return jsonResponse(400, { error: "Record your pronunciation before saving." }, allowedOrigin);
-        }
-        if(answerActivity.type==='image'){
-            try{
-                if(typeof response!=='string')throw Error('Invalid drawing');
-                const annotations=photoAnnotations.validate(response);
-                const urls=lines(answerActivity.content).map(line=>{const url=line.match(/^!\[[^\]]*\]\(([^)]+)\)$/)?.[1]||line;try{return new URL(url).href;}catch{return '';}});
-                if(Object.keys(annotations).some(url=>!urls.includes(url)))throw Error('Unknown image');
-                const template=photoAnnotations.read(answerActivity.settings?.imageAnnotations);
-                for(const [url,rawOps] of Object.entries(annotations)){
-                    const fields=new Set((template[url] as JsonRecord[]|undefined)?.filter(op=>op.type==='field').map(op=>op.id)||[]);
-                    for(const op of rawOps as JsonRecord[]){
-                        if(op.type==='field'||op.type==='field-answer'&&!fields.has(op.id))throw Error('Unknown answer field');
-                    }
-                }
-            }catch{return jsonResponse(400,{error:'Invalid drawing or drawing limit exceeded.'},allowedOrigin);}
-        }
-        const openResponse = answerActivity.type === "open-answer" ? normalizeOpenAnswerResponse(response) : null;
-        const invalidOpenResponse = answerActivity.type === "open-answer"
-            && (!openResponse || openResponse.text.length > 10000 || openResponse.attachments.some((item) => item.length > 2000));
-        if (invalidOpenResponse
-            || (answerActivity.type !== "open-answer" && answerActivity.type !== "image" && (!(typeof response === "string" || Array.isArray(response))
-                || (typeof response === "string" && response.length > 10000)
-                || (Array.isArray(response) && (response.length > 100 || response.some((item) => typeof item !== "string" || item.length > 500)))))) {
-            return jsonResponse(400, { error: "The saved answer has an invalid format." }, allowedOrigin);
-        }
-        const answers = publicProgress(progress?.answers);
-        answers[answerKey] = {
-            response: answerActivity.type === "open-answer" ? openResponse : response,
-            correct: null,
-            submitted_at: new Date().toISOString(),
-            draft: true
+            return jsonResponse(200, { ...result, answers, completed }, allowedOrigin);
         };
-        const completed = allGradableAnswersCorrect(allActivities, answers);
-        const completedAt = completed ? progress?.completed_at || new Date().toISOString() : null;
-        const { error } = await admin.from("student_lesson_progress").upsert({
-            student_id: assignment.memberId,
-            class_id: assignment.classId,
-            lesson_id: lessonId,
-            answers,
-            completed_at: completedAt,
-            updated_at: new Date().toISOString()
-        }, { onConflict: "student_id,lesson_id" });
-        if (error) {
-            console.error("Could not save the student's answer draft.", error);
-            return jsonResponse(500, { error: "Could not save your draft. Please try again." }, allowedOrigin);
+        if(action==='find-error-event'&&answerActivity.type!=='find-error')return jsonResponse(400,{error:'This action is only available for error-finding activities.'},allowedOrigin);
+        if(answerActivity.type==='find-error'){
+            const answers=publicProgress(progress?.answers),previous=answers[answerKey];
+            let state:JsonRecord;
+            try{
+                if(action==='find-error-event')state=exerciseFormat.findErrors.event(answerActivity,previous?.response,payload.errorEvent,previous);
+                else if(action==='save-draft')state=exerciseFormat.findErrors.draft(answerActivity,previous?.response,response,previous);
+                else {
+                    // Old clients submit one index and correction; migrate it into the same cumulative state.
+                    const legacy=exerciseFormat.findErrors.parse(response);
+                    if(!legacy||legacy.index===''||legacy.index===undefined)throw Error('Choose an incorrect word first.');
+                    state=exerciseFormat.findErrors.event(answerActivity,previous?.response,{id:crypto.randomUUID(),kind:'select',index:legacy.index},previous);
+                    if(record(state.selected)[String(Number(legacy.index))]===true&&stringValue(legacy.correction).trim())state=exerciseFormat.findErrors.event(answerActivity,state,{id:crypto.randomUUID(),kind:'correction',index:legacy.index,value:legacy.correction});
+                }
+            }catch(error){return jsonResponse(400,{error:error instanceof Error?error.message:'Invalid error-check event.'},allowedOrigin);}
+            answers[answerKey]={response:JSON.stringify(state),correct:state.complete===true,submitted_at:new Date().toISOString()};
+            const completed=allGradableAnswersCorrect(allActivities,answers);
+            return store(answers,completed,{correct:state.complete===true,errorState:state,reviewRequired:false});
         }
-        return jsonResponse(200, { answers, completed, ...(answerActivity.type==='image'?{photo_answer_saved:true}:{}) }, allowedOrigin);
-    }
-    if (answerActivity.type === "pronunciation-recording") {
-        if (!validRecordingPath(response, user.id, assignment.classId, lessonId)) {
-            return jsonResponse(400, { error: "Record your pronunciation before submitting." }, allowedOrigin);
+        if (action === "save-draft") {
+            if (!acceptsAnswer(answerActivity)) return jsonResponse(400, { error: "This activity does not accept a saved answer." }, allowedOrigin);
+            if (answerActivity.type === "pronunciation-recording"
+                && !validRecordingPath(response, user.id, assignment.classId, lessonId)) {
+                return jsonResponse(400, { error: "Record your pronunciation before saving." }, allowedOrigin);
+            }
+            if(answerActivity.type==='image'){
+                try{
+                    if(typeof response!=='string')throw Error('Invalid drawing');
+                    const annotations=photoAnnotations.validate(response);
+                    const urls=lines(answerActivity.content).map(line=>{const url=line.match(/^!\[[^\]]*\]\(([^)]+)\)$/)?.[1]||line;try{return new URL(url).href;}catch{return '';}});
+                    if(Object.keys(annotations).some(url=>!urls.includes(url)))throw Error('Unknown image');
+                    const template=photoAnnotations.read(answerActivity.settings?.imageAnnotations);
+                    for(const [url,rawOps] of Object.entries(annotations)){
+                        const fields=new Set((template[url] as JsonRecord[]|undefined)?.filter(op=>op.type==='field').map(op=>op.id)||[]);
+                        for(const op of rawOps as JsonRecord[]){
+                            if(op.type==='field'||op.type==='field-answer'&&!fields.has(op.id))throw Error('Unknown answer field');
+                        }
+                    }
+                }catch{return jsonResponse(400,{error:'Invalid drawing or drawing limit exceeded.'},allowedOrigin);}
+            }
+            const openResponse = answerActivity.type === "open-answer" ? normalizeOpenAnswerResponse(response) : null;
+            const invalidOpenResponse = answerActivity.type === "open-answer"
+                && (!openResponse || openResponse.text.length > 10000 || openResponse.attachments.some((item) => item.length > 2000));
+            if (invalidOpenResponse
+                || (answerActivity.type !== "open-answer" && answerActivity.type !== "image" && (!(typeof response === "string" || Array.isArray(response))
+                    || (typeof response === "string" && response.length > 10000)
+                    || (Array.isArray(response) && (response.length > 100 || response.some((item) => typeof item !== "string" || item.length > 500)))))) {
+                return jsonResponse(400, { error: "The saved answer has an invalid format." }, allowedOrigin);
+            }
+            const answers = publicProgress(progress?.answers);
+            answers[answerKey] = {
+                response: answerActivity.type === "open-answer" ? openResponse : response,
+                correct: null,
+                submitted_at: new Date().toISOString(),
+                draft: true
+            };
+            const completed = allGradableAnswersCorrect(allActivities, answers);
+            return store(answers, completed, answerActivity.type === 'image' ? { photo_answer_saved: true } : {});
         }
-        const answers = publicProgress(progress?.answers);
-        answers[answerKey] = { response, correct: null, submitted_at: new Date().toISOString() };
-        const { error } = await admin.from("student_lesson_progress").upsert({
-            student_id: assignment.memberId,
-            class_id: assignment.classId,
-            lesson_id: lessonId,
-            answers,
-            completed_at: progress?.completed_at || null,
-            updated_at: new Date().toISOString()
-        }, { onConflict: "student_id,lesson_id" });
-        if (error) {
-            console.error("Could not save the student's pronunciation recording.", error);
-            return jsonResponse(500, { error: "Could not save your recording. Please try again." }, allowedOrigin);
+        if (answerActivity.type === "pronunciation-recording") {
+            if (!validRecordingPath(response, user.id, assignment.classId, lessonId)) {
+                return jsonResponse(400, { error: "Record your pronunciation before submitting." }, allowedOrigin);
+            }
+            const answers = publicProgress(progress?.answers);
+            answers[answerKey] = { response, correct: null, submitted_at: new Date().toISOString() };
+            return store(answers, Boolean(progress?.completed_at), { correct: null, reviewRequired: true });
         }
-        return jsonResponse(200, { correct: null, reviewRequired: true, answers, completed: Boolean(progress?.completed_at) }, allowedOrigin);
-    }
-    if (answerActivity.type === "open-answer") {
-        const writtenResponse = normalizeOpenAnswerResponse(response);
-        if (!writtenResponse || (!writtenResponse.text && !writtenResponse.attachments.length) || writtenResponse.text.length > 10000 || writtenResponse.attachments.some((item) => item.length > 2000)) {
-            return jsonResponse(400, { error: "Enter an answer of up to 10,000 characters." }, allowedOrigin);
+        if (answerActivity.type === "open-answer") {
+            const writtenResponse = normalizeOpenAnswerResponse(response);
+            if (!writtenResponse || (!writtenResponse.text && !writtenResponse.attachments.length) || writtenResponse.text.length > 10000 || writtenResponse.attachments.some((item) => item.length > 2000)) {
+                return jsonResponse(400, { error: "Enter an answer of up to 10,000 characters." }, allowedOrigin);
+            }
+            const answers = publicProgress(progress?.answers);
+            answers[answerKey] = { response: writtenResponse, correct: null, submitted_at: new Date().toISOString() };
+            return store(answers, Boolean(progress?.completed_at), { correct: null, reviewRequired: true });
         }
-        const answers = publicProgress(progress?.answers);
-        answers[answerKey] = { response: writtenResponse, correct: null, submitted_at: new Date().toISOString() };
-        const { error } = await admin.from("student_lesson_progress").upsert({
-            student_id: assignment.memberId,
-            class_id: assignment.classId,
-            lesson_id: lessonId,
-            answers,
-            completed_at: progress?.completed_at || null,
-            updated_at: new Date().toISOString()
-        }, { onConflict: "student_id,lesson_id" });
-        if (error) {
-            console.error("Could not save the student's written answer.", error);
-            return jsonResponse(500, { error: "Could not save your answer. Please try again." }, allowedOrigin);
-        }
-        return jsonResponse(200, { correct: null, reviewRequired: true, answers, completed: Boolean(progress?.completed_at) }, allowedOrigin);
-    }
 
-    if (!(typeof response === "string" || Array.isArray(response))
-        || (typeof response === "string" && response.length > 10000)
-        || (Array.isArray(response) && (response.length > 100 || response.some((item) => typeof item !== "string" || item.length > 500)))) {
-        return jsonResponse(400, { error: "The submitted answer has an invalid format." }, allowedOrigin);
+        if (!(typeof response === "string" || Array.isArray(response))
+            || (typeof response === "string" && response.length > 10000)
+            || (Array.isArray(response) && (response.length > 100 || response.some((item) => typeof item !== "string" || item.length > 500)))) {
+            return jsonResponse(400, { error: "The submitted answer has an invalid format." }, allowedOrigin);
+        }
+        const correct = isCorrect(answerActivity, response);
+        const matchResults = matchingResults(answerActivity, response);
+        const blankResults = answerActivity.type === "fill-blank"
+            ? fillBlanks.check(answerActivity.content, answerActivity.answer, (answerActivity as Activity & {settings?: unknown}).settings, response)
+            : answerActivity.type==='table'?lessonTable.checkResults(answerActivity.content,answerActivity.answer,answerActivity.settings,response):undefined;
+        const feedback = answerFeedback(answerActivity, response);
+        const answers = publicProgress(progress?.answers);
+        answers[answerKey] = { response, correct, ...(matchResults ? {matchResults} : {}), ...(blankResults ? {blankResults} : {}), submitted_at: new Date().toISOString(), ...(feedback ? { feedback } : {}) };
+        const completed = allGradableAnswersCorrect(allActivities, answers);
+        return store(answers, completed, { correct, matchResults, blankResults, feedback, reviewRequired: false });
+    };
+
+    let latest = progress;
+    for (let attempt = 0; attempt < 6; attempt++) {
+        if (attempt) {
+            await new Promise((resolve) => setTimeout(resolve, 40 * attempt * Math.random()));
+            const { data, error } = await admin.from("student_lesson_progress")
+                .select("student_id,class_id,lesson_id,answers,completed_at,updated_at")
+                .eq("student_id", assignment.memberId).eq("lesson_id", lessonId).maybeSingle();
+            if (error) break;
+            latest = withCurrentAnswers(data || undefined);
+        }
+        const saved = await saveAnswer(latest);
+        if (saved) return saved;
     }
-    const correct = isCorrect(answerActivity, response);
-    const matchResults = matchingResults(answerActivity, response);
-    const blankResults = answerActivity.type === "fill-blank"
-        ? fillBlanks.check(answerActivity.content, answerActivity.answer, (answerActivity as Activity & {settings?: unknown}).settings, response)
-        : answerActivity.type==='table'?lessonTable.checkResults(answerActivity.content,answerActivity.answer,answerActivity.settings,response):undefined;
-    const feedback = answerFeedback(answerActivity, response);
-    const answers = publicProgress(progress?.answers);
-    answers[answerKey] = { response, correct, ...(matchResults ? {matchResults} : {}), ...(blankResults ? {blankResults} : {}), submitted_at: new Date().toISOString(), ...(feedback ? { feedback } : {}) };
-    const completed = allGradableAnswersCorrect(allActivities, answers);
-    const { error: saveError } = await admin.from("student_lesson_progress").upsert({
-        student_id: assignment.memberId,
-        class_id: assignment.classId,
-        lesson_id: lessonId,
-        answers,
-        completed_at: completed ? new Date().toISOString() : null,
-        updated_at: new Date().toISOString()
-    }, { onConflict: "student_id,lesson_id" });
-    if (saveError) {
-        console.error("Could not save student progress.", saveError);
-        return jsonResponse(500, { error: "Could not save your progress. Please try again." }, allowedOrigin);
-    }
-    return jsonResponse(200, { correct, matchResults, blankResults, feedback, reviewRequired: false, answers, completed }, allowedOrigin);
+    console.error("Could not save the student's answer: it kept changing or could not be read again.");
+    return jsonResponse(500, { error: "Could not save your answer. Please try again." }, allowedOrigin);
 });

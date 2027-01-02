@@ -711,10 +711,11 @@
             : saved?.correct === true ? text("correct")
                 : saved?.correct === false ? text("incorrect")
                     : saved?.correct === null ? text("submitted") : "";
+        const review = teacherReviewMarkup(saved);
         const isQuestion = Number.isInteger(questionIndex);
         const canSubmit = activity.type!=="find-error" && Boolean(activity.gradable || activity.reviewRequired);
         const feedbackMarkup = canSubmit || activity.type === "flashcards" || interactivePhoto || savedPhoto
-            ? `<p class="student-answer-feedback ${!incompleteResponse && saved?.correct === true ? "is-correct" : !incompleteResponse && saved?.correct === false ? "is-incorrect" : ""}" data-answer-feedback aria-live="polite">${escapeHtml([feedback, saved?.feedback].filter(Boolean).join(" "))}</p>`
+            ? `<p class="student-answer-feedback ${!incompleteResponse && saved?.correct === true ? "is-correct" : !incompleteResponse && saved?.correct === false ? "is-incorrect" : ""}" data-answer-feedback aria-live="polite">${escapeHtml(review ? "" : [feedback, saved?.feedback].filter(Boolean).join(" "))}</p>${review}`
             : "";
         const photoRetry = interactivePhoto ? `<button type="button" class="button secondary small" data-retry-answer-save data-photo-retry-save ${photoPending&&saveState==='error'?'':'hidden'}>${escapeHtml(text('retrySave'))}</button>` : '';
         const recordingSubmit = activity.type === "pronunciation-recording"
@@ -730,6 +731,20 @@
         const hideTitle = !isQuestion && (activity.type === "image" ? !window.SlovaActivityUI.photoTitle(activity) : activity.type === "link-button" && !activity.prompt);
         const title = activity.prompt || (isQuestion ? questionItemLabel(questionIndex) : text("activity"));
         return `<article class="student-activity" data-activity-index="${index}" ${questionAttributes} data-activity-type="${escapeHtml(activity.type)}"><span class="student-activity-number">${itemNumber}</span><div class="student-activity-main">${hideTitle ? "" : `<h3>${escapeHtml(title)}</h3>`}${!isQuestion ? window.SlovaActivityUI.renderMetadata(activity) : ""}${isQuestion ? feedbackMarkup : ""}${body}${submitMarkup}</div></article>`;
+    }
+
+    function teacherReviewMarkup(saved) {
+        const { teacher_feedback: comment, teacher_correction: correction, teacher_score: score } = saved || {};
+        if (!comment && !correction && !score) return "";
+        const labels = SlovaI18n.locales({
+            ua: { title: "Відповідь перевірено", correction: "Виправлення", score: "Оцінка" },
+            ru: { title: "Ответ проверен", correction: "Исправление", score: "Оценка" },
+            en: { title: "Answer reviewed", correction: "Correction", score: "Score" },
+            sk: { title: "Odpoveď skontrolovaná", correction: "Oprava", score: "Hodnotenie" },
+            kk: { title: "Жауап тексерілді", correction: "Түзету", score: "Баға" }
+        })[language];
+        const lines = (value) => escapeHtml(value).replace(/\n/g, "<br>");
+        return `<div class="student-teacher-review"><strong>${labels.title}</strong>${score ? `<p><b>${labels.score}:</b> ${lines(score)}</p>` : ""}${comment ? `<p>${lines(comment)}</p>` : ""}${correction ? `<p><b>${labels.correction}:</b> ${lines(correction)}</p>` : ""}</div>`;
     }
 
     function renderLessonDetail(lesson) {
@@ -1159,6 +1174,8 @@
             input.classList.toggle("blank-incorrect", checked === false);
             input.setAttribute("aria-invalid", String(checked === false));
         });
+        // The comment belonged to the previous answer.
+        element.querySelector(".student-teacher-review")?.remove();
         const feedback = element.querySelector("[data-answer-feedback]");
         const fresh = [...element.querySelectorAll("[data-blank-answer], [data-table-answer]")].filter((input, index) => !checkedBefore[index]);
         window.SlovaMotion?.correct(fresh.filter((input) => input.classList.contains("blank-correct")));

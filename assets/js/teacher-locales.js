@@ -118,19 +118,19 @@ Object.assign(translations.en, {
     "toast.studentListError": "Could not load the student list:"
 });
 Object.assign(translations.ua, {
-    "welcome.database": "✓ Дані синхронізуються з Supabase",
+    "welcome.database": "✓ Зміни зберігаються автоматично",
     "toast.databaseLoadError": "Не вдалося завантажити дані з бази:",
     "toast.staffLoadError": "Не вдалося завантажити список викладачів:",
     "toast.databaseSaveError": "Не вдалося зберегти дані в базі:"
 });
 Object.assign(translations.ru, {
-    "welcome.database": "✓ Данные синхронизируются с Supabase",
+    "welcome.database": "✓ Изменения сохраняются автоматически",
     "toast.databaseLoadError": "Не удалось загрузить данные из базы:",
     "toast.staffLoadError": "Не удалось загрузить список преподавателей:",
     "toast.databaseSaveError": "Не удалось сохранить данные в базе:"
 });
 Object.assign(translations.en, {
-    "welcome.database": "✓ Data syncs with Supabase",
+    "welcome.database": "✓ Changes are saved automatically",
     "toast.databaseLoadError": "Could not load data from the database:",
     "toast.staffLoadError": "Could not load the teacher list:",
     "toast.databaseSaveError": "Could not save data to the database:"
@@ -395,7 +395,7 @@ const staffLabels = SlovaI18n.locales({
         save: "Зберегти права", edit: "Змінити права", remove: "Зняти право редактора", removeConfirm: "Зняти право редагувати уроки у {email}?",
         memberRole: "Викладач", noPermission: "Виберіть хоча б одне право.", noEditor: "Без права редагувати уроки",
         added: "Викладача додано до кабінету. Якщо в нього ще немає акаунта, надіслано лист-запрошення.", updated: "Права доступу оновлено.",
-        removed: "Доступ викладача відкликано.", error: "Не вдалося змінити доступ:"
+        removed: "Право редагувати уроки знято.", error: "Не вдалося змінити доступ:"
     },
     ru: {
         nav: "Учителя", title: "Учителя", description: "Учителя управляют своими классами и учениками. Право редактировать общие уроки можно выдать отдельно.",
@@ -408,7 +408,7 @@ const staffLabels = SlovaI18n.locales({
         save: "Сохранить права", edit: "Изменить права", remove: "Снять права редактора", removeConfirm: "Снять право редактировать уроки у {email}?",
         memberRole: "Учитель", noPermission: "Выберите хотя бы одно право.", noEditor: "Без права редактировать уроки",
         added: "Учитель добавлен в кабинет. Если у него ещё нет аккаунта, отправлено приглашение.", updated: "Права доступа обновлены.",
-        removed: "Доступ учителя отозван.", error: "Не удалось изменить доступ:"
+        removed: "Право редактировать уроки снято.", error: "Не удалось изменить доступ:"
     },
     en: {
         nav: "Teachers", title: "Teachers", description: "Teachers manage their own classes and students. Permission to edit shared lessons is optional.",
@@ -421,7 +421,7 @@ const staffLabels = SlovaI18n.locales({
         save: "Save access", edit: "Edit access", remove: "Remove editor access", removeConfirm: "Remove lesson-editing access for {email}?",
         memberRole: "Teacher", noPermission: "Select at least one permission.", noEditor: "Cannot edit lessons",
         added: "Teacher added to the workspace. An invitation email was sent if they did not already have an account.", updated: "Permissions updated.",
-        removed: "Teacher access removed.", error: "Could not update access:"
+        removed: "Lesson-editing access removed.", error: "Could not update access:"
     }
 });
 

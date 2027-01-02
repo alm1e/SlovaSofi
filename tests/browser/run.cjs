@@ -4,7 +4,8 @@ const root=path.resolve(__dirname,'../..'),out=path.join(root,'artifacts/private
 fs.mkdirSync(out,{recursive:true});
 for(const [name,width,height] of [['wide',1200,600],['tall',600,1200]])fs.writeFileSync(path.join(out,name+'.svg'),`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#f4d35e"/><circle cx="100" cy="100" r="60" fill="#168653"/></svg>`);
 const read=name=>fs.readFileSync(path.join(root,name),'utf8'),write=(name,text)=>fs.writeFileSync(path.join(out,name),text),url=name=>pathToFileURL(path.join(out,name)).href;
-function isolate(name){return read(name).replace(/<script src="[^"]*(?:supabase|teacher-data)[^"]*"><\/script>/g,'').replaceAll('href="assets/',`href="${pathToFileURL(root).href}/assets/`).replaceAll('src="assets/',`src="${pathToFileURL(root).href}/assets/`);}
+// Test copies contain inline scripts, which the real pages forbid.
+function isolate(name){return read(name).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/,'').replace(/<script src="[^"]*(?:supabase|teacher-data)[^"]*"><\/script>/g,'').replaceAll('href="assets/',`href="${pathToFileURL(root).href}/assets/`).replaceAll('src="assets/',`src="${pathToFileURL(root).href}/assets/`);}
 let teacher=read('assets/js/teacher.js');
 const teacherStart='loadCurrentUser().catch((error) => {\n    console.error("Failed to load current user:", error);\n});';
 if(!teacher.includes(teacherStart))throw Error('Teacher startup changed');

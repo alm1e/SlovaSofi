@@ -23,12 +23,12 @@ const migrationPath = process.argv[3] || path.join(root,'supabase/migrations/202
  grant select,insert,update,delete on storage.objects to authenticated;
  create function storage.foldername(text) returns text[] language sql immutable as $$ select string_to_array($1,'/') $$;
  insert into auth.users(id,email) values
- ('00000000-0000-4000-8000-000000000001','akhumanoid@gmail.com'),
- ('00000000-0000-4000-8000-000000000002','vikishim11@gmail.com'),
+ ('00000000-0000-4000-8000-000000000001','administrator@example.com'),
+ ('00000000-0000-4000-8000-000000000002','lesson-editor@example.com'),
  ('00000000-0000-4000-8000-000000000003','teacher2@example.test'),
  ('00000000-0000-4000-8000-000000000004','director@example.test'),
  ('00000000-0000-4000-8000-000000000005','student@example.test');
- insert into profiles(id,role) select id,case when email='akhumanoid@gmail.com' then 'admin' when email='student@example.test' then 'student' else 'teacher' end from auth.users;
+ insert into profiles(id,role) select id,case when email='administrator@example.com' then 'admin' when email='student@example.test' then 'student' else 'teacher' end from auth.users;
  `);
  const names = ['20261014_teacher_workspace.sql','20261015_student_invites.sql','20261016_teacher_workspace_members.sql','20261017_remove_legacy_teacher_materials.sql','20261018_teacher_roles_and_isolation.sql','20261019_teacher_student_directory.sql','20261021_lock_student_direct_access.sql','20261022_revoke_anon_teacher_workspace_rpc_execute.sql','20261023_teacher_role_rls_and_fk_indexes.sql','20261024_calendar_events.sql','20261027_lesson_images_storage.sql','20261028_lesson_media_storage.sql','20261029_student_pronunciation_recordings.sql','20261031_workspace_editors_reset_lesson_progress.sql','20261103_lesson_categories.sql','20261104_delete_lesson_category.sql'];
  for (const name of names) await db.exec(fs.readFileSync(path.join(root,'supabase/migrations',name),'utf8'));

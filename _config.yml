@@ -1,0 +1,9 @@
+# GitHub Pages publishes only the website itself. Everything below stays in the
+# repository but is not served at https://alm1e.github.io/SlovaSofi/.
+exclude:
+  - README.md
+  - docs/
+  - supabase/
+  - tests/
+  - tools/
+  - artifacts/

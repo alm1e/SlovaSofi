@@ -146,7 +146,7 @@
 
     const escapeNote = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
     const noteInline = (value) => escapeNote(value)
-        .replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/gi, '<img src="$2" alt="$1" loading="lazy">')
+        .replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/gi, '<img class="text-image" src="$2" alt="$1" loading="lazy">')
         .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
         .replace(/\[color=(#[\da-f]{3,8})\]([\s\S]+?)\[\/color\]/gi, '<span style="color:$1">$2</span>')
         .replace(/\[size=(12|14|16|18|20|24|28|32|36)\]([\s\S]+?)\[\/size\]/gi, '<span style="font-size:$1px">$2</span>')
@@ -301,10 +301,12 @@
     function textCounter(value, language) {
         return `<p class="lesson-text-counter" data-text-counter data-language="${escapeNote(language)}">${countText(value, language)}</p>`;
     }
+    function updateCounter(field) {
+        const counter = field.parentElement?.querySelector('[data-text-counter]');
+        if (counter) counter.textContent = countText(field.value, counter.dataset.language);
+    }
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('input', event => {
-        if (!event.target.matches?.('[data-open-answer]')) return;
-        const counter = event.target.parentElement?.querySelector('[data-text-counter]');
-        if (counter) counter.textContent = countText(event.target.value, counter.dataset.language);
+        if (event.target.matches?.('[data-open-answer]')) updateCounter(event.target);
     });
-    window.SlovaActivityUI = { photoTitle, photoFrame, renderLinkButton, countText, textCounter, enhancePairing, renderNote, renderRichText, renderBlankText, renderMetadata };
+    window.SlovaActivityUI = { photoTitle, photoFrame, renderLinkButton, countText, textCounter, updateCounter, enhancePairing, renderNote, renderRichText, renderBlankText, renderMetadata };
 })();

@@ -28,7 +28,7 @@
 
 ## Проверки
 
-JavaScript: `node --test assets/js/class-scope.test.js assets/js/teacher-data.test.js assets/js/teacher-data-reset.test.js assets/js/security.test.js assets/js/teacher-workspace.test.js`.
+JavaScript: `node --test tests/unit/class-scope.test.js tests/unit/teacher-data.test.js tests/unit/teacher-data-reset.test.js tests/unit/security.test.js tests/unit/teacher-workspace.test.js`.
 
 Полная проверка SQL выполняется в изолированном PostgreSQL PGlite, без подключения к Supabase и без секретных ключей:
 

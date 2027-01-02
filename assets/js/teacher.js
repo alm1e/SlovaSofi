@@ -2090,14 +2090,23 @@ function openCategoryEditor() {
         }
     });
 }
+const studentScopeLabels = {
+    ru: { title: "Принадлежность ученика", scope: "Чей ученик", school: "Школа SlovaSofi", personal: "Личный ученик", teacher: "Преподаватель личного ученика", hint: "Личный ученик доступен администратору и выбранному преподавателю. Сначала переведите его классы в личные или уберите из школьных классов. Удалять ответы не нужно.", saved: "Принадлежность ученика сохранена", cancel: "Отмена", save: "Сохранить" },
+    ua: { title: "Належність учня", scope: "Чий учень", school: "Школа SlovaSofi", personal: "Особистий учень", teacher: "Викладач особистого учня", hint: "Особистого учня бачать адміністратор і вибраний викладач. Спочатку зробіть його класи особистими або приберіть учня зі шкільних класів. Видаляти відповіді не потрібно.", saved: "Належність учня збережено", cancel: "Скасувати", save: "Зберегти" },
+    en: { title: "Student ownership", scope: "Whose student", school: "SlovaSofi school", personal: "Private student", teacher: "Teacher of the private student", hint: "The administrator and the selected teacher can see a private student. First make the student’s classes private or remove the student from school classes. There is no need to delete answers.", saved: "Student ownership saved", cancel: "Cancel", save: "Save" },
+    sk: { title: "Príslušnosť študenta", scope: "Čí je študent", school: "Škola SlovaSofi", personal: "Súkromný študent", teacher: "Učiteľ súkromného študenta", hint: "Súkromného študenta vidí administrátor a vybraný učiteľ. Najprv zmeňte jeho triedy na súkromné alebo ho odoberte zo školských tried. Odpovede netreba mazať.", saved: "Príslušnosť študenta bola uložená", cancel: "Zrušiť", save: "Uložiť" },
+    kk: { title: "Оқушының тиесілігі", scope: "Кімнің оқушысы", school: "SlovaSofi мектебі", personal: "Жеке оқушы", teacher: "Жеке оқушының мұғалімі", hint: "Жеке оқушыны әкімші мен таңдалған мұғалім көреді. Алдымен оның сыныптарын жеке етіңіз немесе оқушыны мектеп сыныптарынан шығарыңыз. Жауаптарды жоюдың қажеті жоқ.", saved: "Оқушының тиесілігі сақталды", cancel: "Бас тарту", save: "Сақтау" }
+};
+
 function openStudentScopeForm(id) {
     if (workspaceAccess.role !== "admin") return;
     const student = data.studentDirectory?.find(p => p.id === id);
     if (!student) return;
+    const label = studentScopeLabels[currentLanguage] || studentScopeLabels.en;
     const teachers = new Map(data.classes.map(c => [c.teacherId, c.teacherName]));
     for (const member of workspaceAccess.staff || []) if (["teacher","admin"].includes(member.role)) teachers.set(member.id,member.name || member.email);
     if (currentUser) teachers.set(currentUser.id, userDisplayName(currentUser));
-    openModal(`${modalHeader("Принадлежность ученика")}<form id="studentScopeForm"><div class="form-field"><label>Принадлежность<select name="scope"><option value="school">Школа SlovaSofi</option><option value="private">Личный ученик</option></select></label></div><div class="form-field"><label>Преподаватель личного ученика<select name="teacher">${[...teachers].map(([id,name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('')}</select></label></div><p class="hint">Личный ученик доступен администратору и выбранному преподавателю. Сначала переведите его классы в личные или уберите из школьных классов. Удалять ответы не нужно.</p><div class="modal-actions"><button type="button" class="button secondary" data-close>Отмена</button><button type="submit" class="button">Сохранить</button></div></form>`);
+    openModal(`${modalHeader(label.title)}<form id="studentScopeForm"><div class="form-field"><label>${label.scope}<select name="scope"><option value="school">${label.school}</option><option value="private">${label.personal}</option></select></label></div><div class="form-field"><label>${label.teacher}<select name="teacher">${[...teachers].map(([id,name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('')}</select></label></div><p class="hint">${label.hint}</p><div class="modal-actions"><button type="button" class="button secondary" data-close>${label.cancel}</button><button type="submit" class="button">${label.save}</button></div></form>`);
     const form = modalCard.querySelector('form');
     form.elements.scope.value = student.student_scope;
     if (student.private_teacher_id) form.elements.teacher.value = student.private_teacher_id;
@@ -2110,7 +2119,7 @@ function openStudentScopeForm(id) {
             const {error} = await window.supabaseClient.rpc('set_student_scope',{target_student:id,target_scope:form.elements.scope.value,target_teacher:form.elements.scope.value === 'private' ? form.elements.teacher.value : null});
             if (error) throw error;
             const workspace = await window.teacherWorkspaceApi.loadWorkspace(window.supabaseClient,currentUser.id); data = workspace.data;
-            closeModal(); render(); showToast('Принадлежность ученика сохранена');
+            closeModal(); render(); showToast(label.saved);
         } catch(error) {showToast(error.message); button.disabled=false;}
     });
 }
@@ -3296,7 +3305,7 @@ function bindLiveAnswerActions(root) {
         if (button.dataset.liveActionBound) return;
         button.dataset.liveActionBound = "true";
         button.addEventListener("click", async () => {
-        if (!hasPermission("edit_lessons") || !window.teacherWorkspaceApi?.saveLessonAnswerReview || !window.supabaseClient) return;
+        if (!window.teacherWorkspaceApi?.saveLessonAnswerReview || !window.supabaseClient) return;
         const panel = button.closest(".live-answer-review");
         const answerKey = button.dataset.reviewAnswerKey;
         const classId = button.dataset.reviewClassId;
@@ -3388,7 +3397,10 @@ function syncLiveExerciseFields(panel, activity, answer) {
         input.disabled = true;
     });
     const open = card.querySelector("[data-open-answer]");
-    if (open) write(open, typeof response?.text === "string" ? response.text : values[0] || "");
+    if (open) {
+        write(open, typeof response?.text === "string" ? response.text : values[0] || "");
+        window.SlovaActivityUI.updateCounter(open);
+    }
     const board = card.querySelector("[data-pair-board]");
     if (board) {
         board.querySelectorAll("[data-pair-row] select").forEach((select, index) => {
@@ -3850,13 +3862,13 @@ function renderLiveAnswerPanel(student, activity, progressIndex, questionId = nu
         : projectAnswer ? `<span class="live-answer-status">${lessonSectionText("liveWait")}</span>` : "";
     const name = student?.name || lessonSectionText("liveNoStudents");
     const answerTone = answer && !answer.draft ? (answer.correct === true ? "is-correct" : answer.correct === false ? "is-incorrect" : "") : "";
-    const reviewForm = ["open-answer", "pronunciation-recording"].includes(activity.type) && reviewContext?.lessonId && reviewContext?.classId && student?.id && hasPermission("edit_lessons")
+    const reviewForm = ["open-answer", "pronunciation-recording"].includes(activity.type) && reviewContext?.lessonId && reviewContext?.classId && student?.id && answer
         ? `<details class="live-answer-review" data-review-student="${escapeHtml(student.id)}"><summary>${liveReviewText("title")}</summary>
             <div class="form-field"><label>${liveReviewText("feedback")}</label><textarea data-live-review-feedback rows="2">${escapeHtml(answer?.teacher_feedback || "")}</textarea></div>
             <div class="form-field"><label>${liveReviewText("correction")}</label><textarea data-live-review-correction rows="2">${escapeHtml(answer?.teacher_correction || "")}</textarea></div>
             <div class="form-field"><label>${liveReviewText("score")}</label><input data-live-review-score value="${escapeHtml(answer?.teacher_score || "")}" maxlength="50"></div>
             <button type="button" class="button secondary small" data-save-live-review
-                data-review-answer-key="${escapeHtml(answerKey)}"
+                data-review-answer-key="${escapeHtml(Object.keys(answers).find(saved => answers[saved] === answer) || answerKey)}"
                 data-review-class-id="${escapeHtml(reviewContext.classId)}"
                 data-review-lesson-id="${escapeHtml(reviewContext.lessonId)}"
                 data-review-student-id="${escapeHtml(student.id)}">${liveReviewText("save")}</button>

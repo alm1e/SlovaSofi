@@ -7,11 +7,11 @@
 | Папка | Содержимое |
 | --- | --- |
 | `*.html` | Страницы сайта |
-| `assets/js`, `assets/css`, `assets/images` | Код, стили и картинки. Тесты лежат рядом с кодом: `*.test.js` |
+| `assets/js`, `assets/css`, `assets/images` | Код, стили и картинки. |
 | `supabase` | Миграции базы, серверные функции и SQL-проверки |
-| `tests` | Проверки в браузере и очистки фотографий |
+| `tests` | `unit`: быстрые проверки кода, `browser`: проверки в браузере, `cleanup`: очистка фотографий |
 | `tools` | Переводы, аудит уроков, резервные копии |
-| `docs` | Инструкции, [список](docs/README.md). Старые отчёты: `docs/archive` |
+| `docs` | Инструкции, [список](docs/README.md). |
 | `artifacts` | Временные файлы и личные копии, в Git не попадают |
 
 Тексты кабинетов на всех языках: `teacher-locales.js` и `student-locales.js`. Словацкий и казахский переводы: `locales.js`, см. [tools/README.md](tools/README.md).
@@ -19,17 +19,19 @@
 ## Проверка
 
 ```sh
-node --test assets/js/*.test.js tests/cleanup/*.test.cjs tools/backups/*.test.cjs
+node --test tests/unit/*.test.js tests/cleanup/*.test.cjs tools/backups/*.test.cjs
 node tests/browser/run.cjs
 ```
 
 ## Публикация
 
-GitHub Pages обновляет только страницы. Функция `student-lessons` использует четыре файла из `assets/js`: `table.js`, `fill-blanks.js`, `exercise-format.js`, `photo-annotations.js`. После изменения любого из них или самой функции её нужно опубликовать отдельно, иначе сайт и сервер разойдутся:
+GitHub Pages обновляет только страницы; служебные папки на сайт не попадают (`_config.yml`). Функция `student-lessons` использует четыре файла из `assets/js`: `table.js`, `fill-blanks.js`, `exercise-format.js`, `photo-annotations.js`. После изменения любого из них или самой функции её нужно опубликовать отдельно, иначе сайт и сервер разойдутся:
 
 ```sh
 supabase functions deploy student-lessons --project-ref vvrxhiextryjnzpxvals --use-api
 ```
+
+Новый внешний скрипт нужно добавить в `Content-Security-Policy` страницы, иначе браузер его не запустит. Скрипты внутри страницы запрещены, весь код лежит в `assets/js`.
 
 ## Правила
 

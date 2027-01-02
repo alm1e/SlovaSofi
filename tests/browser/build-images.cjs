@@ -11,6 +11,7 @@ if (!teacher.includes(startup)) throw Error('Update QA isolation: teacher startu
 teacher = teacher.replace(startup, '') + '\n' + fs.readFileSync(path.join(__dirname, 'teacher-fixture.js'), 'utf8');
 fs.writeFileSync(path.join(output, 'teacher-fixture.js'), teacher);
 let html = fs.readFileSync(path.join(root, 'teacher.html'), 'utf8')
+    .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
     .replace(/<script src="[^"]*(?:supabase|teacher-data)[^"]*"><\/script>/g, '')
     .replace('src="assets/js/teacher.js"', 'src="teacher-fixture.js"')
     .replaceAll('src="assets/', `src="${pathToFileURL(root).href}/assets/`)

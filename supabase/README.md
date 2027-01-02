@@ -37,7 +37,7 @@ actually ran before pushing. Do not delete migration-history rows or mark migrat
 as applied blindly: that can skip the calendar schema or other required changes.
 Use `supabase migration list` to compare local and remote versions.
 
-The role and class-isolation migration makes `akhumanoid@gmail.com` the platform administrator and grants `vikishim11@gmail.com` permission to edit the shared lesson library. Teachers only see and manage their own classes and students; all teachers can view and assign shared lessons, while only the administrator and designated lesson editors can change lesson content.
+The role and class-isolation migration makes one account the platform administrator and gives one teacher permission to edit the shared lesson library; replace the two `example.com` addresses in it before running it on a new database. Teachers only see and manage their own classes and students; all teachers can view and assign shared lessons, while only the administrator and designated lesson editors can change lesson content.
 
 Set the `APP_URL` function secret to the deployed site's origin (for example, `https://example.com`). The Edge Functions also require the standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` secrets. The service-role key must remain server-side and must never be added to the browser application.
 
@@ -54,5 +54,7 @@ The calendar migrations add free in-app class scheduling with optional lesson li
 `20261225120000_calendar_invitations.sql` adds single cancelled days and the "e-mail it to the teacher" choice, and limits planning to staff who may edit lessons. Apply it before deploying `student-lessons`, `calendar-invite` and the site, because all three read its columns. `calendar-invite` sends the session to its teacher as a calendar invitation through the school's Gmail. It needs two secrets: `SMTP_USER` (the school's address) and `SMTP_PASSWORD` (a Google app password). Without them sessions are saved and the page says that no e-mail was sent. Check the access rules with `supabase/tests/calendar-access.sql`.
 
 `20261226090000_student_invites.sql` adds one-time registration links and hides students of personal classes from the director. Apply it before deploying `invite-student`, `student-join` and the site. `student-join` is public (`--no-verify-jwt`), because a new student has no account yet; the one-time link is the key, only its hash is stored, and it works for 14 days. Check the access rules with `supabase/tests/student-invites.sql`.
+
+`20270102120000_answer_review_and_archive.sql` adds `review_lesson_answer`, which saves a teacher's review of one answer, and closes homework and recordings of archived classes. Apply it before the site, or saving a review shows an error. `supabase/tests/attack-matrix.sql` tries to reach other people's data in every known way and rolls everything back; each line must say OK.
 
 The lesson-media migration creates public playback storage for teacher-uploaded audio and video files (up to 50 MB); only users allowed to edit lessons can upload to it. Apply the migration with `supabase db push` before using the media upload controls.

@@ -227,7 +227,11 @@ window.qaRunLessonImprovements=async function(){
    reset({type:'open-answer',prompt:'Answer',content:'Describe your day'});switchLessonWorkspaceMode('preview');
    monitorClassId='qa-class';selectedLiveStudentId='student-0';render();
    const workspace=pageContent.querySelector('.lesson-workspace'),panel=pageContent.querySelector('[data-live-progress-index]');assert(panel,'No live answer panel');
-   const input=panel.querySelector('[data-live-review-feedback]');input.closest('details').open=true;input.value='Unsaved review';input.focus({preventScroll:true});
+   assert(!panel.querySelector('[data-live-review-feedback]'),'A review is offered before there is an answer');
+  const first=data.lessons[0].sections[0].activities[0];
+  liveProgressRows.set('student-0',{student_id:'student-0',class_id:'qa-class',lesson_id:data.lessons[0].id,answers:{[activityProgressKey(first,0)]:{response:'First words',draft:true}}});refreshLiveProgressView();
+  assert(panel.querySelector('[data-live-review-feedback]'),'The review form did not appear with the answer');
+  const input=panel.querySelector('[data-live-review-feedback]');input.closest('details').open=true;input.value='Unsaved review';input.focus({preventScroll:true});
    const audio=document.createElement('audio');panel.querySelector('[data-recording-player]').append(audio);
    const activity=data.lessons[0].sections[0].activities[0],key=activityProgressKey(activity,0);
    liveProgressRows.set('student-0',{student_id:'student-0',class_id:'qa-class',lesson_id:data.lessons[0].id,answers:{[key]:{response:'New student answer',draft:true}}});

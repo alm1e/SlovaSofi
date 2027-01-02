@@ -296,11 +296,13 @@ create policy "Admins manage all lesson progress"
     using (public.is_platform_admin())
     with check (public.is_platform_admin());
 
+-- The real addresses are not published. On a new database replace both
+-- example.com addresses below with existing accounts before running this file.
 update public.profiles as profile
 set role = 'admin'
 from auth.users as account
 where account.id = profile.id
-  and lower(account.email) = 'akhumanoid@gmail.com';
+  and lower(account.email) = 'administrator@example.com';
 
 do $$
 begin
@@ -308,19 +310,19 @@ begin
         select 1
         from auth.users as account
         join public.profiles as profile on profile.id = account.id
-        where lower(account.email) = 'akhumanoid@gmail.com'
+        where lower(account.email) = 'administrator@example.com'
           and profile.role = 'admin'
     ) then
-        raise exception 'Expected administrator profile for akhumanoid@gmail.com was not found.';
+        raise exception 'Expected administrator profile for administrator@example.com was not found.';
     end if;
     if not exists (
         select 1
         from auth.users as account
         join public.profiles as profile on profile.id = account.id
-        where lower(account.email) = 'vikishim11@gmail.com'
+        where lower(account.email) = 'lesson-editor@example.com'
           and profile.role = 'teacher'
     ) then
-        raise exception 'Expected teacher profile for vikishim11@gmail.com was not found.';
+        raise exception 'Expected teacher profile for lesson-editor@example.com was not found.';
     end if;
 end
 $$;
@@ -329,7 +331,7 @@ insert into public.teacher_lesson_editors (user_id)
 select account.id
 from auth.users as account
 join public.profiles as profile on profile.id = account.id
-where lower(account.email) = 'vikishim11@gmail.com'
+where lower(account.email) = 'lesson-editor@example.com'
   and profile.role = 'teacher'
 on conflict (user_id) do nothing;
 

@@ -154,49 +154,8 @@ body {
 }
 
 /* 4. Карточки цен (Ящички) */
-.price-card {
-    border: 1px solid var(--sage-line);
-    border-radius: 20px;
-    padding: 20px;
-    background-color: var(--light-white); 
-    color: var(--sage-deep) !important;
-    box-shadow: 0 8px 24px rgba(31, 70, 52, 0.07);
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-    
-    display: flex;
-    flex-direction: column;
-    height: 100%; 
-    
-    position: relative; 
-    overflow: hidden;
-}
-
-
-.price-card:hover {
-    transform: translateY(-5px);
-    border-color: #C6D9C8;
-    box-shadow: 0 16px 34px rgba(31, 70, 52, 0.13);
-}
-
-.card-body {
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1; 
-    padding: 0;   
-}
 
 /* Зеленая рамка для HIT */
-
-.price-tag {
-    font-size: 2.5rem;
-    font-weight: 800;
-    margin: 10px 0 20px 0;
-}
-
-.price-tag span {
-    font-size: 1rem;
-    color: #636e72;
-}
 
 .btn-card-green-cta {
     background: linear-gradient(135deg, #21a873, #168653 58%, #116d50) !important;
@@ -217,24 +176,6 @@ body {
     box-shadow: 0 8px 18px rgba(31, 70, 52, 0.18);
 }
 
-.features-list {
-    list-style: none;
-    padding: 0;
-    margin-bottom: 30px;
-    text-align: left;
-    flex-grow: 1; 
-}
-.features-list li {
-    margin-bottom: 10px;
-    display: flex;
-    align-items: flex-start;
-}
-.features-list li::before {
-    content: "✓";
-    font-weight: bold;
-    margin-right: 10px;
-    color: var(--primary-green);
-}
 
 .footer {
     padding: 40px 0;
@@ -252,12 +193,6 @@ body {
     color: var(--sage-accent);
 }
 
-.badge-hit-svg {
-    position: absolute; 
-    top: 0;             
-    right: 0;           
-    z-index: 10;        
-}
 
 /* Контейнер для кнопок */
 .lang-switcher {
@@ -294,8 +229,6 @@ body {
 }
 
 #home, #prices, #teachers { scroll-margin-top: 85px; }
-.price-card:not(.free-trial-wide) > .card-body { display: flex; flex-direction: column; min-width: 0; }
-.price-card:not(.free-trial-wide) > .card-body > a { margin-top: auto; }
 /* Стиль для активной кнопки (выбранный язык) */
 .btn-lang-item.active {
     background-color: var(--primary-green);
@@ -305,15 +238,7 @@ body {
 .btn-lang-item:hover:not(.active) {
     background-color: #e2e2e2;
 }
-.free-trial-wide {
-    background-color: #ffffff;
-    border: 2px solid var(--primary-green) !important;
-    border-radius: 20px !important;
-}
-@media (max-width: 767.98px) {
-    .free-trial-wide .card-body { display: block; }
-    .free-trial-wide .btn { width: 100%; }
-}
+
 
 #teachers {
     padding-top: 76px !important;
@@ -797,21 +722,14 @@ html {
 :root[data-theme="dark"] .logo-s,
 :root[data-theme="dark"] .logo-text-stack { color: #dce8eb !important; }
 :root[data-theme="dark"] .nav-link:hover { color: #54e29b !important; }
-:root[data-theme="dark"] .price-card,
-:root[data-theme="dark"] .teacher-card,
-:root[data-theme="dark"] .free-trial-wide {
+:root[data-theme="dark"] .teacher-card {
     border-color: #283b42 !important;
     background: linear-gradient(145deg, #17252b, #131f24) !important;
     color: #e7eff1 !important;
     box-shadow: 0 12px 30px #06101466 !important;
 }
-:root[data-theme="dark"] .price-card:hover,
 :root[data-theme="dark"] .teacher-card:hover { border-color: #35725a !important; }
-:root[data-theme="dark"] .price-card h2,
-:root[data-theme="dark"] .price-card h3,
 :root[data-theme="dark"] .teacher-card h3,
-:root[data-theme="dark"] .price-tag,
-:root[data-theme="dark"] .price-tag span,
 :root[data-theme="dark"] #teachers h2,
 :root[data-theme="dark"] #prices h2 { color: #edf3f4 !important; }
 :root[data-theme="dark"] #prices p,
@@ -835,10 +753,8 @@ html {
     color: #fff !important;
 }
 :root[data-theme="dark"] .btn-card-green-cta:hover { background: linear-gradient(135deg, #30b982, #168b67 58%, #14775f) !important; }
-:root[data-theme="dark"] .text-success,
-:root[data-theme="dark"] .price-card .text-success { color: #54e29b !important; }
-:root:not([data-theme="dark"]) .text-success,
-:root:not([data-theme="dark"]) .price-card .text-success { color: #168653 !important; }
+:root[data-theme="dark"] .text-success { color: #54e29b !important; }
+:root:not([data-theme="dark"]) .text-success { color: #168653 !important; }
 :root[data-theme="dark"] .lang-switcher,
 :root[data-theme="dark"] .auth-controls > .lang-switcher {
     border: 1px solid #28383f;
@@ -923,9 +839,6 @@ html {
     .custom-nav .logo-lova,
     .custom-nav .logo-sofi { font-size: 1.12rem; }
     .custom-nav .logo-sub { font-size: 0.4rem; }
-    #prices .free-trial-wide .card-body { padding: 1.25rem !important; }
-    .price-card { padding: 18px; }
-    .price-tag { font-size: 2.1rem; }
     .teacher-avatar-container { width: 150px; height: 150px; }
 }
 
@@ -1021,3 +934,6 @@ html {
 .home-page { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .home-page > main { display: flex; flex: 1; }
 .home-page .hero-section { display: flex; flex: 1; align-items: center; min-width: 0; }
+
+/* Bootstrap red is too dim on the dark card. */
+:root[data-theme="dark"] .text-danger { color: #ff8f8f !important; }

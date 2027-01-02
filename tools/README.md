@@ -4,7 +4,7 @@ The shared `assets/js/locales.js` dictionary provides Slovak (`sk`) and Kazakh (
 
 Regenerate the shared file with `node --expose-internals tools/build-locales.cjs`. Only `assets/js/locales.js` is written. With `--wrap` the script also connects locale tables and adds the language choices to every page; review that diff, because some modules run without `locales.js`. Add new UI messages to the translation sources before regenerating.
 
-Run `node --test assets/js/*.test.js` to check coverage, interpolation tokens, page loading order and activity compatibility.
+Run `node --test tests/unit/*.test.js` to check coverage, interpolation tokens, page loading order and activity compatibility.
 
 Cloud backup preparation is documented in [BACKUPS_QUICK_START.md](../docs/BACKUPS_QUICK_START.md) and [BACKUPS.md](../docs/BACKUPS.md). Run `node --test tools/backups/*.test.cjs` for export, validation, failure and retention tests. Set `BACKUP_RESTIC_BINARY` to an installed restic executable to include a real encrypted local restore test. `node tools/backups/prepare.cjs` creates a credential-free setup package for a separate private automation repository. No backup schedule is enabled by these local files alone.
 

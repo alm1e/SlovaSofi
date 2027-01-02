@@ -89,10 +89,6 @@
 .student-platform .student-auth-brand { margin-bottom: 44px; }
 .student-platform .student-auth-card > .eyebrow { display: flex; width: max-content; margin-bottom: 12px; }
 .student-platform .student-auth-card > p { color: var(--muted); }
-.student-platform .student-form { display: grid; gap: 12px; max-width: 420px; margin-top: 24px; }
-.student-platform .student-form label { font-size: 13px; font-weight: 700; }
-.student-platform .student-form input { min-height: 43px; border: 1px solid #d9e4d9; border-radius: 9px; padding: 9px 12px; }
-.student-platform .student-form input:focus { outline: 0; border-color: #6b9d78; box-shadow: 0 0 0 3px #34724d1c; }
 .student-platform .student-message-card { border: 1px solid var(--line); border-radius: 17px; padding: 25px; background: #fff; }
 .student-platform .student-message-card h1 { font-size: 22px; }
 .student-platform .student-error { color: #a33e35; overflow-wrap: anywhere; }
@@ -120,9 +116,7 @@
 .student-platform .student-answer-option:has(input:checked) { border-color: #6b9d78; background: #f2f8f4; }
 .student-platform .student-match-row { border-radius: 12px; }
 .activity-note { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; margin: 6px 0; padding: 14px 16px; border-radius: 14px; border: 1px solid #cfe2d6; background: #eef6f1; color: #1f4634; line-height: 1.5; }
-.activity-note-star { border-color: #ecd9a8; background: #fbf5e3; }
 .activity-note-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #2b6446; color: #fff; font: 700 15px/1 Georgia, serif; font-style: italic; }
-.activity-note-star .activity-note-icon { background: #d9ae58; color: #3b2f0e; font-style: normal; }
 .activity-note-body h4 { margin: 4px 0 6px; font-size: 16px; }
 .activity-note-body p { margin: 0 0 6px; }
 .activity-note-body ol { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 6px; }
@@ -278,12 +272,6 @@
     background: var(--page);
     color: #e0eae3;
 }
-:root[data-theme="dark"] .student-platform .student-form input {
-    border-color: #3c5142;
-    background: var(--page);
-    color: #e0eae3;
-}
-:root[data-theme="dark"] .student-platform .student-form input::placeholder { color: var(--muted); }
 :root[data-theme="dark"] .student-platform .student-workspace-main [data-student-section] { scroll-margin-top: 20px; }
 :root[data-theme="dark"] .student-platform .student-activity-list > :first-child { scroll-margin-top: 20px; }
 
@@ -348,8 +336,7 @@
 :root[data-theme="dark"] .student-platform .student-flashcard-list { border-color: var(--line); background: var(--card); }
 :root[data-theme="dark"] .student-platform .student-inline-answer,
 :root[data-theme="dark"] .student-platform .student-match-row select,
-:root[data-theme="dark"] .student-platform .student-open-answer,
-:root[data-theme="dark"] .student-platform .student-form input { border-color: var(--line); background-color: var(--page); color: #edf3f4; }
+:root[data-theme="dark"] .student-platform .student-open-answer { border-color: var(--line); background-color: var(--page); color: #edf3f4; }
 :root[data-theme="dark"] .student-platform .student-activity-group-heading h3,
 :root[data-theme="dark"] .student-platform .student-sections-panel h2,
 :root[data-theme="dark"] .student-platform .student-sections-panel h3 { border-color: var(--line); color: #e5edef; }

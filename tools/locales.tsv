@@ -363,7 +363,7 @@ Pozvánku sa nepodarilo odoslať:	Шақыру жіберу мүмкін бол�
 Žiak pridaný do triedy.	Оқушы сыныпқа қосылды.
 Žiaka sa nepodarilo pridať:	Оқушыны қосу мүмкін болмады:
 Zoznam žiakov sa nepodarilo načítať:	Оқушылар тізімін жүктеу мүмкін болмады:
-✓ Údaje sa synchronizujú so Supabase	✓ Деректер Supabase қызметімен синхрондалады
+✓ Zmeny sa ukladajú automaticky	✓ Өзгерістер автоматты түрде сақталады
 Údaje z databázy sa nepodarilo načítať:	Дерекқордан деректерді жүктеу мүмкін болмады:
 Zoznam učiteľov sa nepodarilo načítať:	Мұғалімдер тізімін жүктеу мүмкін болмады:
 Údaje sa nepodarilo uložiť do databázy:	Деректерді дерекқорға сақтау мүмкін болмады:
@@ -460,7 +460,7 @@ Vyberte aspoň jedno oprávnenie.	Кемінде бір рұқсатты таң�
 Nemôže upravovať lekcie	Сабақтарды өңдей алмайды
 Učiteľ pridaný do priestoru. Ak ešte nemal účet, bola mu odoslaná pozvánka.	Мұғалім кеңістікке қосылды. Тіркелгісі болмаса, шақыру хаты жіберілді.
 Oprávnenia aktualizované.	Рұқсаттар жаңартылды.
-Prístup učiteľa odobratý.	Мұғалімнің рұқсаты алынды.
+Právo upravovať lekcie bolo odobraté.	Сабақтарды өңдеу құқығы алынды.
 Prístup sa nepodarilo aktualizovať:	Рұқсатты жаңарту мүмкін болмады:
 Správca	Әкімші
 Nahráva sa obrázok…	Сурет жүктелуде…
